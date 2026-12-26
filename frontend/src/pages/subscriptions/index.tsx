@@ -17,6 +17,7 @@ import {
 import { getErrorMessage } from "../../configs/errors";
 import { queryKeys, STALE } from "../../di/query-cache";
 import { queryClient } from "../../di/QueryProvider";
+import styles from "../pages.module.scss";
 
 export interface SubscriptionsProps {
   loggedIn?: boolean | null | undefined;
@@ -79,6 +80,9 @@ export function Subscriptions(): ReactElement {
             removeSubscriptionMutation.mutate({ authorId: id, callback });
           }}
         />
+        {subscriptions.length === 0 && subscriptionsQuery.isSuccess && (
+          <p className={styles.empty}>Вы ещё ни на кого не подписаны</p>
+        )}
         <Pagination
           count={subscriptionsCount}
           limit={6}

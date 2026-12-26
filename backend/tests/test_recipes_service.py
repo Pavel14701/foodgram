@@ -47,6 +47,7 @@ ALTERNATIVE_NAME: Final[str] = "Сметана"
 
 _PDF_OBJ_RE = re.compile(rb"(\d+) 0 obj(.*?)endobj", re.S)
 _PDF_STREAM_RE = re.compile(rb"stream\r?\n(.*?)endstream", re.S)
+_PDF_IMAGE_MARKER: Final[bytes] = b"/Subtype /Image"
 _CMAP_BFCHAR_RE = re.compile(rb"beginbfchar(.*?)endbfchar", re.S)
 _CMAP_BFRANGE_RE = re.compile(rb"beginbfrange(.*?)endbfrange", re.S)
 _CMAP_PAIR_RE = re.compile(rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>")
@@ -412,10 +413,10 @@ def test_fpdf_renderer_cyrillic_and_missing_font(tmp_path: Path) -> None:
 
 
 def test_fpdf_renderer_branded_header_and_footer() -> None:
-    """Шапка с брендом, метаданные и футер с нумерацией страниц."""
+    """Шапка с лого-вордмарком, метаданные и футер с нумерацией страниц."""
     pdf_bytes = FpdfShoppingListRenderer().render(_sample_document())
     words = _pdf_words(pdf_bytes)
-    assert BRAND_NAME in words
+    assert _PDF_IMAGE_MARKER in pdf_bytes  # лого — растровый XObject
     assert DOC_TITLE in words
     assert f"{date.today():%d.%m.%Y}" in words
     assert f"для {OWNER_USERNAME} ({OWNER_EMAIL})" in words

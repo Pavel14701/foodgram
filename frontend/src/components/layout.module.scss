@@ -31,7 +31,7 @@
   padding-top: 10px;
   padding-bottom: 10px;
 
-  @media screen and (max-width: 870px) {
+  @media screen and (max-width: t.$bp-form) {
     padding-top: 70px;
     padding-bottom: 70px;
   }
@@ -221,14 +221,19 @@
   text-decoration: none;
 }
 
+// Бургер: тап-таргет >= 44px, иконка сохраняет размер 30px
 .menuButton {
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 44px;
   cursor: pointer;
   display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
 
   img {
-    width: 100%;
+    width: 30px;
+    height: 30px;
   }
 }
 

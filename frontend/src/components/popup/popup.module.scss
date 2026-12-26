@@ -13,23 +13,26 @@
   padding: 40px;
   border-radius: t.$radius-lg;
   background-color: t.$color-white;
-  box-shadow: 0 15px 45px rgba(107, 106, 131, 0.15);
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.15);
 }
 
+// Тап-таргет >= 44px: бокс 44x44 (padding 15 + иконка 14), визуально
+// крест остаётся на том же месте
 .popup__close {
   position: absolute;
-  right: -32px;
+  right: -42px;
   cursor: pointer;
-  top: 0;
-  width: 24px;
-  height: 24px;
+  top: -10px;
+  width: 44px;
+  height: 44px;
+  padding: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 
 .popup__title {
-  font-family: "Raleway", Arial, Helvetica, sans-serif;
+  font-family: t.$font-accent;
   font-weight: 500;
   font-size: 18px;
   line-height: 130%;
@@ -62,7 +65,7 @@
   width: fit-content;
   transition: all 1s;
   border-radius: t.$radius-md;
-  box-shadow: 0 0 10px 5px #777;
+  box-shadow: 0 0 10px 5px rgba(0, 0, 0, 0.3);
   background-color: t.$color-white;
 }
 
@@ -70,14 +73,16 @@
   margin: 0;
 }
 
+// Тап-таргет >= 44px: бокс 44x44, иконка 14px остаётся по центру
 .closeBtn {
   position: absolute;
-  top: -15px;
-  right: -27px;
+  top: -22px;
+  right: -34px;
   border: none;
   background: none;
-  width: 24px;
-  height: 24px;
+  width: 44px;
+  height: 44px;
+  padding: 15px;
   cursor: pointer;
   transition: all 0.3s;
   border-radius: t.$radius-md;

@@ -142,24 +142,25 @@
   border-radius: t.$radius-md;
 }
 
-// Видео-блок (файл)
+// Видео-блок (файл): строго 16:9, вся ширина контентной колонки
 .video {
   width: 100%;
-  max-width: 720px;
   aspect-ratio: 16 / 9;
   border-radius: t.$radius-md;
   background-color: t.$color-black;
+  // Своё пространство наложения — видео/iframe не перекрывают шапку при скролле
+  isolation: isolate;
 }
 
 // video_link → YouTube/Vimeo: приватный iframe-embed
 .embed {
   position: relative;
   width: 100%;
-  max-width: 720px;
   aspect-ratio: 16 / 9;
   border-radius: t.$radius-md;
   overflow: hidden;
   background-color: t.$color-black;
+  isolation: isolate;
 
   iframe {
     position: absolute;
@@ -170,18 +171,21 @@
   }
 }
 
-// video_link → прочие ссылки: карточка
+// video_link → прочие ссылки: карточка-строка с иконкой play, хост и CTA;
+// длинные URL не разъезжают строку — хост обрезается многоточием
 .linkCard {
   display: flex;
   align-items: center;
   gap: 14px;
-  max-width: 720px;
+  width: 100%;
+  min-width: 0;
   padding: 16px 20px;
   border: 1px solid t.$color-border;
   border-radius: t.$radius-md;
   color: t.$color-black;
   text-decoration: none;
   transition: border-color 0.2s ease;
+  box-sizing: border-box;
 
   &:hover {
     border-color: t.$color-accent;
@@ -214,6 +218,7 @@
   font-size: 14px;
   line-height: 130%;
   color: t.$color-accent;
+  white-space: nowrap;
 }
 
 // Галерея: uniform-сетка — любое количество картинок не ломает вёрстку
@@ -221,6 +226,12 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 12px;
+
+  // 360px: ячейки 150px — в строку встают две картинки
+  @media screen and (max-width: t.$bp-mobile) {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+  }
 }
 
 .galleryImage {

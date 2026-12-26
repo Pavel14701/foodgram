@@ -4,6 +4,7 @@ import type {
   ChangeEvent,
   KeyboardEvent,
   ReactElement,
+  RefObject,
   SyntheticEvent,
 } from "react";
 import { useNavigate } from "react-router";
@@ -29,6 +30,7 @@ import {
 import type { IngredientDraft } from "../../utils/ingredients";
 import {
   BLOCK_KIND_LABELS,
+  blockIncompleteMessage,
   blockViewsFromDrafts,
   blocksDraftsFromRecipe,
   buildRecipeBlocksPayload,
@@ -38,6 +40,8 @@ import {
   createVideoBlockDraft,
   findFirstIncompleteBlock,
   isHttpsUrl,
+  isBlockFailed,
+  isBlockUploading,
   moveRecipeBlock,
   removeRecipeBlock,
 } from "../../utils/recipe-blocks";
@@ -46,7 +50,6 @@ import type {
   RecipeBlockDraft,
 } from "../../utils/recipe-blocks";
 import { Button } from "../button";
-import { CheckboxGroup } from "../checkbox-group";
 import { Container } from "../container";
 import { FileInput } from "../file-input";
 import { Form } from "../form";
@@ -55,8 +58,8 @@ import { IngredientsSearch } from "../ingredients-search";
 import { Input } from "../input";
 import { Main } from "../main";
 import { RecipeBlocks } from "../recipe-blocks";
+import { RecipeTextEditor } from "../recipe-text-editor";
 import { TagsContainer } from "../tags-container";
-import { Textarea } from "../textarea";
 import { Title } from "../title";
 import styles from "../../pages/recipe.module.scss";
 
@@ -88,6 +91,9 @@ const FORM_TITLES: Record<RecipeFormMode, string> = {
   edit: "Редактирование рецепта",
 };
 
+/** Продуктовый лимит: максимум тегов на одном рецепте. */
+export const MAX_RECIPE_TAGS = 10;
+
 /** Допустимые типы файлов для фото/галереи и видео (по контракту presign). */
 const IMAGE_ACCEPT: readonly string[] = ATTACHMENT_IMAGE_CONTENT_TYPES;
 const VIDEO_ACCEPT: readonly string[] = ATTACHMENT_VIDEO_CONTENT_TYPES;
@@ -106,28 +112,6 @@ function newBlockDraft(
     case "gallery":
       return createGalleryBlockDraft();
   }
-}
-
-/** Файл блока сейчас заливается в хранилище. */
-function isBlockUploading(block: RecipeBlockDraft): boolean {
-  if (block.kind === "gallery") {
-    return block.entries.some((entry) => entry.status === "uploading");
-  }
-  if (block.kind === "image" || block.kind === "video") {
-    return block.status === "uploading";
-  }
-  return false;
-}
-
-/** В блоке есть файл, загрузка которого не удалась. */
-function isBlockFailed(block: RecipeBlockDraft): boolean {
-  if (block.kind === "gallery") {
-    return block.entries.some((entry) => entry.status === "error");
-  }
-  if (block.kind === "image" || block.kind === "video") {
-    return block.status === "error";
-  }
-  return false;
 }
 
 export interface RecipeFormProps {
@@ -175,13 +159,27 @@ export function RecipeForm({
   const [blocksError, setBlocksError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
 
+  // Валидация: скролл к незаполненному месту + акцентная подсветка на 2 с.
+  const [highlightAnchor, setHighlightAnchor] = useState<string | null>(null);
+  const nameAnchorRef = useRef<HTMLDivElement | null>(null);
+  const tagsAnchorRef = useRef<HTMLDivElement | null>(null);
+  const ingredientsAnchorRef = useRef<HTMLDivElement | null>(null);
+  const timeAnchorRef = useRef<HTMLDivElement | null>(null);
+  const coverAnchorRef = useRef<HTMLDivElement | null>(null);
+  const blocksAnchorRef = useRef<HTMLDivElement | null>(null);
+  const blockAnchorsRef = useRef<Map<string, HTMLDivElement>>(new Map());
+  const highlightTimerRef = useRef<number | null>(null);
+
   // Превью обложки для модалки предпросмотра
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
   const createdPreviewUrlsRef = useRef<Set<string>>(new Set());
 
-  // Пользовательские теги
-  const [newTagName, setNewTagName] = useState("");
+  // Поиск тегов (чипсы-пресеты убраны) + лимит MAX_RECIPE_TAGS
+  const [tagSearch, setTagSearch] = useState("");
+  const [showTagOptions, setShowTagOptions] = useState(false);
   const [tagError, setTagError] = useState("");
+  const [duplicateTagId, setDuplicateTagId] = useState<number | null>(null);
+  const duplicateTagTimerRef = useRef<number | null>(null);
 
   const visibleIngredients = ingredientValue.name === "" ? [] : ingredients;
 
@@ -193,6 +191,34 @@ export function RecipeForm({
         .filter((unit) => unit !== ""),
     ),
   );
+
+  // ── Теги: поиск/лимит/дубли (производные) ────────────────────────────────
+
+  const selectedTagsCount = tags.filter((tag) => tag.value).length;
+  const tagsAtLimit = selectedTagsCount >= MAX_RECIPE_TAGS;
+  const selectedTagChips = tags.filter((tag) => tag.value);
+  const tagQuery = tagSearch.trim().toLowerCase();
+  const matchingTags = tags.filter(
+    (tag) =>
+      !tag.value &&
+      tagQuery !== "" &&
+      tag.name.toLowerCase().includes(tagQuery),
+  );
+  const exactSelectedTag = tags.find(
+    (tag) => tag.value && tag.name.toLowerCase() === tagQuery,
+  );
+  const exactUnselectedTag = tags.find(
+    (tag) => !tag.value && tag.name.toLowerCase() === tagQuery,
+  );
+  const canOfferNewTag =
+    tagQuery !== "" &&
+    !tagsAtLimit &&
+    exactSelectedTag === undefined &&
+    exactUnselectedTag === undefined;
+  const showTagDropdown =
+    showTagOptions &&
+    !tagsAtLimit &&
+    (matchingTags.length > 0 || canOfferNewTag);
 
   const handleAddIngredient = (): string | undefined => {
     const amount = ingredientValue.amount;
@@ -255,7 +281,9 @@ export function RecipeForm({
         if (cancelled) {
           return;
         }
-        setTags(tagsList.map((tag) => ({ ...tag, value: true })));
+        // новые рецепты стартуют без выбранных тегов; в edit значения
+        // выставляет префилл из recipe.tags
+        setTags(tagsList.map((tag) => ({ ...tag, value: false })));
       })
       .catch(() => undefined);
     return () => {
@@ -350,7 +378,24 @@ export function RecipeForm({
     };
   }, []);
 
+  // Закрытие предпросмотра по Escape.
+  useEffect(() => {
+    if (!previewOpen) {
+      return;
+    }
+    const handleKeyDown = (event: globalThis.KeyboardEvent): void => {
+      if (event.key === "Escape") {
+        setPreviewOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [previewOpen]);
+
   const handleTagsChange = (tagId: number | string): void => {
+    clearValidationFeedback();
     setTags((prevTags) =>
       prevTags.map((tag) =>
         tag.id === tagId ? { ...tag, value: !tag.value } : tag,
@@ -422,7 +467,7 @@ export function RecipeForm({
     createIngredientMutation.mutate({ name, measurement_unit: unit });
   };
 
-  // ── Пользовательские теги ───────────────────────────────────────────────
+  // ── Поиск тегов ─────────────────────────────────────────────────────────
 
   const createTagMutation = useMutation({
     mutationFn: (name: string) => api.tags.createTag({ name }),
@@ -437,7 +482,8 @@ export function RecipeForm({
         }
         return [...prevTags, { ...created, value: true }];
       });
-      setNewTagName("");
+      setTagSearch("");
+      setShowTagOptions(false);
       setTagError("");
     },
     onError: (error: unknown) => {
@@ -445,27 +491,59 @@ export function RecipeForm({
     },
   });
 
-  const handleCreateTag = (): void => {
-    const name = newTagName.trim();
+  /** Подсветка выбранного чипа при попытке добавить дубликат. */
+  const highlightDuplicateTag = (tagId: number): void => {
+    setDuplicateTagId(tagId);
+    if (duplicateTagTimerRef.current !== null) {
+      clearTimeout(duplicateTagTimerRef.current);
+    }
+    duplicateTagTimerRef.current = window.setTimeout(() => {
+      duplicateTagTimerRef.current = null;
+      setDuplicateTagId(null);
+    }, 1500);
+  };
+
+  /**
+   * «Добавить» из поиска: выбранный дубль → подсветка чипа; существующий
+   * невыбранный → просто выбрать; иначе get-or-create через API.
+   */
+  const addTagFromSearch = (): void => {
+    const name = tagSearch.trim();
     if (name === "") {
       setTagError("Введите название тега");
       return;
     }
-    // Дубль среди всех известных тегов — не создаём второй чип, выбираем.
-    const duplicate = tags.find(
-      (tag) => tag.name.trim().toLowerCase() === name.toLowerCase(),
+    if (tagsAtLimit) {
+      setTagError(`Максимум ${String(MAX_RECIPE_TAGS)} тегов`);
+      return;
+    }
+    const lowerName = name.toLowerCase();
+    const selectedDuplicate = tags.find(
+      (tag) => tag.value && tag.name.toLowerCase() === lowerName,
     );
-    if (duplicate !== undefined) {
-      setTags((prevTags) =>
-        prevTags.map((tag) =>
-          tag.id === duplicate.id ? { ...tag, value: true } : tag,
-        ),
-      );
-      setNewTagName("");
+    if (selectedDuplicate !== undefined) {
+      highlightDuplicateTag(selectedDuplicate.id);
+      setTagSearch("");
+      setTagError("");
+      return;
+    }
+    const existingUnselected = tags.find(
+      (tag) => !tag.value && tag.name.toLowerCase() === lowerName,
+    );
+    if (existingUnselected !== undefined) {
+      handleTagsChange(existingUnselected.id);
+      setTagSearch("");
+      setShowTagOptions(false);
       setTagError("");
       return;
     }
     createTagMutation.mutate(name);
+  };
+
+  /** Снятие выбранного тега крестиком на чипе. */
+  const handleRemoveTag = (tagId: number): void => {
+    clearValidationFeedback();
+    handleTagsChange(tagId);
   };
 
   // ── Блоковый редактор ───────────────────────────────────────────────────
@@ -474,6 +552,7 @@ export function RecipeForm({
     blockLocalId: string,
     patch: Partial<RecipeBlockDraft>,
   ): void => {
+    clearValidationFeedback();
     setBlocks((prevBlocks) =>
       prevBlocks.map((block): RecipeBlockDraft =>
         block.localId === blockLocalId
@@ -488,6 +567,7 @@ export function RecipeForm({
     entryLocalId: string,
     patch: Partial<GalleryImageDraft>,
   ): void => {
+    clearValidationFeedback();
     setBlocks((prevBlocks) =>
       prevBlocks.map((block) => {
         if (block.kind !== "gallery" || block.localId !== blockLocalId) {
@@ -507,7 +587,7 @@ export function RecipeForm({
     kind: "text" | "image" | "video" | "gallery",
   ): void => {
     setBlocksError("");
-    setSubmitError({ submitError: "" });
+    clearValidationFeedback();
     setBlocks((prevBlocks) => [...prevBlocks, newBlockDraft(kind)]);
   };
 
@@ -515,12 +595,14 @@ export function RecipeForm({
     blockLocalId: string,
     direction: "up" | "down",
   ): void => {
+    clearValidationFeedback();
     setBlocks((prevBlocks) =>
       moveRecipeBlock(prevBlocks, blockLocalId, direction),
     );
   };
 
   const handleRemoveBlock = (blockLocalId: string): void => {
+    clearValidationFeedback();
     setBlocks((prevBlocks) => removeRecipeBlock(prevBlocks, blockLocalId));
   };
 
@@ -603,6 +685,7 @@ export function RecipeForm({
       return;
     }
     setBlocksError("");
+    clearValidationFeedback();
     const prepared: { draft: GalleryImageDraft; file: File }[] = [];
     for (const file of files) {
       const validationMessage = validateBlockFile(file, false);
@@ -669,6 +752,7 @@ export function RecipeForm({
     blockLocalId: string,
     entryLocalId: string,
   ): void => {
+    clearValidationFeedback();
     setBlocks((prevBlocks) =>
       prevBlocks.map((block) => {
         if (block.kind !== "gallery" || block.localId !== blockLocalId) {
@@ -743,35 +827,126 @@ export function RecipeForm({
 
   // ── Валидация и публикация ──────────────────────────────────────────────
 
+  interface FormValidation {
+    message: string;
+    /** Ключ места в форме: поле («name», «tags», …) или `block:{localId}`. */
+    anchor: string;
+  }
+
+  const blockAnchorKey = (localId: string): string => `block:${localId}`;
+
+  const anchorElement = (anchor: string): HTMLElement | null => {
+    if (anchor.startsWith("block:")) {
+      return (
+        blockAnchorsRef.current.get(anchor.slice("block:".length)) ?? null
+      );
+    }
+    const fieldAnchors: Record<string, RefObject<HTMLDivElement | null>> = {
+      name: nameAnchorRef,
+      tags: tagsAnchorRef,
+      ingredients: ingredientsAnchorRef,
+      time: timeAnchorRef,
+      cover: coverAnchorRef,
+      blocks: blocksAnchorRef,
+    };
+    return fieldAnchors[anchor]?.current ?? null;
+  };
+
+  /** Гасит сообщение и подсветку (при изменении полей/блоков и новой попытке). */
+  const clearValidationFeedback = (): void => {
+    if (highlightTimerRef.current !== null) {
+      clearTimeout(highlightTimerRef.current);
+      highlightTimerRef.current = null;
+    }
+    setHighlightAnchor(null);
+    if (submitError.submitError !== "") {
+      setSubmitError({ submitError: "" });
+    }
+  };
+
+  /** Показывает сообщение, скроллит и подсвечивает первое незаполненное место. */
+  const showValidationFeedback = (validation: FormValidation): void => {
+    setSubmitError({ submitError: validation.message });
+    setHighlightAnchor(validation.anchor);
+    if (highlightTimerRef.current !== null) {
+      clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      highlightTimerRef.current = null;
+      setHighlightAnchor(null);
+    }, 2000);
+    anchorElement(validation.anchor)?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+  };
+
+  // Гасим подсветку при размонтировании формы.
+  useEffect(() => {
+    const timerRef = highlightTimerRef;
+    const duplicateTimerRef = duplicateTagTimerRef;
+    return () => {
+      if (timerRef.current !== null) {
+        clearTimeout(timerRef.current);
+        timerRef.current = null;
+      }
+      if (duplicateTimerRef.current !== null) {
+        clearTimeout(duplicateTimerRef.current);
+        duplicateTimerRef.current = null;
+      }
+    };
+  }, []);
+
   /**
    * Полная валидация перед публикацией: поля формы + блоки
    * («пустышки» — пустой текст, файл не выбран/не залит — блокировать).
    */
-  const validateForm = (): string | null => {
-    if (
-      recipeName === "" ||
-      recipeIngredients.length === 0 ||
-      recipeTime === "" ||
-      recipeFile === "" ||
-      recipeFile === null
-    ) {
-      return "Заполните все поля!";
+  const validateForm = (): FormValidation | null => {
+    if (recipeName.trim() === "") {
+      return { message: "Укажите название", anchor: "name" };
     }
     if (tags.filter((tag) => tag.value).length === 0) {
-      return "Выберите хотя бы один тег";
+      return { message: "Выберите хотя бы один тег", anchor: "tags" };
+    }
+    if (recipeIngredients.length === 0) {
+      return {
+        message: "Добавьте минимум один ингредиент",
+        anchor: "ingredients",
+      };
+    }
+    if (recipeTime.trim() === "") {
+      return { message: "Укажите время приготовления", anchor: "time" };
+    }
+    if (recipeFile === "" || recipeFile === null) {
+      return { message: "Добавьте обложку", anchor: "cover" };
     }
     if (blocks.length === 0) {
-      return "Добавьте хотя бы один блок контента";
+      return { message: "Добавьте блок контента", anchor: "blocks" };
     }
-    if (blocks.some(isBlockUploading)) {
-      return "Дождитесь загрузки файлов в блоках";
+    const uploading = blocks.find(isBlockUploading);
+    if (uploading !== undefined) {
+      return {
+        message: "Дождитесь загрузки файлов в блоках",
+        anchor: blockAnchorKey(uploading.localId),
+      };
     }
-    if (blocks.some(isBlockFailed)) {
-      return "Удалите файл, который не удалось загрузить, или загрузите его заново";
+    const failed = blocks.find(isBlockFailed);
+    if (failed !== undefined) {
+      return {
+        message:
+          "Удалите файл, который не удалось загрузить, или загрузите его заново",
+        anchor: blockAnchorKey(failed.localId),
+      };
     }
     const incomplete = findFirstIncompleteBlock(blocks);
     if (incomplete !== null) {
-      return `Блок «${BLOCK_KIND_LABELS[incomplete.kind]}» не заполнен: заполните или удалите его`;
+      const position = blocks.findIndex(
+        (block) => block.localId === incomplete.localId,
+      );
+      return {
+        message: blockIncompleteMessage(incomplete, position),
+        anchor: blockAnchorKey(incomplete.localId),
+      };
     }
     return null;
   };
@@ -845,9 +1020,9 @@ export function RecipeForm({
 
   /** Единая точка публикации: валидация → мутация. */
   const runSubmit = (): void => {
-    const validationMessage = validateForm();
-    if (validationMessage !== null) {
-      setSubmitError({ submitError: validationMessage });
+    const validation = validateForm();
+    if (validation !== null) {
+      showValidationFeedback(validation);
       return;
     }
     submitMutation.mutate();
@@ -859,12 +1034,12 @@ export function RecipeForm({
   };
 
   const handleOpenPreview = (): void => {
-    const validationMessage = validateForm();
-    if (validationMessage !== null) {
-      setSubmitError({ submitError: validationMessage });
+    const validation = validateForm();
+    if (validation !== null) {
+      showValidationFeedback(validation);
       return;
     }
-    setSubmitError({ submitError: "" });
+    clearValidationFeedback();
     // Превью обложки: файл → object URL (освобождается при размонтировании
     // формы), ссылка на уже залитую обложку (edit) → как есть.
     if (recipeFile instanceof File) {
@@ -918,53 +1093,133 @@ export function RecipeForm({
         <meta property="og:title" content={formTitle} />
         <Title title={formTitle} />
         <Form className={styles.form} onSubmit={handleFormSubmit}>
-          <Input
-            label="Название рецепта"
-            onChange={(event: ChangeEvent<HTMLInputElement>) => {
-              setSubmitError({ submitError: "" });
-              setIngredientError("");
-              const nextValue = event.target.value;
-              setRecipeName(nextValue);
-            }}
-            value={recipeName}
-            className={styles.mb36}
-          />
-          <CheckboxGroup
-            label="Теги"
-            emptyText="Нет загруженных тегов"
-            values={tags}
-            className={styles.checkboxGroup}
-            labelClassName={styles.checkboxGroupLabel}
-            handleChange={handleTagsChange}
-          />
-          <div className={styles.tagCreate}>
+          <div
+            ref={nameAnchorRef}
+            className={cn(styles.mb36, {
+              [styles.validationHighlight]: highlightAnchor === "name",
+            })}
+          >
             <Input
-              label="Новый тег"
-              inputClassName={styles.tagCreateInput}
-              placeholder="Например, Постное"
-              value={newTagName}
+              label="Название рецепта"
               onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                setTagError("");
-                setNewTagName(event.target.value);
+                clearValidationFeedback();
+                setIngredientError("");
+                const nextValue = event.target.value;
+                setRecipeName(nextValue);
               }}
-              onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  handleCreateTag();
-                }
-              }}
+              value={recipeName}
             />
-            <div
-              className={styles.tagCreateButton}
-              onClick={() => {
-                handleCreateTag();
-              }}
-            >
-              Добавить
-            </div>
-            {tagError && <p className={styles.error}>{tagError}</p>}
           </div>
-          <div>
+          <div
+            ref={tagsAnchorRef}
+            className={cn(styles.tagsBlock, {
+              [styles.validationHighlight]: highlightAnchor === "tags",
+            })}
+          >
+            <div className={styles.tagsHeader}>
+              <label className={styles.blocksLabel}>Теги</label>
+              <span className={styles.tagsCounter}>
+                Теги: {String(selectedTagsCount)}/{String(MAX_RECIPE_TAGS)}
+              </span>
+            </div>
+            <div className={styles.tagSearchRow}>
+              <Input
+                label="Поиск тегов"
+                inputClassName={styles.tagSearchInput}
+                placeholder="Начните вводить название"
+                value={tagSearch}
+                disabled={tagsAtLimit}
+                onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                  setTagError("");
+                  setTagSearch(event.target.value);
+                  setShowTagOptions(true);
+                }}
+                onFocus={() => {
+                  setShowTagOptions(true);
+                }}
+                onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    addTagFromSearch();
+                  }
+                }}
+              />
+              <div
+                className={cn(styles.tagAddButton, {
+                  [styles.tagAddButtonDisabled]: tagsAtLimit,
+                })}
+                onClick={() => {
+                  if (!tagsAtLimit) {
+                    addTagFromSearch();
+                  }
+                }}
+              >
+                Добавить
+              </div>
+              {showTagDropdown && (
+                <div className={styles.tagOptions}>
+                  {matchingTags.map((tag) => (
+                    <div
+                      key={tag.id}
+                      className={styles.tagOption}
+                      onClick={() => {
+                        handleTagsChange(tag.id);
+                        setTagSearch("");
+                        setShowTagOptions(false);
+                      }}
+                    >
+                      {tag.name}
+                    </div>
+                  ))}
+                  {canOfferNewTag && (
+                    <div
+                      className={styles.tagOption}
+                      onClick={() => {
+                        addTagFromSearch();
+                      }}
+                    >
+                      Добавить «{tagSearch.trim()}»
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            {tagsAtLimit && (
+              <p className={styles.tagsLimitNote}>
+                Максимум {String(MAX_RECIPE_TAGS)} тегов
+              </p>
+            )}
+            {tagError && <p className={styles.error}>{tagError}</p>}
+            {selectedTagChips.length > 0 && (
+              <div className={styles.tagChips}>
+                {selectedTagChips.map((tag) => (
+                  <div
+                    key={tag.id}
+                    className={cn(styles.tagChip, {
+                      [styles.tagChipDuplicate]: duplicateTagId === tag.id,
+                    })}
+                  >
+                    <span className={styles.tagChipName}>{tag.name}</span>
+                    <span
+                      className={styles.tagChipRemove}
+                      title="Убрать тег"
+                      onClick={() => {
+                        handleRemoveTag(tag.id);
+                      }}
+                    >
+                      <Icons.IngredientDelete />
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div
+            ref={ingredientsAnchorRef}
+            className={cn({
+              [styles.validationHighlight]: highlightAnchor === "ingredients",
+            })}
+          >
             <div className={styles.ingredientsInputs}>
               <Input
                 label="Ингредиенты"
@@ -972,7 +1227,7 @@ export function RecipeForm({
                 inputClassName={styles.ingredientsInput}
                 placeholder="Начните вводить название"
                 onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                  setSubmitError({ submitError: "" });
+                  clearValidationFeedback();
                   setIngredientError("");
                   const nextValue = event.target.value;
                   setIngredientValue({
@@ -999,7 +1254,7 @@ export function RecipeForm({
                   className={styles.ingredientsAmountInput}
                   inputClassName={styles.ingredientsAmountValue}
                   onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                    setSubmitError({ submitError: "" });
+                    clearValidationFeedback();
                     setIngredientError("");
                     const nextValue = event.target.value;
                     setIngredientValue({
@@ -1199,7 +1454,7 @@ export function RecipeForm({
                 className={styles.ingredientsAmountInput}
                 inputClassName={styles.ingredientsAmountValue}
                 onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                  setSubmitError({ submitError: "" });
+                  clearValidationFeedback();
                   setIngredientError("");
                   const nextValue = event.target.value;
                   setIngredientValue({
@@ -1217,12 +1472,18 @@ export function RecipeForm({
               )}
             </div>
           )}
-          <div className={styles.cookingTime}>
+          <div
+            ref={timeAnchorRef}
+            className={cn(styles.cookingTime, {
+              [styles.validationHighlight]: highlightAnchor === "time",
+            })}
+          >
             <Input
               label="Время приготовления"
               className={styles.ingredientsTimeInput}
               inputClassName={styles.ingredientsTimeValue}
               onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                clearValidationFeedback();
                 const nextValue = event.target.value;
                 setRecipeTime(nextValue);
               }}
@@ -1231,22 +1492,35 @@ export function RecipeForm({
             />
             <div className={styles.cookingTimeUnit}>мин.</div>
           </div>
-          <FileInput
-            onChange={(file) => {
-              setRecipeFile(file);
-            }}
-            fileTypes={["image/png", "image/jpeg"]}
-            fileSize={5000}
-            className={styles.fileInput}
-            label="Загрузить фото"
-            file={recipeFile}
-          />
+          <div
+            ref={coverAnchorRef}
+            className={cn({
+              [styles.validationHighlight]: highlightAnchor === "cover",
+            })}
+          >
+            <FileInput
+              onChange={(file) => {
+                clearValidationFeedback();
+                setRecipeFile(file);
+              }}
+              fileTypes={["image/png", "image/jpeg"]}
+              fileSize={5000}
+              className={styles.fileInput}
+              label="Загрузить фото"
+              file={recipeFile}
+            />
+          </div>
 
-          <div className={styles.blocksEditor}>
+          <div
+            ref={blocksAnchorRef}
+            className={cn(styles.blocksEditor, {
+              [styles.validationHighlight]: highlightAnchor === "blocks",
+            })}
+          >
             <label className={styles.blocksLabel}>Контент рецепта</label>
             <p className={styles.blocksHint}>
-              Соберите рецепт из блоков: текст (маркдаун), фото, видео и
-              галереи. Порядок блоков меняется стрелками.
+              Соберите рецепт из блоков: текст (форматирование — кнопками),
+              фото, видео и галереи. Порядок блоков меняется стрелками.
             </p>
             <div className={styles.blocksAddRow}>
               <div
@@ -1293,7 +1567,20 @@ export function RecipeForm({
             {blocksError && <p className={styles.error}>{blocksError}</p>}
             <div className={styles.blocksList}>
               {blocks.map((block, index) => (
-                <div className={styles.blockCard} key={block.localId}>
+                <div
+                  className={cn(styles.blockCard, {
+                    [styles.blockCardHighlight]:
+                      highlightAnchor === `block:${block.localId}`,
+                  })}
+                  key={block.localId}
+                  ref={(element) => {
+                    if (element === null) {
+                      blockAnchorsRef.current.delete(block.localId);
+                      return;
+                    }
+                    blockAnchorsRef.current.set(block.localId, element);
+                  }}
+                >
                   <div className={styles.blockCardHeader}>
                     <span className={styles.blockKind}>
                       {BLOCK_KIND_LABELS[block.kind]}
@@ -1349,24 +1636,12 @@ export function RecipeForm({
                   </div>
                   <div className={styles.blockBody}>
                     {block.kind === "text" && (
-                      <>
-                        <Textarea
-                          textareaClassName={styles.blockTextarea}
-                          placeholder="Текст блока"
-                          value={block.text}
-                          onChange={(
-                            event: ChangeEvent<HTMLTextAreaElement>,
-                          ) => {
-                            patchBlock(block.localId, {
-                              text: event.target.value,
-                            });
-                          }}
-                        />
-                        <p className={styles.blockHint}>
-                          Поддерживается маркдаун: **жирный**, списки,
-                          заголовки
-                        </p>
-                      </>
+                      <RecipeTextEditor
+                        initialMarkdown={block.text}
+                        onChange={(markdown) => {
+                          patchBlock(block.localId, { text: markdown });
+                        }}
+                      />
                     )}
                     {block.kind === "image" && (
                       <>
@@ -1430,6 +1705,7 @@ export function RecipeForm({
                           </button>
                           <button
                             type="button"
+                            aria-label="Видео: ссылка"
                             className={cn(styles.blockVideoOption, {
                               [styles.blockVideoOptionActive]:
                                 block.source === "link",

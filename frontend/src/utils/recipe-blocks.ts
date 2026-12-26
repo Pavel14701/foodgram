@@ -168,6 +168,53 @@ export function findFirstIncompleteBlock(
 }
 
 /**
+ * Конкретное сообщение о незаполненном блоке для валидации:
+ * «Блок N: заполните текст / загрузите файл / укажите ссылку».
+ */
+export function blockIncompleteMessage(
+  block: RecipeBlockDraft,
+  position: number,
+): string {
+  const label = `Блок ${String(position + 1)}`;
+  switch (block.kind) {
+    case "text":
+      return `${label}: заполните текст`;
+    case "image":
+      return `${label}: загрузите файл`;
+    case "video":
+      return block.source === "link"
+        ? `${label}: укажите ссылку`
+        : `${label}: загрузите файл`;
+    case "video_link":
+      return `${label}: укажите ссылку`;
+    case "gallery":
+      return `${label}: добавьте фото в галерею`;
+  }
+}
+
+/** Файл блока сейчас заливается в хранилище. */
+export function isBlockUploading(block: RecipeBlockDraft): boolean {
+  if (block.kind === "gallery") {
+    return block.entries.some((entry) => entry.status === "uploading");
+  }
+  if (block.kind === "image" || block.kind === "video") {
+    return block.status === "uploading";
+  }
+  return false;
+}
+
+/** В блоке есть файл, загрузка которого не удалась. */
+export function isBlockFailed(block: RecipeBlockDraft): boolean {
+  if (block.kind === "gallery") {
+    return block.entries.some((entry) => entry.status === "error");
+  }
+  if (block.kind === "image" || block.kind === "video") {
+    return block.status === "error";
+  }
+  return false;
+}
+
+/**
  * Payload blocks из редакторского состояния. Есть хотя бы один блок-пустышка
  * (или список пуст) → null: публикацию нужно заблокировать валидацией.
  * Блоки с ошибкой загрузки/незавершённой загрузкой тоже не проходят.

@@ -1,13 +1,11 @@
 """Брендированный PDF «Список покупок» на базе fpdf2.
 
 Макет A4 (поля 20 мм), ч/б типографика с точечным фирменным акцентом
-#4a61dd (без растровых картинок — только примитивы fpdf2):
+#4a61dd:
 
-- шапка: знак бренда, нарисованный примитивами (чёрный круг-«сковорода»
-  с белой внутренней окружностью и синей точкой-ручкой #4a61dd —
-  отсылка к точке в «о» логотипа Foodgram), рядом крупно «Foodgram»,
-  под ним серое «Список покупок» и строка метаданных (дата генерации,
-  число рецептов, владелец списка);
+- шапка: лого-вордмарк Foodgram (assets/logo-header.png, высота 13 мм),
+  справа от него по нижней кромке лого серое «Список покупок», ниже
+  строка метаданных (дата генерации, число рецептов, владелец списка);
 - инфо-плашка со итогами (рамка 1pt #4a61dd, скруглённые углы);
 - раздел «Ингредиенты»: строки с тонкими разделителями, количество
   выровнено вправо, взаимозаменяемые ингредиенты (общий group-UUID)
@@ -33,11 +31,12 @@ from foodgram.infra.ports import (
     ShoppingListRecipe,
 )
 
-#: Шрифты — ресурсы бэкенда (backend/src/foodgram/assets/fonts); от
-#: фронтенда бэкенд не зависит (в docker-образе frontend отсутствует).
-_BACKEND_FONTS: Final[Path] = (
-    Path(__file__).resolve().parents[1] / "assets" / "fonts"
-)
+#: Ресурсы бэкенда — backend/src/foodgram/assets; от фронтенда бэкенд
+#: не зависит (в docker-образе frontend отсутствует). В образ ресурсы
+#: попадают вместе с исходниками (COPY . .), как и шрифты.
+_BACKEND_ASSETS: Final[Path] = Path(__file__).resolve().parents[1] / "assets"
+
+_BACKEND_FONTS: Final[Path] = _BACKEND_ASSETS / "fonts"
 
 _REGULAR_CANDIDATES: Final[tuple[Path, ...]] = (
     _BACKEND_FONTS / "SF-Pro-Display-Regular.otf",
@@ -46,6 +45,10 @@ _REGULAR_CANDIDATES: Final[tuple[Path, ...]] = (
 _BOLD_CANDIDATES: Final[tuple[Path, ...]] = (
     _BACKEND_FONTS / "SF-Pro-Display-Bold.otf",
 )
+
+#: Лого-вордмарк шапки — обязательный ресурс бэкенда (рядом с шрифтами);
+#: альтернативных путей и fallback-логики нет — файл должен существовать.
+_LOGO_PATH: Final[Path] = _BACKEND_ASSETS / "logo-header.png"
 
 _FONT_FAMILY: Final[str] = "SFPro"
 
@@ -64,11 +67,12 @@ _MIN_ROW_H: Final[float] = 8.0  # минимальная высота строк
 _ROW_PAD: Final[float] = 1.6  # вертикальный отступ текста в строке
 _RECIPE_INDENT: Final[float] = 5.0  # отступ деталей рецепта
 
-# --- Геометрия знака бренда (мм) ---
-_MARK_SIZE: Final[float] = 13.0  # диаметр круга-«сковороды»
-_MARK_GAP: Final[float] = 6.0  # между знаком и надписью «Foodgram»
-_MARK_INNER_RATIO: Final[float] = 0.56  # внутренняя окружность
-_MARK_DOT_RATIO: Final[float] = 0.14  # радиус синей точки-ручки
+# --- Геометрия лого-вордмарка в шапке (мм) ---
+_LOGO_HEIGHT: Final[float] = 13.0  # высота лого (как у прежнего знака)
+_LOGO_ASPECT: Final[float] = 308.0 / 86.0  # аспект PNG (ширина/высота)
+_LOGO_WIDTH: Final[float] = _LOGO_HEIGHT * _LOGO_ASPECT  # ≈ 46.6
+_LOGO_GAP: Final[float] = 6.0  # между лого и «Список покупок»
+_SUBTITLE_CELL_H: Final[float] = 6.8  # высота ячейки подзаголовка
 
 # --- Палитра: ч/б текст + фирменный акцент #4a61dd ---
 _ACCENT: Final[tuple[int, int, int]] = (74, 97, 221)  # #4a61dd
@@ -76,7 +80,6 @@ _INK: Final[tuple[int, int, int]] = (26, 26, 26)  # основной текст
 _INK_SOFT: Final[tuple[int, int, int]] = (115, 115, 115)  # вторичный
 _INK_MID: Final[tuple[int, int, int]] = (80, 80, 80)  # детали рецептов
 _SEPARATOR: Final[tuple[int, int, int]] = (210, 210, 210)  # линии строк
-_WHITE: Final[tuple[int, int, int]] = (255, 255, 255)
 
 # --- Толщины линий (мм) ---
 _ACCENT_RULE_W: Final[float] = 0.5  # линия под шапкой и в футере
@@ -84,7 +87,6 @@ _PLATE_FRAME_W: Final[float] = 0.35  # рамка плашки (~1pt)
 _SEPARATOR_W: Final[float] = 0.2  # разделители строк таблицы
 
 # --- Кегль шрифтов (pt) ---
-_TITLE_SIZE: Final[int] = 26
 _SUBTITLE_SIZE: Final[int] = 12
 _META_SIZE: Final[int] = 9
 _PLATE_SIZE: Final[int] = 10
@@ -101,8 +103,8 @@ _EMPTY_MESSAGE: Final[str] = "Список покупок пуст."
 _FOOTER_CREDIT: Final[str] = "Сгенерировано Foodgram"
 
 # --- Вертикальная раскладка шапки (мм от верха страницы) ---
-_TITLE_Y: Final[float] = _MARGIN - 1.2
-_SUBTITLE_Y: Final[float] = _MARGIN + 10.4
+#: Подзаголовок прижат к нижней кромке лого: низ ячейки = низ лого.
+_SUBTITLE_Y: Final[float] = _MARGIN + _LOGO_HEIGHT - _SUBTITLE_CELL_H
 _META_Y: Final[float] = _MARGIN + 18.6
 _META_LINE_H: Final[float] = 4.6
 
@@ -226,21 +228,20 @@ class _ShoppingListPDF(FPDF):
         return "B" if self._bold else ""
 
     def _render_header(self, document: ShoppingListDocument) -> None:
-        """Знак бренда, названия и строка метаданных, акцентная линия."""
-        self._render_brand_mark(_MARGIN, _MARGIN, _MARK_SIZE)
-        text_x = _MARGIN + _MARK_SIZE + _MARK_GAP
-        with self.local_context():
-            self.set_text_color(*_INK)
-            self.set_font(
-                _FONT_FAMILY, style=self._bold_style(), size=_TITLE_SIZE
-            )
-            self.set_xy(text_x, _TITLE_Y)
-            self.cell(0, 11.5, text=_DOC_BRAND, align="L")
+        """Лого-вордмарк, подзаголовок, строка метаданных, акцентная линия."""
+        self.image(
+            str(_LOGO_PATH),
+            x=_MARGIN,
+            y=_MARGIN,
+            w=_LOGO_WIDTH,
+            h=_LOGO_HEIGHT,
+        )
+        subtitle_x = _MARGIN + _LOGO_WIDTH + _LOGO_GAP
         with self.local_context():
             self.set_text_color(*_INK_SOFT)
             self.set_font(_FONT_FAMILY, style="", size=_SUBTITLE_SIZE)
-            self.set_xy(text_x, _SUBTITLE_Y)
-            self.cell(0, 6.8, text=_DOC_TITLE, align="L")
+            self.set_xy(subtitle_x, _SUBTITLE_Y)
+            self.cell(0, _SUBTITLE_CELL_H, text=_DOC_TITLE, align="L")
         recipe_count = len(document.recipes)
         meta_text = " · ".join(
             (
@@ -260,36 +261,6 @@ class _ShoppingListPDF(FPDF):
             rule_y = self.get_y() + 2.5
             self.line(_MARGIN, rule_y, _MARGIN + _TABLE_WIDTH, rule_y)
         self.set_y(rule_y + 4.5)
-
-    def _render_brand_mark(
-        self, pos_x: float, pos_y: float, size: float
-    ) -> None:
-        """Знак бренда примитивами: чёрный круг-«сковорода».
-
-        Белая внутренняя окружность и синяя точка-ручка #4a61dd
-        (отсылка к точке в «о» логотипа Foodgram).
-        """
-        cx = pos_x + size / 2
-        cy = pos_y + size / 2
-        radius = size / 2
-        with self.local_context():
-            self.set_fill_color(*_INK)
-            self.circle(x=cx, y=cy, radius=radius, style="F")
-            self.set_draw_color(*_WHITE)
-            self.set_line_width(size * 0.055)
-            self.circle(
-                x=cx,
-                y=cy,
-                radius=radius * _MARK_INNER_RATIO,
-                style="D",
-            )
-            self.set_fill_color(*_ACCENT)
-            self.circle(
-                x=cx + radius,
-                y=cy,
-                radius=size * _MARK_DOT_RATIO,
-                style="F",
-            )
 
     # --- плашка итогов ------------------------------------------------------
 

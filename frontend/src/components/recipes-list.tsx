@@ -195,6 +195,9 @@ export function RecipesList({
             ))}
           </CardList>
         )}
+        {recipes.length === 0 && recipesQuery.isSuccess && (
+          <p className={styles.empty}>Здесь пока нет рецептов</p>
+        )}
         <Pagination
           count={recipesCount}
           limit={6}

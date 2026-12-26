@@ -3,16 +3,45 @@
 
 // SingleCard
 .single-card {
-  display: grid;
   text-align: left;
-  grid-template-columns: 370px 1fr;
-  gap: 30px;
   padding-top: 40px;
 
+  // Узкие ширины: обложка становится полноширинной сверху, контент — ниже.
   @media screen and (max-width: 900px) {
-    grid-template-columns: 1fr;
     padding-top: 0;
     margin: 0 -15px;
+  }
+
+  // На мобильных контейнер паддится 20px — обложка во всю ширину экрана.
+  @media screen and (max-width: t.$bp-small) {
+    margin: 0 -20px;
+  }
+}
+
+// Шапка рецепта: обложка слева + мета справа
+.single-card__header {
+  display: grid;
+  grid-template-columns: 370px minmax(0, 1fr);
+  gap: 30px;
+
+  @media screen and (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+// Поток контент-блоков ниже шапки: во всю ширину контейнера страницы
+// (левый край — по обложке, правый — по контентной колонке). Внутренние
+// паддинги на одноколоночной раскладке компенсируют отрицательные поля
+// полноширинной обложки и выравнивают блоки с мета-секцией.
+.single-card__blocks {
+  min-width: 0;
+
+  @media screen and (max-width: 900px) {
+    padding: 0 15px;
+  }
+
+  @media screen and (max-width: t.$bp-small) {
+    padding: 0 20px;
   }
 }
 
@@ -124,9 +153,15 @@
   display: flex;
   flex-direction: column;
   width: 100%;
+  min-width: 0;
+
+  // На одноколоночной раскладке текст выровнен по краю полноширинной обложки
+  @media screen and (max-width: 900px) {
+    padding: 0 15px;
+  }
 
   @media screen and (max-width: t.$bp-small) {
-    padding: 0 15px;
+    padding: 0 20px;
   }
 }
 
@@ -146,6 +181,9 @@
   line-height: 59px;
   color: t.$color-black;
   margin: 0;
+  // Заголовок сжимается, а не наезжает на кнопки «поделиться»/«в избранное»
+  min-width: 0;
+  overflow-wrap: break-word;
 
   @media screen and (max-width: t.$bp-small) {
     font-size: 34px;
@@ -184,6 +222,16 @@
   display: flex;
   align-items: center;
   gap: 20px;
+  // Иконки «поделиться»/«в избранное» не сжимаются заголовком на узких ширинах
+  flex-shrink: 0;
+}
+
+// Теги на странице рецепта: слева, как остальной контент (базовый
+// .tags-container выравнивает направо для карточек списка)
+.single-card__tags {
+  justify-content: flex-start;
+  padding-left: 0;
+  min-width: 0;
 }
 
 .single-card__edit {

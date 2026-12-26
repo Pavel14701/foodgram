@@ -31,6 +31,11 @@ services:
   garage:
     logging: *logging
     image: dxflrs/garage:v1.0.1
+    # Секреты — через env (как на проде); значения по умолчанию — для
+    # локальной разработки (compose подхватывает backend/.env, если есть).
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-local-dev-admin-token}
     volumes:
       - ./docker/garage/garage.toml:/etc/garage.toml:ro
       - garage-data:/var/lib/garage
@@ -58,6 +63,10 @@ services:
     restart: "no"
     depends_on:
       - garage
+    environment:
+      CREDS_FILE: /host/garage-credentials.env
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-local-dev-admin-token}
     volumes:
       - ./docker/garage/garage.toml:/etc/garage.toml:ro
       - ./docker/garage/bootstrap.sh:/bootstrap.sh:ro
@@ -65,8 +74,6 @@ services:
       # каталог compose: bootstrap сам создаёт на хосте файл ключей
       # garage-credentials.env (который затем читает web через env_file)
       - .:/host:rw
-    environment:
-      CREDS_FILE: /host/garage-credentials.env
     entrypoint: ["bash", "/bootstrap.sh"]
 
   storage-proxy:
@@ -114,7 +121,7 @@ services:
       REDIS_URL: redis://redis:6379/0
       STORAGE_INTERNAL_ENDPOINT: http://garage:3900
       STORAGE_PUBLIC_ENDPOINT: http://localhost:3902
-      STORAGE_PUBLIC_HOST: http://localhost:3902/foodgram
+      STORAGE_PUBLIC_HOST: http://localhost:3902
       STORAGE_BUCKET: foodgram
       STORAGE_REGION: garage
       PRESIGN_EXPIRES_IN: "300"

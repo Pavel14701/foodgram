@@ -6,7 +6,6 @@ import styles from "../card.module.scss";
 export interface PaginationProps {
   count?: number | undefined;
   limit?: number | undefined;
-  initialActive?: number | undefined;
   page?: number | undefined;
   onPageChange: (page: number) => void;
 }

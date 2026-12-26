@@ -19,6 +19,11 @@
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.8",
+    "@tiptap/extension-link": "2.27.3",
+    "@tiptap/extension-placeholder": "2.27.3",
+    "@tiptap/pm": "2.27.3",
+    "@tiptap/react": "2.27.3",
+    "@tiptap/starter-kit": "2.27.3",
     "classnames": "^2.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -26,7 +31,8 @@
     "react-router": "^8.5.4",
     "react-tooltip": "^6.0.13",
     "rehype-sanitize": "^6.0.0",
-    "remark-gfm": "^4.0.1"
+    "remark-gfm": "^4.0.1",
+    "tiptap-markdown": "0.8.10"
   },
   "overrides": {
     "openapi-typescript": {

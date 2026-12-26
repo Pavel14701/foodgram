@@ -19,10 +19,21 @@
   margin-bottom: 70px;
 }
 
+// Пустые состояния данных (главная/избранное/пользователь, корзина, подписки)
+.empty {
+  margin: 0 0 40px;
+  font-size: 18px;
+  color: t.$color-text-secondary;
+  text-align: left;
+  overflow-wrap: break-word;
+}
+
 // User
 .titleText {
   font-size: 54px;
   margin: 0;
+  min-width: 0;
+  overflow-wrap: break-word;
 
   @media screen and (max-width: t.$bp-tablet) {
     font-size: 34px;
@@ -47,7 +58,7 @@
 .userAvatar {
   min-width: 60px;
   height: 60px;
-  border-radius: 60px;
+  border-radius: t.$radius-round;
   overflow: hidden;
   background-image: url("../images/userpic-icon.jpg");
   background-size: cover;
@@ -60,7 +71,6 @@
   @media screen and (max-width: t.$bp-tablet) {
     min-width: 55px;
     height: 55px;
-    border-radius: 55px;
     margin-right: 20px;
   }
 }

@@ -16,13 +16,24 @@ describe("RecipeBlocks (единый рендерер блоков)", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("text → маркдаун (заголовки/жирный), HTML нейтрализуется", () => {
+  it("text → маркдаун (заголовки/жирный/курсив/список/цитата/ссылка), HTML нейтрализуется", () => {
+    const markdown = [
+      "## Шаг 1",
+      "",
+      "**Жарить** *лук* и [морковь](https://example.com)",
+      "",
+      "- пункт",
+      "",
+      "> цитата",
+      "",
+      "<script>alert(1)</script>",
+    ].join("\n");
     renderBlocks([
       {
         id: 1,
         kind: "text",
         order: 0,
-        text: "## Шаг 1\n\n**Жарить** лук\n\n<script>alert(1)</script>",
+        text: markdown,
       },
     ]);
     expect(
@@ -30,6 +41,15 @@ describe("RecipeBlocks (единый рендерер блоков)", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText("Жарить", { selector: "strong" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("лук", { selector: "em" })).toBeInTheDocument();
+    expect(
+      screen.getByText("морковь", { selector: "a" }).getAttribute("href"),
+    ).toBe("https://example.com");
+    expect(screen.getByText("пункт", { selector: "li" })).toBeInTheDocument();
+    // react-markdown оборачивает содержимое цитаты в <p>
+    expect(
+      screen.getByText("цитата", { selector: "blockquote p" }),
     ).toBeInTheDocument();
     expect(document.querySelector("script")).toBeNull();
   });

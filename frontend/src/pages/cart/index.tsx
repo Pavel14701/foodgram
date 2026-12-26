@@ -103,6 +103,9 @@ export function Cart({ updateOrders, orders }: CartProps): ReactElement {
             }}
             updateOrders={updateOrders}
           />
+          {recipes.length === 0 && cartQuery.isSuccess && (
+            <p className={styles.empty}>В списке покупок пока пусто</p>
+          )}
           {orders > 0 && (
             <Button modifier="style_dark" clickHandler={downloadDocument}>
               Скачать список

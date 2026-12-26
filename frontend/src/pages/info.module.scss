@@ -1,10 +1,7 @@
 @use "../styles/tokens" as t;
 
 // Информационные страницы («О проекте», «Технологии»)
-
-.info {
-  // без собственного max-width: контейнер 1200 совпадает с сеткой шапки и подвала
-}
+// без собственного max-width: контейнер 1200 совпадает с сеткой шапки и подвала
 
 .hero {
   border-radius: t.$radius-lg;
@@ -82,7 +79,7 @@
   background: t.$color-white;
   border-radius: t.$radius-lg;
   padding: 24px 22px;
-  box-shadow: 0 15px 45px rgba(107, 106, 131, 0.15);
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.15);
   min-width: 0;
 
   @media screen and (max-width: t.$bp-mobile) {
@@ -115,7 +112,7 @@
 .chips {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 10px;
 }
 

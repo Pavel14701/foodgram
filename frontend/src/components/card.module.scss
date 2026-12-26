@@ -11,18 +11,17 @@
   overflow: hidden;
   text-align: left;
   min-height: 493px;
-  box-shadow: 0 15px 45px rgba(107, 106, 131, 0.15);
+  min-width: 0;
+  overflow-wrap: break-word;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.15);
 
-  @media screen and (max-width: 1040px) {
+  @media screen and (max-width: t.$bp-form) {
     max-width: 100%;
-  }
 
-  @media screen and (max-width: 830px) {
-    min-height: 400px;
-  }
-
-  @media screen and (max-width: 550px) {
-    max-width: 100%;
+    // Нижняя белая «шапка» карточки абсолютна: при её максимальной высоте
+    // (~234px: заголовок в 2 строки + строка автора + кнопки) фото 279px
+    // почти не перекрывается
+    min-height: 480px;
   }
 }
 
@@ -48,6 +47,10 @@
 .card__save-button {
   height: auto !important;
   line-height: 1 !important;
+  // Тап-таргет >= 44px без сдвига соседей: расширяем через padding
+  // и компенсируем отрицательными полями
+  padding: 10px 11px !important;
+  margin: -10px -11px;
 
   &:hover path {
     fill: t.$color-black;
@@ -68,7 +71,7 @@
   border-top-left-radius: t.$radius-lg;
   border-top-right-radius: t.$radius-lg;
 
-  @media screen and (max-width: 830px) {
+  @media screen and (max-width: t.$bp-form) {
     padding: 24px 14px 12px;
     min-height: 200px;
   }
@@ -111,6 +114,7 @@
 .card__image {
   height: 279px;
   width: 100%;
+  background-color: t.$color-border;
   background-position: center;
   background-size: cover;
   min-height: 214px;
@@ -124,17 +128,20 @@
   line-height: 120%;
   color: t.$color-black;
   padding: 0;
-  display: block;
+  // Название в 1-2 строки с многоточием — высокое имя не ломает карточку
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   margin: 0 0 24px;
   text-align: left;
   overflow: hidden;
-  text-overflow: ellipsis;
   transition: all 0.3s;
 }
 
 .card__time {
   font-size: 14px;
   padding-left: 18px;
+  white-space: nowrap;
 
   svg {
     margin-right: 10px;
@@ -146,15 +153,18 @@
   align-items: center;
   font-size: 14px;
   border-right: 2px solid t.$color-muted;
+  min-width: 0;
 
   svg {
     margin-right: 10px;
   }
 }
 
+// Аватар + имя + время в одну строку: имя сжимается с многоточием,
+// время всегда помещается целиком
 .card__data {
   display: grid;
-  grid-template-columns: 48px 108px 1fr;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
   align-items: center;
   margin-bottom: 36px;
 }
@@ -214,7 +224,7 @@
 .tags-container {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   flex-wrap: wrap;
   gap: 8px;
   padding-left: 12px;
@@ -225,6 +235,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-wrap: wrap;
+  row-gap: 6px;
   margin-top: 52px;
 }
 
@@ -237,13 +249,16 @@
   font-size: 32px;
   margin-right: 10px;
   font-weight: 600;
+  min-width: 44px;
+  height: 44px;
 
   &:last-child {
     margin-right: 0;
   }
 
-  @media screen and (max-width: 660px) {
+  @media screen and (max-width: t.$bp-mobile) {
     font-size: 23px;
+    margin-right: 4px;
   }
 }
 
@@ -274,6 +289,10 @@
 
 .arrowLeft {
   margin-right: 24px;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    margin-right: 8px;
+  }
 }
 
 .arrowRight {
@@ -282,6 +301,10 @@
   svg {
     transform: rotate(180deg);
     transform-origin: center center;
+  }
+
+  @media screen and (max-width: t.$bp-mobile) {
+    margin-left: 8px;
   }
 }
 
@@ -296,7 +319,7 @@
 
 // Purchase
 .purchase {
-  margin-bottom: 20px;
+  margin: 0 auto 20px;
   max-width: 600px;
   width: 100%;
   position: relative;
@@ -325,6 +348,12 @@
   line-height: 17px;
   color: t.$color-text-secondary;
   text-decoration: none;
+  // Тап-таргет >= 44px: расширяем padding и компенсируем полями
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  margin: -10px;
 }
 
 .recipeLink {
@@ -338,12 +367,12 @@
   grid-template-areas:
     "image title"
     "image text";
-  grid-template-columns: auto minmax(250px, 1fr);
+  grid-template-columns: auto minmax(0, 1fr);
   justify-content: space-between;
   column-gap: 24px;
   width: 100%;
 
-  @media screen and (max-width: 660px) {
+  @media screen and (max-width: t.$bp-mobile) {
     grid-template-columns: auto 1fr;
   }
 }
@@ -360,6 +389,7 @@
   height: 80px;
   grid-area: image;
   border-radius: t.$radius-round;
+  background-color: t.$color-border;
   background-size: cover;
   background-position: 50% 50%;
   align-self: center;
@@ -378,6 +408,8 @@
   display: flex;
   color: t.$color-muted;
   align-items: center;
+  min-width: 0;
+  overflow-wrap: break-word;
 
   &:last-child {
     margin-bottom: 0;
@@ -401,6 +433,8 @@
   grid-area: title;
   display: flex;
   align-items: center;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 
 .purchaseExpandButton {

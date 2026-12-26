@@ -118,4 +118,94 @@ describe("Pagination", () => {
     await userEvent.click(screen.getByText("120"));
     expect(onPageChange).toHaveBeenCalledWith(120);
   });
+
+  it("на 100 страницах не рендерится 100 кнопок", () => {
+    // кейс из претензии: count=600, limit=6 → 100 страниц,
+    // но в DOM попадают только края и соседи активной
+    render(
+      <Pagination
+        count={600}
+        limit={6}
+        page={1}
+        onPageChange={() => undefined}
+      />,
+    );
+    const numbers = screen.getAllByText(/^[0-9]+$/);
+    expect(numbers).toHaveLength(5);
+    expect(numbers.map((element) => element.textContent)).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+      "100",
+    ]);
+    expect(screen.getByText("…")).toBeInTheDocument();
+  });
+
+  it("ровно 8 страниц — уже окно с многоточием", () => {
+    // граница: 8 > 7 → включается оконный режим
+    render(
+      <Pagination
+        count={48}
+        limit={6}
+        page={1}
+        onPageChange={() => undefined}
+      />,
+    );
+    const numbers = screen.getAllByText(/^[0-9]+$/);
+    expect(numbers).toHaveLength(5);
+    expect(numbers.map((element) => element.textContent)).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+      "8",
+    ]);
+    expect(screen.getByText("…")).toBeInTheDocument();
+    expect(screen.queryByText("5")).not.toBeInTheDocument();
+    expect(screen.queryByText("7")).not.toBeInTheDocument();
+  });
+
+  it("ровно 7 страниц — все номера без многоточия", () => {
+    // граница: 7 ≤ 7 → окна ещё нет, рендерятся все страницы
+    render(
+      <Pagination
+        count={42}
+        limit={6}
+        page={4}
+        onPageChange={() => undefined}
+      />,
+    );
+    const numbers = screen.getAllByText(/^[0-9]+$/);
+    expect(numbers).toHaveLength(7);
+    expect(numbers.map((element) => element.textContent)).toEqual([
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+    ]);
+    expect(screen.queryByText("…")).not.toBeInTheDocument();
+  });
+
+  it("клик по многоточию не вызывает onPageChange", async () => {
+    // «…» — декоративный элемент без обработчика клика
+    const onPageChange = vi.fn();
+    render(
+      <Pagination
+        count={720}
+        limit={6}
+        page={50}
+        onPageChange={onPageChange}
+      />,
+    );
+    const dots = screen.getAllByText("…");
+    expect(dots).toHaveLength(2);
+    for (const dot of dots) {
+      await userEvent.click(dot);
+    }
+    expect(onPageChange).not.toHaveBeenCalled();
+  });
 });

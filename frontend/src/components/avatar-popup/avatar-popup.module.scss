@@ -14,16 +14,18 @@
   padding: 40px 60px;
   border-radius: t.$radius-lg;
   background-color: t.$color-white;
-  box-shadow: 0 15px 45px rgba(107, 106, 131, 0.15);
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.15);
 }
 
+// Тап-таргет >= 44px: бокс 44x44, крест визуально на том же месте
 .popup__close {
   position: absolute;
-  right: -32px;
+  right: -42px;
   cursor: pointer;
-  top: 0;
-  width: 24px;
-  height: 24px;
+  top: -10px;
+  width: 44px;
+  height: 44px;
+  padding: 15px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -88,13 +90,13 @@
   display: none;
 }
 
-@media screen and (max-width: 450px) {
+@media screen and (max-width: t.$bp-mobile) {
   .popup__content {
     padding: 20px;
   }
 
   .popup__close {
-    top: 16px;
-    right: 16px;
+    top: 6px;
+    right: 6px;
   }
 }

@@ -467,6 +467,17 @@
   background-color: t.$color-white;
 }
 
+// Подсветка первого незаполненного места при неудачной публикации (2 с)
+.validationHighlight {
+  box-shadow: 0 0 0 2px t.$color-accent;
+  border-radius: t.$radius-sm;
+}
+
+.blockCardHighlight {
+  border-color: t.$color-accent;
+  box-shadow: 0 0 0 2px t.$color-accent;
+}
+
 .blockCardHeader {
   display: flex;
   align-items: center;
@@ -530,19 +541,6 @@
 
 .blockBody {
   min-width: 0;
-}
-
-.blockTextarea {
-  width: 100%;
-  resize: vertical;
-  min-height: 120px;
-}
-
-.blockHint {
-  font-size: 13px;
-  line-height: 130%;
-  color: t.$color-text-secondary;
-  margin: 8px 0 0;
 }
 
 .blockFileRow {
@@ -708,6 +706,7 @@
   z-index: 1000;
   background-color: t.$color-white;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .previewInner {
@@ -716,13 +715,20 @@
   padding: 32px 16px 64px;
 }
 
+// Верхняя панель прилипает к краю вьюпорта: «Опубликовать» и «✕ Вернуться»
+// доступны на любой глубине прокрутки и не перекрываются контентом
 .previewTop {
+  position: sticky;
+  top: 0;
+  z-index: 5;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  margin-bottom: 32px;
+  margin: -32px -16px 24px;
+  padding: 16px;
+  background-color: t.$color-white;
 }
 
 .previewHeading {
@@ -732,6 +738,10 @@
   line-height: 110%;
   color: t.$color-black;
   margin: 0;
+
+  @media screen and (max-width: t.$bp-small) {
+    font-size: 24px;
+  }
 }
 
 .previewActions {
@@ -739,22 +749,45 @@
   align-items: center;
   gap: 24px;
   flex-wrap: wrap;
+  margin-left: auto;
 }
 
+// Кнопка закрытия предпросмотра — в правом верхнем углу прилипшей панели;
+// глиф ✕ добавлен псевдоэлементом (разметка recipe-form не меняется)
 .previewReturn {
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-pill;
   font-size: 16px;
   color: t.$color-text-secondary;
+  background-color: t.$color-white;
+
+  &::before {
+    content: "\2715";
+    font-size: 14px;
+    line-height: 1;
+    color: t.$color-black;
+  }
 
   &:hover {
     color: t.$color-black;
+    border-color: t.$color-accent;
+  }
+
+  @media screen and (max-width: t.$bp-small) {
+    font-size: 14px;
+    padding: 6px 10px;
   }
 }
 
 .previewPage {
   display: flex;
   flex-direction: column;
-  gap: 30px;
+  gap: 24px;
   text-align: left;
 }
 
@@ -823,4 +856,150 @@
   line-height: 24px;
   font-family: t.$font-display;
   color: t.$color-black;
+}
+
+// Поиск тегов + выбранные чипсы (лимит MAX_RECIPE_TAGS)
+.tagsBlock {
+  margin-bottom: 36px;
+  text-align: left;
+}
+
+.tagsHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.tagsCounter {
+  font-family: t.$font-display;
+  font-size: 14px;
+  line-height: 130%;
+  color: t.$color-text-secondary;
+  white-space: nowrap;
+}
+
+.tagSearchRow {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+
+  @media screen and (max-width: t.$bp-form) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+}
+
+.tagSearchInput {
+  max-width: 260px;
+
+  @media screen and (max-width: t.$bp-form) {
+    max-width: 100%;
+  }
+}
+
+// Дропдаун autocomplete (как у ингредиентов)
+.tagOptions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 5;
+  min-width: 260px;
+  max-height: 120px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  background-color: t.$color-white;
+  border: 1px solid rgba(98, 98, 98, 0.2);
+  box-sizing: border-box;
+  cursor: pointer;
+  font-family: t.$font-display;
+  font-size: 15px;
+  color: t.$color-black;
+}
+
+.tagOption {
+  padding: 4px 0;
+
+  &:hover {
+    color: t.$color-accent;
+  }
+}
+
+.tagAddButton {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  color: t.$color-accent;
+  margin-bottom: 20px;
+  white-space: nowrap;
+  user-select: none;
+
+  &:hover {
+    color: t.$color-black;
+  }
+}
+
+.tagAddButtonDisabled {
+  cursor: default;
+  color: t.$color-muted;
+
+  &:hover {
+    color: t.$color-muted;
+  }
+}
+
+.tagsLimitNote {
+  font-size: 14px;
+  line-height: 130%;
+  color: t.$color-text-secondary;
+  margin: 0 0 8px;
+}
+
+// Выбранные теги: чипсы с ✕
+.tagChips {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.tagChip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 16px;
+  border: 1px solid t.$color-muted;
+  border-radius: t.$radius-pill;
+  font-family: t.$font-display;
+  font-size: 15px;
+  color: t.$color-black;
+}
+
+.tagChipDuplicate {
+  border-color: t.$color-badge;
+  background-color: rgba(255, 132, 19, 0.12);
+}
+
+.tagChipRemove {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+
+  svg path {
+    stroke: t.$color-black;
+  }
+
+  &:hover svg path {
+    stroke: t.$color-error;
+  }
+}
+
+.tagChipName {
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

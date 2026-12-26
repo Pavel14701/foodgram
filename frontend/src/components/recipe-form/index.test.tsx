@@ -106,9 +106,39 @@ function elementAt(
   return element;
 }
 
-/** Базовые поля (название, ингредиент, время, обложка) до блоков. */
+/**
+ * Выбор тега через поиск: печатаем запрос, кликаем вариант в дропдауне.
+ */
+async function selectTag(name: string): Promise<void> {
+  await userEvent.type(screen.getByLabelText("Поиск тегов"), name);
+  const dropdown = document.querySelector(".tagOptions");
+  if (dropdown === null) {
+    throw new Error(`не найден дропдаун тегов для «${name}»`);
+  }
+  await userEvent.click(within(dropdown as HTMLElement).getByText(name));
+}
+
+/** Снятие выбранного тега крестиком на чипе. */
+async function removeTag(name: string): Promise<void> {
+  const chip = screen.getByText(name).closest("div");
+  if (chip === null) {
+    throw new Error(`не найден чип тега «${name}»`);
+  }
+  const remove = (chip as HTMLElement).querySelector('[title="Убрать тег"]');
+  if (remove === null) {
+    throw new Error(`не найден крестик чипа «${name}»`);
+  }
+  await userEvent.click(remove);
+}
+
+/**
+ * Базовые поля (название, ингредиент, время, обложка) до блоков.
+ * Теги по умолчанию невыбранные — выбираем оба через поиск.
+ */
 async function fillBaseFields(): Promise<void> {
   await screen.findByText("Теги");
+  await selectTag("Обед");
+  await selectTag("Завтрак");
   await userEvent.type(screen.getByLabelText("Название рецепта"), "Блины");
   await addIngredient("Мука", "200");
   await userEvent.type(screen.getByLabelText("Время приготовления"), "30");
@@ -120,15 +150,20 @@ async function fillBaseFields(): Promise<void> {
   await userEvent.upload(coverInput as HTMLElement, coverFile);
 }
 
-/** Новый текст-блок с текстом; возвращает textarea этого блока. */
+/** WYSIWYG-редакторы текст-блоков (contenteditable с aria-label). */
+function blockEditors(): HTMLElement[] {
+  return screen.getAllByRole("textbox", { name: "Текст блока" });
+}
+
+/** Новый текст-блок с текстом. */
 async function addTextBlock(text: string): Promise<void> {
   await userEvent.click(screen.getByText("+ Текст"));
-  const textareas = screen.getAllByPlaceholderText("Текст блока");
-  const textarea = textareas.at(-1);
-  if (textarea === undefined) {
-    throw new Error("не найдена textarea блока");
+  const editors = blockEditors();
+  const editor = editors.at(-1);
+  if (editor === undefined) {
+    throw new Error("не найден редактор блока");
   }
-  await userEvent.type(textarea, text);
+  await userEvent.type(editor, text);
 }
 
 /** input[type=file] внутри блока по тексту кнопки-лейбла. */
@@ -209,10 +244,10 @@ describe("RecipeForm (mode=create)", () => {
     expect(await screen.findByText("Страница рецепта")).toBeInTheDocument();
   });
 
-  it("выключенный тег не попадает в payload", async () => {
+  it("снятый крестиком тег не попадает в payload", async () => {
     await screen.findByText("Теги");
-    await userEvent.click(screen.getByText("Завтрак"));
     await fillBaseFields();
+    await removeTag("Завтрак");
     await addTextBlock("Жарить");
     await userEvent.click(
       screen.getByRole("button", { name: "Опубликовать" }),
@@ -230,8 +265,10 @@ describe("RecipeForm (mode=create)", () => {
       name: "Постное",
       slug: "postnoe",
     });
-    await userEvent.type(screen.getByLabelText("Новый тег"), "Постное");
-    await userEvent.click(screen.getByText("Добавить"));
+    await userEvent.type(screen.getByLabelText("Поиск тегов"), "Постное");
+    // совпадений нет — дропдаун предлагает создать новый
+    await screen.findByText("Добавить «Постное»");
+    await userEvent.click(screen.getByText("Добавить «Постное»"));
     // чип нового тега появился и выбран
     await screen.findByText("Постное");
     expect(createTagMock).toHaveBeenCalledWith({ name: "Постное" });
@@ -247,13 +284,45 @@ describe("RecipeForm (mode=create)", () => {
     expect(createCall[0]["tags"]).toEqual(["обед", "завтрак", "postnoe"]);
   });
 
-  it("дубликат тега не создаёт второй чип и не дёргает API", async () => {
+  it("дубликат выбранного тега — подсветка чипа, API не дёргается", async () => {
     await screen.findByText("Теги");
-    await userEvent.type(screen.getByLabelText("Новый тег"), "обед");
+    await selectTag("Обед");
+    await userEvent.type(screen.getByLabelText("Поиск тегов"), "обед");
+    // точное совпадение с уже выбранным — дропдаун без вариантов
+    expect(document.querySelector(".tagOptions")).toBeNull();
     await userEvent.click(screen.getByText("Добавить"));
     expect(createTagMock).not.toHaveBeenCalled();
-    // чип «Обед» по-прежнему один
-    expect(screen.getAllByText("Обед")).toHaveLength(1);
+    // чип «Обед» один и подсвечен как дубликат
+    const chips = screen.getAllByText("Обед");
+    expect(chips).toHaveLength(1);
+    const chip = chips[0]?.closest("div");
+    expect(chip?.className).toContain("tagChipDuplicate");
+  });
+
+  it("лимит 10 тегов: счётчик, блокировка ввода и сообщения", async () => {
+    await screen.findByText("Теги");
+    let nextTagId = 100;
+    createTagMock.mockImplementation((input: { name: string }) => {
+      nextTagId += 1;
+      return Promise.resolve({
+        id: nextTagId,
+        name: input.name,
+        slug: input.name.toLowerCase(),
+      });
+    });
+    for (let position = 1; position <= 10; position += 1) {
+      const name = `Тег ${String(position)}`;
+      await userEvent.type(screen.getByLabelText("Поиск тегов"), name);
+      await userEvent.click(screen.getByText(`Добавить «${name}»`));
+      await screen.findByText(name);
+    }
+    expect(screen.getByText("Теги: 10/10")).toBeInTheDocument();
+    expect(screen.getByText("Максимум 10 тегов")).toBeInTheDocument();
+    const searchInput = screen.getByLabelText("Поиск тегов");
+    expect((searchInput as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText("Добавить").className).toContain(
+      "tagAddButtonDisabled",
+    );
   });
 
   it("не найденный ингредиент создаётся инлайн и подставляется в селект", async () => {
@@ -291,6 +360,7 @@ describe("RecipeForm (mode=create)", () => {
 
   it("объединение двух ингредиентов в вариацию — общая group в payload", async () => {
     await screen.findByText("Теги");
+    await selectTag("Обед");
     await userEvent.type(screen.getByLabelText("Название рецепта"), "Блины");
     await addIngredient("Мука", "200");
     await addIngredient("Сахар", "50");
@@ -332,8 +402,15 @@ describe("RecipeForm (mode=create)", () => {
   it("блоки добавляются и удаляются", async () => {
     await screen.findByText("Теги");
     await userEvent.click(screen.getByText("+ Текст"));
-    expect(screen.getAllByPlaceholderText("Текст блока")).toHaveLength(1);
-    expect(screen.getByText(/Поддерживается маркдаун/)).toBeInTheDocument();
+    expect(blockEditors()).toHaveLength(1);
+    // кнопочная панель форматирования вместо подсказки про синтаксис
+    expect(
+      screen.getByRole("toolbar", { name: "Форматирование текста" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Жирный" })).toBeInTheDocument();
+    expect(
+      document.querySelector('[data-placeholder="Расскажите рецепт…"]'),
+    ).not.toBeNull();
     await userEvent.click(screen.getByText("+ Фото"));
     expect(screen.getByText("Прикрепить фото")).toBeInTheDocument();
     await userEvent.click(screen.getByText("+ Видео"));
@@ -345,7 +422,7 @@ describe("RecipeForm (mode=create)", () => {
       name: "Удалить блок",
     });
     await userEvent.click(elementAt(removeButtons, 0, "нет кнопки удаления"));
-    expect(screen.queryByPlaceholderText("Текст блока")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "Текст блока" })).toBeNull();
     expect(
       screen.getAllByRole("button", { name: "Удалить блок" }),
     ).toHaveLength(3);
@@ -355,11 +432,11 @@ describe("RecipeForm (mode=create)", () => {
     await screen.findByText("Теги");
     await userEvent.click(screen.getByText("+ Текст"));
     await userEvent.click(screen.getByText("+ Текст"));
-    const before = screen.getAllByPlaceholderText("Текст блока");
+    const before = blockEditors();
     const firstBefore = before[0];
     const secondBefore = before[1];
     if (firstBefore === undefined || secondBefore === undefined) {
-      throw new Error("не найдены textarea блоков");
+      throw new Error("не найдены редакторы блоков");
     }
     await userEvent.type(firstBefore, "Первый");
     await userEvent.type(secondBefore, "Второй");
@@ -374,13 +451,9 @@ describe("RecipeForm (mode=create)", () => {
       name: "Переместить вниз",
     });
     await userEvent.click(elementAt(downButtonsBefore, 0, "нет кнопки вниз"));
-    const after = screen.getAllByPlaceholderText("Текст блока");
-    expect((after[0] as HTMLTextAreaElement | undefined)?.value).toBe(
-      "Второй",
-    );
-    expect((after[1] as HTMLTextAreaElement | undefined)?.value).toBe(
-      "Первый",
-    );
+    const after = blockEditors();
+    expect(after[0]?.textContent).toBe("Второй");
+    expect(after[1]?.textContent).toBe("Первый");
     // у последнего блока «вниз» недоступна
     const downButtons = screen.getAllByRole("button", {
       name: "Переместить вниз",
@@ -396,10 +469,10 @@ describe("RecipeForm (mode=create)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Опубликовать" }),
     );
-    expect(screen.getByText(/Блок «Текст» не заполнен/)).toBeInTheDocument();
+    expect(screen.getByText("Блок 1: заполните текст")).toBeInTheDocument();
     expect(createRecipeMock).not.toHaveBeenCalled();
-    const textarea = screen.getByPlaceholderText("Текст блока");
-    await userEvent.type(textarea, "Готово");
+    const editor = screen.getByRole("textbox", { name: "Текст блока" });
+    await userEvent.type(editor, "Готово");
     await userEvent.click(
       screen.getByRole("button", { name: "Опубликовать" }),
     );
@@ -411,9 +484,7 @@ describe("RecipeForm (mode=create)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Опубликовать" }),
     );
-    expect(
-      screen.getByText("Добавьте хотя бы один блок контента"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Добавьте блок контента")).toBeInTheDocument();
     expect(createRecipeMock).not.toHaveBeenCalled();
   });
 
@@ -451,7 +522,9 @@ describe("RecipeForm (mode=create)", () => {
     await fillBaseFields();
     await addTextBlock("Жарить");
     await userEvent.click(screen.getByText("+ Видео"));
-    await userEvent.click(screen.getByRole("button", { name: "Ссылка" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Видео: ссылка" }),
+    );
     const linkInput = screen.getByPlaceholderText("https://ссылка на видео");
     await userEvent.type(linkInput, "http://example.com/video");
     expect(
@@ -503,7 +576,9 @@ describe("RecipeForm (mode=create)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Опубликовать" }),
     );
-    expect(screen.getByText(/Блок «Галерея» не заполнен/)).toBeInTheDocument();
+    expect(
+      screen.getByText("Блок 2: добавьте фото в галерею"),
+    ).toBeInTheDocument();
     expect(createRecipeMock).not.toHaveBeenCalled();
 
     // добавляем ещё после создания блока
@@ -536,7 +611,8 @@ describe("RecipeForm (mode=create)", () => {
       public_url: "https://storage.example.com/recipes/1/photo.avif",
     });
     await fillBaseFields();
-    await addTextBlock("## Шаг 1\nЖарить");
+    // в WYSIWYG печатается плоский текст — разметка только кнопками
+    await addTextBlock("Шаг 1: Жарить лук");
     await userEvent.click(screen.getByText("+ Фото"));
     await userEvent.upload(
       blockFileInput("Прикрепить фото"),
@@ -559,10 +635,8 @@ describe("RecipeForm (mode=create)", () => {
     expect(within(preview).getByText("Обед")).toBeInTheDocument();
     expect(within(preview).getByText("30 мин.")).toBeInTheDocument();
     expect(within(preview).getByText(/Мука/)).toBeInTheDocument();
-    // блоки рендерит RecipeBlocks: маркдаун + фото
-    expect(
-      within(preview).getByRole("heading", { level: 2, name: "Шаг 1" }),
-    ).toBeInTheDocument();
+    // блоки рендерит RecipeBlocks: текст-абзац + фото
+    expect(within(preview).getByText("Шаг 1: Жарить лук")).toBeInTheDocument();
     expect(within(preview).getByAltText("Фото рецепта")).toBeInTheDocument();
 
     await userEvent.click(
@@ -579,7 +653,7 @@ describe("RecipeForm (mode=create)", () => {
       screen.getByRole("button", { name: "Предпросмотр" }),
     );
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getByText(/не заполнен/)).toBeInTheDocument();
+    expect(screen.getByText("Блок 1: заполните текст")).toBeInTheDocument();
   });
 });
 
@@ -658,7 +732,11 @@ describe("RecipeForm (mode=edit)", () => {
   it("префиллит поля и блоки из сохранённого рецепта", async () => {
     expect(await screen.findByDisplayValue("Борщ")).toBeInTheDocument();
     expect(await screen.findByDisplayValue("60")).toBeInTheDocument();
-    expect(await screen.findByDisplayValue("Варить час")).toBeInTheDocument();
+    // текст-блок — WYSIWYG: содержимое предзаполнено в contenteditable
+    const editor = await screen.findByRole("textbox", {
+      name: "Текст блока",
+    });
+    expect(editor.textContent).toContain("Варить час");
     expect(await screen.findByText("Мука")).toBeInTheDocument();
     // блоки: фото-превью и две миниатюры галереи
     expect(await screen.findByAltText("photo.avif")).toBeInTheDocument();

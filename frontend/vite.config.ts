@@ -5,7 +5,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      "/api": "http://web:8000",
+      // vite крутится на хосте: локальный dev-стек проброшен на :8000
+      // (docker compose -f backend/docker-compose.yml up -d web)
+      "/api": "http://localhost:8000",
     },
   },
   test: {

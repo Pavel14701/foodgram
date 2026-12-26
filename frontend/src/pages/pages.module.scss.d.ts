@@ -5,6 +5,7 @@ export type Styles = {
   cart: string;
   center: string;
   container: string;
+  empty: string;
   form: string;
   jpg: string;
   root: string;

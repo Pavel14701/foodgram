@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { RecipeBlockOut } from "../api";
 import {
   BLOCK_KIND_LABELS,
+  blockIncompleteMessage,
   blockViewsFromDrafts,
   blockViewsFromOuts,
   blocksDraftsFromRecipe,
@@ -12,6 +13,8 @@ import {
   createVideoBlockDraft,
   findFirstIncompleteBlock,
   isBlockReady,
+  isBlockFailed,
+  isBlockUploading,
   isHttpsUrl,
   moveRecipeBlock,
   removeRecipeBlock,
@@ -189,6 +192,57 @@ describe("isBlockReady / findFirstIncompleteBlock (валидация «нет �
     const incomplete = findFirstIncompleteBlock(blocks);
     expect(incomplete?.kind).toBe("image");
     expect(findFirstIncompleteBlock([textBlock("Ок")])).toBeNull();
+  });
+});
+
+describe("blockIncompleteMessage (конкретные сообщения валидации)", () => {
+  it("сообщения по видам блоков с номером позиции", () => {
+    expect(blockIncompleteMessage(textBlock("  "), 0)).toBe(
+      "Блок 1: заполните текст",
+    );
+    expect(blockIncompleteMessage(createImageBlockDraft(), 1)).toBe(
+      "Блок 2: загрузите файл",
+    );
+    expect(blockIncompleteMessage(createVideoBlockDraft(), 2)).toBe(
+      "Блок 3: загрузите файл",
+    );
+    expect(
+      blockIncompleteMessage(
+        { ...createVideoBlockDraft(), source: "link" },
+        2,
+      ),
+    ).toBe("Блок 3: укажите ссылку");
+    expect(
+      blockIncompleteMessage({ localId: "v", kind: "video_link", url: "" }, 3),
+    ).toBe("Блок 4: укажите ссылку");
+    expect(blockIncompleteMessage(createGalleryBlockDraft(), 4)).toBe(
+      "Блок 5: добавьте фото в галерею",
+    );
+  });
+
+  it("isBlockUploading / isBlockFailed по видам блоков", () => {
+    expect(isBlockUploading(textBlock("ок"))).toBe(false);
+    expect(
+      isBlockUploading({ ...createImageBlockDraft(), status: "uploading" }),
+    ).toBe(true);
+    expect(
+      isBlockUploading({
+        localId: "g",
+        kind: "gallery",
+        entries: [{ ...readyGalleryEntry("e"), status: "uploading" }],
+      }),
+    ).toBe(true);
+    expect(isBlockFailed(textBlock("ок"))).toBe(false);
+    expect(
+      isBlockFailed({ ...createImageBlockDraft(), status: "error" }),
+    ).toBe(true);
+    expect(
+      isBlockFailed({
+        localId: "g",
+        kind: "gallery",
+        entries: [{ ...readyGalleryEntry("e"), status: "error" }],
+      }),
+    ).toBe(true);
   });
 });
 

@@ -227,144 +227,153 @@ export function SingleCard({ updateOrders }: SingleCardProps): ReactElement {
         <meta name="description" content={`Фудграм - ${name}`} />
         <meta property="og:title" content={name} />
         <div className={styles["single-card"]}>
-          <img
-            src={image}
-            alt={name}
-            className={styles["single-card__image"]}
-          />
-          <div className={styles["single-card__info"]}>
-            <div className={styles["single-card__header-info"]}>
-              <h1 className={styles["single-card__title"]}>{name}</h1>
-              <div className={styles.btnsBox}>
-                <Button
-                  modifier="style_none"
-                  clickHandler={handleCopyLink}
-                  className={cn(styles["single-card__save-button"])}
-                  data-tooltip-id="tooltip-copy"
-                  data-tooltip-content="Скопировать прямую ссылку на рецепт"
-                  data-tooltip-place="top"
-                >
-                  <Icons.CopyLinkIcon />
-                </Button>
-                <Tooltip id="tooltip-copy" />
-                {authContext && (
+          <div className={styles["single-card__header"]}>
+            <img
+              src={image}
+              alt={name}
+              className={styles["single-card__image"]}
+            />
+            <div className={styles["single-card__info"]}>
+              <div className={styles["single-card__header-info"]}>
+                <h1 className={styles["single-card__title"]}>{name}</h1>
+                <div className={styles.btnsBox}>
+                  <Button
+                    modifier="style_none"
+                    clickHandler={handleCopyLink}
+                    className={cn(styles["single-card__save-button"])}
+                    data-tooltip-id="tooltip-copy"
+                    data-tooltip-content="Скопировать прямую ссылку на рецепт"
+                    data-tooltip-place="top"
+                  >
+                    <Icons.CopyLinkIcon />
+                  </Button>
+                  <Tooltip id="tooltip-copy" />
+                  {authContext && (
+                    <>
+                      <Button
+                        modifier="style_none"
+                        clickHandler={() => {
+                          likeMutation.mutate(!is_favorited);
+                        }}
+                        className={cn(styles["single-card__save-button"], {
+                          [styles["single-card__save-button_active"]]:
+                            is_favorited,
+                        })}
+                        data-tooltip-id="tooltip-save"
+                        data-tooltip-content={
+                          is_favorited
+                            ? "Удалить из избранного"
+                            : "Добавить в избранное"
+                        }
+                        data-tooltip-place="bottom"
+                      >
+                        <Icons.LikeIcon />
+                      </Button>
+                      <Tooltip id="tooltip-save" />
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className={styles["single-card__extra-info"]}>
+                <TagsContainer
+                  tags={tags}
+                  className={styles["single-card__tags"]}
+                />
+                <p className={styles["single-card__text"]}>
+                  {cooking_time} мин.
+                </p>
+                <div className={styles["single-card__text_with_link"]}>
+                  <div className={styles["single-card__text"]}>
+                    <div
+                      className={styles["single-card__user-avatar"]}
+                      style={{
+                        backgroundImage: `url(${author.avatar ?? DefaultImage})`,
+                      }}
+                    />
+                    <LinkComponent
+                      title={`${author.first_name} ${author.last_name}`}
+                      href={`/user/${String(author.id)}`}
+                      className={styles["single-card__link"]}
+                    />
+                  </div>
+                </div>
+                {userContext.id !== author.id && authContext && (
                   <>
                     <Button
-                      modifier="style_none"
+                      className={cn(
+                        styles["single-card__button"],
+                        styles["single-card__button_add-user"],
+                        {
+                          [styles["single-card__button_add-user_active"]]:
+                            author.is_subscribed,
+                        },
+                      )}
+                      modifier={
+                        author.is_subscribed ? "style_dark" : "style_light"
+                      }
                       clickHandler={() => {
-                        likeMutation.mutate(!is_favorited);
+                        subscribeMutation.mutate({
+                          authorId: author.id,
+                          toSubscribe: !author.is_subscribed,
+                        });
                       }}
-                      className={cn(styles["single-card__save-button"], {
-                        [styles["single-card__save-button_active"]]:
-                          is_favorited,
-                      })}
-                      data-tooltip-id="tooltip-save"
+                      data-tooltip-id="tooltip-subscribe"
                       data-tooltip-content={
-                        is_favorited
-                          ? "Удалить из избранного"
-                          : "Добавить в избранное"
+                        author.is_subscribed
+                          ? "Отписаться от автора"
+                          : "Подписаться на автора"
                       }
                       data-tooltip-place="bottom"
                     >
-                      <Icons.LikeIcon />
+                      <Icons.AddUser />
                     </Button>
-                    <Tooltip id="tooltip-save" />
+                    <Tooltip id="tooltip-subscribe" />
                   </>
                 )}
               </div>
-            </div>
-
-            <div className={styles["single-card__extra-info"]}>
-              <TagsContainer tags={tags} />
-              <p className={styles["single-card__text"]}>
-                {cooking_time} мин.
-              </p>
-              <p className={styles["single-card__text_with_link"]}>
-                <div className={styles["single-card__text"]}>
-                  <div
-                    className={styles["single-card__user-avatar"]}
-                    style={{
-                      backgroundImage: `url(${author.avatar ?? DefaultImage})`,
-                    }}
-                  />
-                  <LinkComponent
-                    title={`${author.first_name} ${author.last_name}`}
-                    href={`/user/${String(author.id)}`}
-                    className={styles["single-card__link"]}
-                  />
-                </div>
-              </p>
-              {userContext.id !== author.id && authContext && (
-                <>
+              <div className={styles["single-card__buttons"]}>
+                {authContext && (
                   <Button
                     className={cn(
                       styles["single-card__button"],
-                      styles["single-card__button_add-user"],
-                      {
-                        [styles["single-card__button_add-user_active"]]:
-                          author.is_subscribed,
-                      },
+                      styles["single-card__button_add-receipt"],
                     )}
-                    modifier={
-                      author.is_subscribed ? "style_dark" : "style_light"
-                    }
+                    modifier="style_dark"
                     clickHandler={() => {
-                      subscribeMutation.mutate({
-                        authorId: author.id,
-                        toSubscribe: !author.is_subscribed,
-                      });
+                      addToCartMutation.mutate(!is_in_shopping_cart);
                     }}
-                    data-tooltip-id="tooltip-subscribe"
-                    data-tooltip-content={
-                      author.is_subscribed
-                        ? "Отписаться от автора"
-                        : "Подписаться на автора"
-                    }
-                    data-tooltip-place="bottom"
                   >
-                    <Icons.AddUser />
+                    {is_in_shopping_cart ? (
+                      <>
+                        <Icons.CheckIcon />
+                        Рецепт добавлен
+                      </>
+                    ) : (
+                      <>
+                        <Icons.PlusIcon /> Добавить в покупки
+                      </>
+                    )}
                   </Button>
-                  <Tooltip id="tooltip-subscribe" />
-                </>
-              )}
+                )}
+                {authContext && userContext.id === author.id && (
+                  <Button
+                    href={`/recipes/${String(recipeId)}/edit`}
+                    className={styles["single-card__edit"]}
+                  >
+                    Редактировать рецепт
+                  </Button>
+                )}
+              </div>
+              <Ingredients ingredients={ingredients} />
             </div>
-            <div className={styles["single-card__buttons"]}>
-              {authContext && (
-                <Button
-                  className={cn(
-                    styles["single-card__button"],
-                    styles["single-card__button_add-receipt"],
-                  )}
-                  modifier="style_dark"
-                  clickHandler={() => {
-                    addToCartMutation.mutate(!is_in_shopping_cart);
-                  }}
-                >
-                  {is_in_shopping_cart ? (
-                    <>
-                      <Icons.CheckIcon />
-                      Рецепт добавлен
-                    </>
-                  ) : (
-                    <>
-                      <Icons.PlusIcon /> Добавить в покупки
-                    </>
-                  )}
-                </Button>
-              )}
-              {authContext && userContext.id === author.id && (
-                <Button
-                  href={`/recipes/${String(recipeId)}/edit`}
-                  className={styles["single-card__edit"]}
-                >
-                  Редактировать рецепт
-                </Button>
-              )}
-            </div>
-            <Ingredients ingredients={ingredients} />
-            {/* Контент рецепта: юзерские блоки (text/image/video/video_link/gallery)
-                потоком по порядку order; шапка (обложка, название, теги, время,
-                автор, ингредиенты) — фиксированная, блоком не является. */}
+          </div>
+          {/* Контент рецепта: юзерские блоки (text/image/video/video_link/gallery)
+              потоком по порядку order; шапка (обложка, название, теги, время,
+              автор, ингредиенты) — фиксированная двухколоночная секция, а блоки
+              идут ниже во всю ширину контейнера, от края обложки до края
+              контентной колонки. */}
+          <div className={styles["single-card__blocks"]}>
             <RecipeBlocks views={blockViewsFromOuts(recipe.blocks)} />
           </div>
         </div>
