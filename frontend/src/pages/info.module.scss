@@ -3,7 +3,7 @@
 // Информационные страницы («О проекте», «Технологии»)
 
 .info {
-  max-width: 1060px;
+  // без собственного max-width: контейнер 1200 совпадает с сеткой шапки и подвала
 }
 
 .hero {
@@ -45,7 +45,7 @@
 .heroText {
   font-size: 17px;
   line-height: 1.5;
-  margin: 0;
+  margin: 0 auto;
   max-width: 680px;
   overflow-wrap: break-word;
 
@@ -56,8 +56,12 @@
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(3, 1fr);
   gap: 22px;
+
+  @media screen and (max-width: t.$bp-form) {
+    grid-template-columns: repeat(2, 1fr);
+  }
 
   @media screen and (max-width: t.$bp-mobile) {
     grid-template-columns: 1fr;
