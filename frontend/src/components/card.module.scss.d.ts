@@ -24,6 +24,7 @@ export type Styles = {
   iconBox: string;
   jpg: string;
   pagination: string;
+  paginationDots: string;
   paginationItem: string;
   paginationItemActive: string;
   purchase: string;

@@ -60,4 +60,62 @@ describe("Pagination", () => {
     expect(onPageChange).toHaveBeenCalledTimes(1);
     expect(onPageChange).toHaveBeenCalledWith(3);
   });
+
+  it("при сотнях страниц рендерит окно с краями и многоточиями", () => {
+    // 120 страниц, активна 50: 1 … 49 50 51 … 120
+    render(
+      <Pagination
+        count={720}
+        limit={6}
+        page={50}
+        onPageChange={() => undefined}
+      />,
+    );
+    expect(screen.getByText("1")).toBeInTheDocument();
+    expect(screen.getByText("49")).toBeInTheDocument();
+    expect(screen.getByText("50")).toBeInTheDocument();
+    expect(screen.getByText("51")).toBeInTheDocument();
+    expect(screen.getByText("120")).toBeInTheDocument();
+    // по многоточию с обеих сторон окна
+    expect(screen.getAllByText("…")).toHaveLength(2);
+    // далёкие страницы в DOM не попадают
+    expect(screen.queryByText("2")).not.toBeInTheDocument();
+    expect(screen.queryByText("100")).not.toBeInTheDocument();
+    // всего номеров — 5, не 120
+    expect(screen.getAllByText(/^[0-9]+$/)).toHaveLength(5);
+  });
+
+  it("у начала окна соседние страницы без многоточия после первой", () => {
+    render(
+      <Pagination
+        count={720}
+        limit={6}
+        page={1}
+        onPageChange={() => undefined}
+      />,
+    );
+    expect(screen.getByText("1")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getByText("…")).toBeInTheDocument();
+    // сразу после первой страницы многоточия нет
+    const numbers = screen
+      .getAllByText(/^[0-9]+$/)
+      .map((el) => el.textContent);
+    expect(numbers).toEqual(["1", "2", "3", "4", "120"]);
+  });
+
+  it("клик по последней странице в окне вызывает onPageChange", async () => {
+    const onPageChange = vi.fn();
+    render(
+      <Pagination
+        count={720}
+        limit={6}
+        page={50}
+        onPageChange={onPageChange}
+      />,
+    );
+    await userEvent.click(screen.getByText("120"));
+    expect(onPageChange).toHaveBeenCalledWith(120);
+  });
 });

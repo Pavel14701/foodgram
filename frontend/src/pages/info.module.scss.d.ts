@@ -9,7 +9,6 @@ export type Styles = {
   hero: string;
   heroText: string;
   heroTitle: string;
-  info: string;
 };
 
 export type ClassNames = keyof Styles;

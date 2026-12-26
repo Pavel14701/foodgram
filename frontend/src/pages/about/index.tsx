@@ -32,7 +32,7 @@ const FEATURES: { title: string; text: string }[] = [
 export function About(): ReactElement {
   return (
     <Main>
-      <Container className={styles.info}>
+      <Container>
         <div className={styles.hero}>
           <h1 className={styles.heroTitle}>Foodgram</h1>
           <p className={styles.heroText}>

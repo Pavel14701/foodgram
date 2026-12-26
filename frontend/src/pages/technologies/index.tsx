@@ -37,7 +37,7 @@ const STACK: { area: string; chips: string[] }[] = [
 export function Technologies(): ReactElement {
   return (
     <Main>
-      <Container className={styles.info}>
+      <Container>
         <div className={styles.hero}>
           <h1 className={styles.heroTitle}>Технологии</h1>
           <p className={styles.heroText}>Сервис на современном стеке</p>

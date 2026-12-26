@@ -252,6 +252,13 @@
   cursor: default;
 }
 
+// Многоточие между окном страниц и краями — не кликается
+.paginationDots {
+  cursor: default;
+  min-width: 30px;
+  letter-spacing: 2px;
+}
+
 .arrow {
   cursor: pointer;
   min-width: 44px;
