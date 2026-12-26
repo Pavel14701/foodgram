@@ -1,0 +1,19 @@
+metadata_dir = "/var/lib/garage/meta"
+data_dir = "/var/lib/garage/data"
+
+replication_mode = "none"
+
+rpc_bind_addr = "[::]:3903"
+rpc_public_addr = "garage:3903"
+# Секрет RPC задаётся через env GARAGE_RPC_SECRET (compose environment)
+[s3_api]
+s3_region = "garage"
+api_bind_addr = "[::]:3900"
+
+[s3_web]
+bind_addr = "[::]:3901"
+root_domain = "web.garage"  # vhost: foodgram.web.garage → bucket
+
+[admin]
+api_bind_addr = "[::]:3903"
+# Токен admin API задаётся через env GARAGE_ADMIN_TOKEN

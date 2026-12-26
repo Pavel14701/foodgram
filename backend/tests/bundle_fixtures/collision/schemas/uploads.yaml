@@ -1,0 +1,4 @@
+ErrorModel:
+  type: object
+UploadStub:
+  type: object

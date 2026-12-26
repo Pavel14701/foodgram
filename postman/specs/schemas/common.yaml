@@ -1,0 +1,476 @@
+ErrorDetail:
+  type: object
+  description: Один элемент массива detail в ErrorModel.
+  additionalProperties: false
+  required:
+  - msg
+  - type
+  properties:
+    msg:
+      type: string
+      example: size_bytes 2097153 превышает лимит 2 MiB (2097152).
+    type:
+      type: string
+      example: value_error
+    loc:
+      type: array
+      items:
+        type:
+        - string
+        - integer
+      example:
+      - size_bytes
+  examples:
+  - msg: size_bytes 2097153 превышает лимит 2 MiB (2097152).
+    type: value_error
+    loc:
+    - size_bytes
+ErrorModel:
+  type: object
+  description: |
+    DMR-обёртка ошибки для 400/401/403/404/422. DRF-словаря
+    «поле → массив строк» и non_field_errors нет.
+  additionalProperties: false
+  required:
+  - detail
+  properties:
+    detail:
+      type: array
+      items:
+        $ref: '#/ErrorDetail'
+      example:
+      - msg: size_bytes 2097153 превышает лимит 2 MiB (2097152) для purpose=avatar.
+        type: value_error
+        loc:
+        - size_bytes
+  examples:
+  - detail:
+    - msg: size_bytes 2097153 превышает лимит 2 MiB (2097152) для purpose=avatar.
+      type: value_error
+      loc:
+      - size_bytes
+PaginatedIngredientOut:
+  type: object
+  description: DMR-пагинированный список ингредиентов.
+  additionalProperties: false
+  required:
+  - count
+  - num_pages
+  - per_page
+  - page
+  properties:
+    count:
+      type: integer
+      minimum: 0
+      example: 12
+    num_pages:
+      type: integer
+      minimum: 0
+      example: 2
+    per_page:
+      type: integer
+      minimum: 0
+      example: 6
+    page:
+      type: object
+      additionalProperties: false
+      required:
+      - number
+      - object_list
+      properties:
+        number:
+          type: integer
+          minimum: 0
+          example: 1
+        object_list:
+          type: array
+          items:
+            $ref: ./recipes.yaml#/IngredientOut
+          example:
+          - id: 104
+            name: Капуста белокочанная
+            measurement_unit: кг
+          - id: 101
+            name: Картофель
+            measurement_unit: шт
+      example:
+        number: 1
+        object_list:
+        - id: 104
+          name: Капуста белокочанная
+          measurement_unit: кг
+        - id: 101
+          name: Картофель
+          measurement_unit: шт
+  examples:
+  - count: 12
+    num_pages: 2
+    per_page: 6
+    page:
+      number: 1
+      object_list:
+      - id: 104
+        name: Капуста белокочанная
+        measurement_unit: кг
+      - id: 101
+        name: Картофель
+        measurement_unit: шт
+PaginatedRecipeOut:
+  type: object
+  description: DMR-пагинированный список рецептов.
+  additionalProperties: false
+  required:
+  - count
+  - num_pages
+  - per_page
+  - page
+  properties:
+    count:
+      type: integer
+      minimum: 0
+      example: 21
+    num_pages:
+      type: integer
+      minimum: 0
+      example: 4
+    per_page:
+      type: integer
+      minimum: 0
+      example: 6
+    page:
+      type: object
+      additionalProperties: false
+      required:
+      - number
+      - object_list
+      properties:
+        number:
+          type: integer
+          minimum: 0
+          example: 1
+        object_list:
+          type: array
+          items:
+            $ref: ./recipes.yaml#/RecipeOut
+          example:
+          - id: 7
+            name: Оливье классический
+            image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+            text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.
+            cooking_time: 60
+            tags:
+            - id: 2
+              name: Обед
+              slug: lunch
+            - id: 3
+              name: Ужин
+              slug: dinner
+            author:
+              id: 42
+              username: anna_smirnova
+              first_name: Анна
+              last_name: Смирнова
+              is_subscribed: true
+              avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+            ingredients:
+            - id: 101
+              name: Картофель
+              measurement_unit: шт
+              amount: 4
+            - id: 102
+              name: Морковь
+              measurement_unit: шт
+              amount: 2
+            - id: 103
+              name: Яйцо куриное
+              measurement_unit: шт
+              amount: 4
+            is_favorited: false
+            is_in_shopping_cart: false
+      example:
+        number: 1
+        object_list:
+        - id: 7
+          name: Оливье классический
+          image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+          text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.
+          cooking_time: 60
+          tags:
+          - id: 2
+            name: Обед
+            slug: lunch
+          - id: 3
+            name: Ужин
+            slug: dinner
+          author:
+            id: 42
+            username: anna_smirnova
+            first_name: Анна
+            last_name: Смирнова
+            is_subscribed: true
+            avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+          ingredients:
+          - id: 101
+            name: Картофель
+            measurement_unit: шт
+            amount: 4
+          - id: 102
+            name: Морковь
+            measurement_unit: шт
+            amount: 2
+          - id: 103
+            name: Яйцо куриное
+            measurement_unit: шт
+            amount: 4
+          is_favorited: false
+          is_in_shopping_cart: false
+  examples:
+  - count: 21
+    num_pages: 4
+    per_page: 6
+    page:
+      number: 1
+      object_list:
+      - id: 7
+        name: Оливье классический
+        image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+        text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.
+        cooking_time: 60
+        tags:
+        - id: 2
+          name: Обед
+          slug: lunch
+        - id: 3
+          name: Ужин
+          slug: dinner
+        author:
+          id: 42
+          username: anna_smirnova
+          first_name: Анна
+          last_name: Смирнова
+          is_subscribed: true
+          avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+        ingredients:
+        - id: 101
+          name: Картофель
+          measurement_unit: шт
+          amount: 4
+        - id: 102
+          name: Морковь
+          measurement_unit: шт
+          amount: 2
+        - id: 103
+          name: Яйцо куриное
+          measurement_unit: шт
+          amount: 4
+        is_favorited: false
+        is_in_shopping_cart: false
+PaginatedUserPublicOut:
+  type: object
+  description: DMR-пагинированный список пользователей.
+  additionalProperties: false
+  required:
+  - count
+  - num_pages
+  - per_page
+  - page
+  properties:
+    count:
+      type: integer
+      minimum: 0
+      example: 12
+    num_pages:
+      type: integer
+      minimum: 0
+      example: 2
+    per_page:
+      type: integer
+      minimum: 0
+      example: 6
+    page:
+      type: object
+      additionalProperties: false
+      required:
+      - number
+      - object_list
+      properties:
+        number:
+          type: integer
+          minimum: 0
+          example: 1
+        object_list:
+          type: array
+          items:
+            $ref: ./users.yaml#/UserPublicOut
+          example:
+          - id: 42
+            username: anna_smirnova
+            first_name: Анна
+            last_name: Смирнова
+            is_subscribed: true
+            avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+          - id: 3
+            username: ivan_petrov
+            first_name: Иван
+            last_name: Петров
+            is_subscribed: false
+            avatar: null
+      example:
+        number: 1
+        object_list:
+        - id: 42
+          username: anna_smirnova
+          first_name: Анна
+          last_name: Смирнова
+          is_subscribed: true
+          avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+        - id: 3
+          username: ivan_petrov
+          first_name: Иван
+          last_name: Петров
+          is_subscribed: false
+          avatar: null
+  examples:
+  - count: 12
+    num_pages: 2
+    per_page: 6
+    page:
+      number: 1
+      object_list:
+      - id: 42
+        username: anna_smirnova
+        first_name: Анна
+        last_name: Смирнова
+        is_subscribed: true
+        avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+      - id: 3
+        username: ivan_petrov
+        first_name: Иван
+        last_name: Петров
+        is_subscribed: false
+        avatar: null
+PaginatedUserWithRecipesPublicOut:
+  type: object
+  description: DMR-пагинированный список подписок с рецептами авторов.
+  additionalProperties: false
+  required:
+  - count
+  - num_pages
+  - per_page
+  - page
+  properties:
+    count:
+      type: integer
+      minimum: 0
+      example: 5
+    num_pages:
+      type: integer
+      minimum: 0
+      example: 1
+    per_page:
+      type: integer
+      minimum: 0
+      example: 6
+    page:
+      type: object
+      additionalProperties: false
+      required:
+      - number
+      - object_list
+      properties:
+        number:
+          type: integer
+          minimum: 0
+          example: 1
+        object_list:
+          type: array
+          items:
+            $ref: ./users.yaml#/UserWithRecipesPublicOut
+          example:
+          - id: 42
+            username: anna_smirnova
+            first_name: Анна
+            last_name: Смирнова
+            is_subscribed: true
+            avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+            recipes:
+            - id: 7
+              name: Оливье классический
+              image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+              cooking_time: 60
+            - id: 11
+              name: Борщ украинский
+              image: https://storage.example.com/recipes/42/2c3d4e5f-6a7b-4c8d-9e0f-3a4b5c6d7e8f.png
+              cooking_time: 90
+            - id: 15
+              name: Паста карбонара
+              image: https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg
+              cooking_time: 40
+            recipes_count: 8
+      example:
+        number: 1
+        object_list:
+        - id: 42
+          username: anna_smirnova
+          first_name: Анна
+          last_name: Смирнова
+          is_subscribed: true
+          avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+          recipes:
+          - id: 7
+            name: Оливье классический
+            image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+            cooking_time: 60
+          - id: 11
+            name: Борщ украинский
+            image: https://storage.example.com/recipes/42/2c3d4e5f-6a7b-4c8d-9e0f-3a4b5c6d7e8f.png
+            cooking_time: 90
+          - id: 15
+            name: Паста карбонара
+            image: https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg
+            cooking_time: 40
+          recipes_count: 8
+  examples:
+  - count: 5
+    num_pages: 1
+    per_page: 6
+    page:
+      number: 1
+      object_list:
+      - id: 42
+        username: anna_smirnova
+        first_name: Анна
+        last_name: Смирнова
+        is_subscribed: true
+        avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+        recipes:
+        - id: 7
+          name: Оливье классический
+          image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+          cooking_time: 60
+        - id: 11
+          name: Борщ украинский
+          image: https://storage.example.com/recipes/42/2c3d4e5f-6a7b-4c8d-9e0f-3a4b5c6d7e8f.png
+          cooking_time: 90
+        - id: 15
+          name: Паста карбонара
+          image: https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg
+          cooking_time: 40
+        recipes_count: 8
+LinkOut:
+  type: object
+  description: Канонический URL страницы рецепта.
+  additionalProperties: false
+  required:
+  - link
+  properties:
+    link:
+      type: string
+      format: uri
+      description: |-
+        Абсолютный URL канонической страницы рецепта:
+        {BASE_URL}/recipes/{recipe_id}/. Не bit.ly-шорт-линк.
+        Открывается без авторизации.
+      example: http://localhost/recipes/7/
+  examples:
+  - link: http://localhost/recipes/7/

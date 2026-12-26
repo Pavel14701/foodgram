@@ -1,0 +1,33 @@
+# Git и CI
+.git
+.github
+.gitignore
+.gitattributes
+LICENSE
+
+# Виртуальные окружения и кэши инструментов
+.venv
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.coverage
+htmlcov
+
+# Разработка и генерация контракта — в образ не нужны
+scripts
+tests
+docker
+data
+db.sqlite3*
+*.log
+logs/
+
+# Локальные секреты и compose
+.env*
+docker-compose.yml
+
+# Docker-файлы не копируем в контекст
+Dockerfile
+.dockerignore

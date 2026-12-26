@@ -1,0 +1,26 @@
+$kind: http-request
+description: |
+  Повторный POST на уже добавленный рецепт → 400 (non_field_errors:
+  «уже в избранном»). Не идемпотентно.
+
+  Возвращает RecipeOut (а не RecipeShortOut), потому что фронту нужны
+  is_favorited/is_in_shopping_cart для обновления состояния карточки
+  без рефетча.
+url: "{{baseUrl}}/api/v1/recipes/:recipe_id/favorite/"
+method: POST
+headers:
+  Accept: application/json
+pathVariables:
+  - key: recipe_id
+    value: "2419"
+    disabled: false
+    description: "(Required) "
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Добавить рецепт в избранное.resources/examples
+order: 7000

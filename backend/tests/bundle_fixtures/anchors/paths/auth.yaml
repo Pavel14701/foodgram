@@ -1,0 +1,10 @@
+/api/auth/login/:
+  post:
+    requestBody:
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/LoginIn
+    responses:
+      '401':
+        $ref: '../responses.yaml#/Unauthorized'

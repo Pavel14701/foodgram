@@ -1,0 +1,36 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from http import HTTPStatus
+from typing import final
+
+from dmr import Body, Controller, modify
+from dmr.plugins.msgspec import MsgspecSerializer
+
+from api.generated.contracts import (
+    CreateMatrixCommand,
+    MatricesServicePort,
+)
+from api.generated.runtime import RUNTIME
+from api.generated.schemas import (
+    MatrixIn,
+    MatrixOut,
+)
+
+
+@final
+class CreateMatrixController(Controller[MsgspecSerializer]):
+    """Операции: "createMatrix"."""
+
+    @modify(
+        operation_id="createMatrix",
+        tags=["Matrices"],
+        auth=[],
+        security=[],
+        status_code=HTTPStatus.CREATED,
+    )
+    def post(self, parsed_body: Body[MatrixIn]) -> MatrixOut:
+        return RUNTIME.resolve(MatricesServicePort).create_matrix(
+            command=CreateMatrixCommand(
+                grid=parsed_body.grid,
+            ),
+        )

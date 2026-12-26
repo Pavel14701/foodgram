@@ -1,0 +1,39 @@
+$kind: http-request
+description: |
+  tags: AND между slug'ами. author + tags — AND.
+  Несуществующий author / slug → 200 {page: {number: 1, object_list: []}}.
+  is_favorited=1 / is_in_shopping_cart=1 без Authorization →
+  200 {page: {number: 1, object_list: []}}.
+  Невалидный токен → 401 (на любом запросе, не только с фильтрами).
+  Без токена → 200, is_favorited/is_in_shopping_cart = false.
+url: "{{baseUrl}}/api/v1/recipes/?page=1&limit=6&is_favorited=0&is_in_shopping_cart=0&author=1921&tags=string&tags=string"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  - key: page
+    value: "1"
+    disabled: false
+  - key: limit
+    value: "6"
+    disabled: false
+  - key: is_favorited
+    value: "0"
+    disabled: false
+  - key: is_in_shopping_cart
+    value: "0"
+    disabled: false
+  - key: author
+    value: "1921"
+    disabled: false
+  - key: tags
+    value: string
+    disabled: false
+  - key: tags
+    value: string
+    disabled: false
+auth:
+  type: noauth
+settings: {}
+examples: ./.resources/Список рецептов.resources/examples
+order: 1000

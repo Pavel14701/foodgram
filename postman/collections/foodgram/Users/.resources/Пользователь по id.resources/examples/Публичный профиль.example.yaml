@@ -1,0 +1,31 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/v1/users/:user_id/"
+  method: GET
+  headers:
+    Accept: application/json
+  pathVariables:
+    - key: user_id
+      value: "1921"
+      disabled: false
+      description: "(Required) "
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 4346,
+        "username": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "is_subscribed": true,
+        "avatar": "https://GzmPJMc.lvE3bR"
+      }
+order: 1000

@@ -1,0 +1,7 @@
+# вендорная статика — не форматируем
+src/fonts/
+node_modules/
+dist/
+package-lock.json
+# генерируются typed-scss-modules (npm run gen:scss)
+**/*.scss.d.ts

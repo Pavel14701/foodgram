@@ -1,0 +1,74 @@
+openapi: 3.1.0
+info:
+  title: 'Голден-фикстура: вложенные массивы с item-level Meta'
+  version: 1.0.0
+  description: |
+    Минимальная спека для голден-теста кодогенератора: массив массивов
+    строк, где minItems/maxItems стоят на внешнем массиве, внутреннем
+    массиве и констрейнты строк — на элементах самого глубокого уровня.
+    Все констрейнты уходят в msgspec.Meta на своём уровне и в
+    модульные константы (NumericConstants).
+paths:
+  /api/matrices/:
+    post:
+      tags: [Matrices]
+      summary: Создание матрицы строк
+      operationId: createMatrix
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatrixIn'
+      responses:
+        '201':
+          description: Созданная матрица.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MatrixOut'
+components:
+  securitySchemes:
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+  schemas:
+    MatrixIn:
+      type: object
+      description: 'Входная матрица: массив массивов строк.'
+      additionalProperties: false
+      required: [grid]
+      properties:
+        grid:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: array
+            minItems: 2
+            maxItems: 4
+            items:
+              type: string
+              minLength: 1
+              maxLength: 8
+    MatrixOut:
+      type: object
+      description: Сохранённая матрица с той же структурой вложенности.
+      additionalProperties: false
+      required: [id, grid]
+      properties:
+        id:
+          type: integer
+        grid:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            type: array
+            minItems: 2
+            maxItems: 4
+            items:
+              type: string
+              minLength: 1
+              maxLength: 8

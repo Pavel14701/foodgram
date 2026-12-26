@@ -1,0 +1,34 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/v1/users/"
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "email": "gnV@mhkSvzxTsNXvYcGl.wzj",
+        "password": "stringstring",
+        "username": "AB",
+        "first_name": "string",
+        "last_name": "string"
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 6399,
+        "email": "80mMwCOkYNNP5@DKpXqGY.awak",
+        "username": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "is_subscribed": false,
+        "avatar": "http://VAvCyDNEMdcAXHqkSYc.pomP-dmSKsfPkE8C-SNl+Q6HVOqHbh1b"
+      }
+order: 1000

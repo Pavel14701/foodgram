@@ -1,0 +1,17 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from django.urls import path
+from dmr.routing import Router
+
+from api.generated import controllers
+
+router = Router(
+    urls=[
+        path(
+            "api/widgets/",
+            controllers.ListWidgetsController.as_view(),
+            name="listWidgets",
+        ),
+    ]
+)
+urlpatterns = [router.to_urlpatterns()]

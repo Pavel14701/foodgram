@@ -1,0 +1,130 @@
+@use "../styles/tokens" as t;
+
+// Информационные страницы («О проекте», «Технологии»)
+
+.info {
+  max-width: 1060px;
+}
+
+.hero {
+  border-radius: t.$radius-lg;
+  background: t.$color-black;
+  color: t.$color-white;
+  padding: 46px 44px;
+  margin-bottom: 36px;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.22);
+
+  @media screen and (max-width: t.$bp-tablet) {
+    padding: 30px 24px;
+  }
+
+  @media screen and (max-width: t.$bp-mobile) {
+    padding: 22px 20px;
+    margin-bottom: 24px;
+  }
+}
+
+.heroTitle {
+  font-family: t.$font-accent;
+  font-size: 40px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  margin: 0 0 12px;
+  overflow-wrap: break-word;
+
+  @media screen and (max-width: t.$bp-tablet) {
+    font-size: 30px;
+  }
+
+  @media screen and (max-width: t.$bp-mobile) {
+    font-size: clamp(24px, 7vw, 30px);
+    margin-bottom: 8px;
+  }
+}
+
+.heroText {
+  font-size: 17px;
+  line-height: 1.5;
+  margin: 0;
+  max-width: 680px;
+  overflow-wrap: break-word;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    font-size: 15px;
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 22px;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+
+// Сетка «Технологий»: 2×2, чтобы карточки не оставались в одиночном ряду
+.grid2 {
+  grid-template-columns: repeat(2, 1fr);
+
+  @media screen and (max-width: t.$bp-mobile) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  background: t.$color-white;
+  border-radius: t.$radius-lg;
+  padding: 24px 22px;
+  box-shadow: 0 15px 45px rgba(107, 106, 131, 0.15);
+  min-width: 0;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    padding: 20px;
+  }
+}
+
+.cardTitle {
+  font-family: t.$font-accent;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.25;
+  margin: 0 0 10px;
+  color: t.$color-black;
+  overflow-wrap: break-word;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    margin-bottom: 8px;
+  }
+}
+
+.cardText {
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 0;
+  color: t.$color-text-secondary;
+  overflow-wrap: break-word;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.chip {
+  display: inline-block;
+  padding: 7px 16px;
+  border-radius: t.$radius-pill;
+  background: t.$color-white;
+  border: 1px solid t.$color-border;
+  color: t.$color-black;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  max-width: 100%;
+}

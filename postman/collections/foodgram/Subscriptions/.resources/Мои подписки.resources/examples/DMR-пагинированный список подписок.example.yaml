@@ -1,0 +1,82 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/v1/users/subscriptions/?page=1&limit=6&recipes_limit=3"
+  method: GET
+  headers:
+    - key: Authorization
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/json
+  queryParams:
+    page: "1"
+    limit: "6"
+    recipes_limit: "3"
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "count": 50,
+        "num_pages": 9218,
+        "per_page": 7847,
+        "page": {
+          "number": 8644,
+          "object_list": [
+            {
+              "id": 4492,
+              "username": "string",
+              "first_name": "string",
+              "last_name": "string",
+              "is_subscribed": false,
+              "avatar": "http://nqRtyqg.joIvMOeB9u-rBuwzCwR79UtzlINrOi,+Tqw46nmWLW.hjxn5",
+              "recipes": [
+                {
+                  "id": 969,
+                  "name": "string",
+                  "image": "http://PGyhWmydbWzTKnGJHJTpJ.vrsKqHMnDpUk75JqulkgaqAf,91cUh",
+                  "cooking_time": 2257
+                },
+                {
+                  "id": 8846,
+                  "name": "string",
+                  "image": "https://rYECeuRGFvvt.tcpYkg+Bh,-oW4mD3Z",
+                  "cooking_time": 1133
+                }
+              ],
+              "recipes_count": 5727
+            },
+            {
+              "id": 2210,
+              "username": "string",
+              "first_name": "string",
+              "last_name": "string",
+              "is_subscribed": true,
+              "avatar": "https://rpFkDoEgPZwSKDRzhwxO.eissTUGeTgk+4NhiJjr46lIfGnEYAlMKVvaLWgx",
+              "recipes": [
+                {
+                  "id": 3203,
+                  "name": "string",
+                  "image": "http://VeUtCfO.tjNX76CaC5.5oV2nnTXMPPpSCXZb+ikeBl3dmj1NJ2tj+yVtPK36xfH+a",
+                  "cooking_time": 2146
+                },
+                {
+                  "id": 6910,
+                  "name": "string",
+                  "image": "https://lwnpINGjGRGB.qhtkx1oOrQl1N2p4,V,",
+                  "cooking_time": 3106
+                }
+              ],
+              "recipes_count": 5248
+            }
+          ]
+        }
+      }
+order: 1000

@@ -1,0 +1,58 @@
+name: mutation-nightly
+
+# Ночной mutation-прогон mutmut (см. [mutmut] в backend/setup.cfg —
+# mutmut 3.x читает конфиг только из pyproject.toml или setup.cfg,
+# а pyproject занят другими разделами). Мутируется доменная логика
+# (logic.py приложений: src/{foodgram,recipes,cart}) и codegen-wiring
+# (tools/codegen/src/dmr_codegen/dmr/{wiring,operations}.py,
+# universal/pymap.py); тест-раннер — pytest.
+#
+# Non-blocking: провал (выжившие мутанты) не падает джобой и ничего
+# не выгружает. Результаты смотрят вручную (workflow_dispatch) по
+# логу/итогу `mutmut results`.
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutmut:
+    runs-on: ubuntu-latest
+    # Ночной прогон не блокирует CI: выжившие мутанты — сигнал для
+    # усиления тестов, а не красный ворот (TODO: переключить в
+    # блокирующий режим после стабилизации показателя).
+    continue-on-error: true
+    timeout-minutes: 300
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DJANGO_SECRET_KEY: ci-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      - name: Stage OpenAPI spec for the mutants copy
+        # dmr_codegen.foodgram.entry ищет корень backend маркером
+        # src/foodgram вверх по дереву: в mutants-копии это mutants/,
+        # поэтому REPO_ROOT = backend/ и боевой спеке нужен дубль по
+        # пути backend/postman/specs/openapi.yaml (в реальном дереве
+        # она лежит в корне репозитория).
+        run: |
+          mkdir -p postman/specs
+          cp ../postman/specs/openapi.yaml postman/specs/
+      - name: mutmut run
+        # Тесты под mutmut идут на sqlite (как и в backend.yml),
+        # redis-кэш настроен с IGNORE_EXCEPTIONS, поэтому сервисы
+        # postgres/redis джобе не нужны.
+        run: uv run --locked mutmut run
+      - name: mutmut results
+        if: always()
+        run: uv run --locked mutmut results

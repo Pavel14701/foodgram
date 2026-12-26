@@ -1,0 +1,1 @@
+"""Тесты Foodgram backend."""

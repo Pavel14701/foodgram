@@ -1,0 +1,15 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/v1/recipes/download_shopping_cart/"
+method: GET
+headers:
+  Accept: text/plain
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Скачать список покупок.resources/examples
+order: 3000

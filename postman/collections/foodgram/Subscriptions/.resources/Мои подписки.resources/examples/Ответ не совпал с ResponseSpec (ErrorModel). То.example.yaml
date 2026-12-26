@@ -1,0 +1,47 @@
+$kind: http-example
+name: Ответ не совпал с ResponseSpec (ErrorModel). Только dev/test; в проде validate_responses=False, 422 не возвращается.
+request:
+  url: "{{baseUrl}}/api/v1/users/subscriptions/?page=1&limit=6&recipes_limit=3"
+  method: GET
+  headers:
+    - key: Authorization
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/json
+  queryParams:
+    page: "1"
+    limit: "6"
+    recipes_limit: "3"
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 422
+  statusText: Unprocessable Entity (WebDAV) (RFC 4918)
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "string",
+            "type": "string",
+            "loc": [
+              "string",
+              "string"
+            ]
+          },
+          {
+            "msg": "string",
+            "type": "string",
+            "loc": [
+              "string",
+              "string"
+            ]
+          }
+        ]
+      }
+order: 4000

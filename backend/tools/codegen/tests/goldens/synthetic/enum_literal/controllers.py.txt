@@ -1,0 +1,48 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from http import HTTPStatus
+from typing import Literal, final
+
+import msgspec
+from dmr import Controller, Query, modify
+from dmr.plugins.msgspec import MsgspecSerializer
+
+from api.generated.contracts import (
+    EventsServicePort,
+    ListEventsCommand,
+    to_missing,
+)
+from api.generated.runtime import RUNTIME
+from api.generated.schemas import (
+    EventOut,
+)
+
+
+@final
+class ListEventsQuery(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Query-параметры ListEventsQuery из контракта."""
+
+    severity: Literal["low", "middle", "high"] | msgspec.UnsetType = (
+        msgspec.UNSET
+    )
+    order: Literal[1, 2, 3] | msgspec.UnsetType = msgspec.UNSET
+
+
+@final
+class ListEventsController(Controller[MsgspecSerializer]):
+    """Операции: "listEvents"."""
+
+    @modify(
+        operation_id="listEvents",
+        tags=["Events"],
+        auth=[],
+        security=[],
+        status_code=HTTPStatus.OK,
+    )
+    def get(self, parsed_query: Query[ListEventsQuery]) -> EventOut:
+        return RUNTIME.resolve(EventsServicePort).list_events(
+            command=ListEventsCommand(
+                severity=to_missing(parsed_query.severity),
+                order=to_missing(parsed_query.order),
+            ),
+        )

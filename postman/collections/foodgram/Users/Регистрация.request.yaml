@@ -1,0 +1,20 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/v1/users/"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "gnV@mhkSvzxTsNXvYcGl.wzj",
+      "password": "stringstring",
+      "username": "AB",
+      "first_name": "string",
+      "last_name": "string"
+    }
+settings: {}
+examples: ./.resources/Регистрация.resources/examples
+order: 1000

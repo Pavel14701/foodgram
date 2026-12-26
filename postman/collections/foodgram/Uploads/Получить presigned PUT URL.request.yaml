@@ -1,0 +1,35 @@
+$kind: http-request
+description: |
+  size_bytes: общий максимум 10 MiB. Per-purpose лимиты: avatar ≤ 2 MiB,
+  recipe_image ≤ 10 MiB. При превышении → 400 (ErrorDetail.loc = ["size_bytes"]).
+
+  object_key: {prefix}/{user_id}/{uuid}.{ext}, где prefix — "recipes" или
+  "avatars", user_id ≥ 1. Префикс проверяется на бэке при использовании
+  ключа в POST /api/v1/recipes/ / PATCH /api/v1/recipes/{recipe_id} /
+  PUT /api/v1/users/me/avatar/ (чужой → 403).
+
+  Клиент ОБЯЗАН залить файл на upload_url методом PUT с Content-Type,
+  совпадающим с content_type, и БЕЗ Authorization (подпись уже в URL).
+  См. «Поток загрузки» в info.description.
+url: "{{baseUrl}}/api/v1/uploads/presign/"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+      "purpose": "recipe_image",
+      "content_type": "image/jpeg",
+      "size_bytes": 8868269
+    }
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Получить presigned PUT URL.resources/examples
+order: 1000

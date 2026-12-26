@@ -1,0 +1,52 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/v1/users/:user_id/subscribe/?recipes_limit=3"
+  method: POST
+  headers:
+    - key: Authorization
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/json
+  queryParams:
+    recipes_limit: "3"
+  pathVariables:
+    - key: user_id
+      value: "1921"
+      disabled: false
+      description: "(Required) "
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 1752,
+        "username": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "is_subscribed": true,
+        "avatar": "https://ldVONUadFWswDalGVspusNJyjNLYVmDO.rlirC4WBt9b9KqtGonX",
+        "recipes": [
+          {
+            "id": 47,
+            "name": "string",
+            "image": "https://MwJTWWJuAJRkTqPZyiPPMLqWYZZNzNUl.llgjZCFxhBu2IyfxTHaLUa2JNSLhXGCN",
+            "cooking_time": 2921
+          },
+          {
+            "id": 6558,
+            "name": "string",
+            "image": "http://VNpUdQlFZFOqPNPYQHu.rkjqRmzmbBnx3qIU8IaU",
+            "cooking_time": 5086
+          }
+        ],
+        "recipes_count": 1695
+      }
+order: 1000

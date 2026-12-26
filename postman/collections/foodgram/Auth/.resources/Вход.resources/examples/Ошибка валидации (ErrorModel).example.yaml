@@ -1,0 +1,42 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/v1/auth/token/login/"
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "email": "5Wf@OzyCcWdEGVnOfVMEs.iur",
+        "password": "string"
+      }
+response:
+  statusCode: 400
+  statusText: Bad Request
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "string",
+            "type": "string",
+            "loc": [
+              "string",
+              "string"
+            ]
+          },
+          {
+            "msg": "string",
+            "type": "string",
+            "loc": [
+              "string",
+              "string"
+            ]
+          }
+        ]
+      }
+order: 2000

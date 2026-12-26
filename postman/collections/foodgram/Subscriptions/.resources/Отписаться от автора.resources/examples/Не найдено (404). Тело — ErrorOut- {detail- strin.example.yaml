@@ -1,0 +1,36 @@
+$kind: http-example
+name: |
+  Не найдено (404). Тело — ErrorOut: {detail: string}.
+request:
+  url: "{{baseUrl}}/api/v1/users/:user_id/subscribe/"
+  method: DELETE
+  headers:
+    - key: Authorization
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/json
+  pathVariables:
+    - key: user_id
+      value: "2419"
+      disabled: false
+      description: "(Required) "
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 404
+  statusText: Not Found
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": "string",
+        "non_field_errors": [
+          "string",
+          "string"
+        ]
+      }
+order: 4000

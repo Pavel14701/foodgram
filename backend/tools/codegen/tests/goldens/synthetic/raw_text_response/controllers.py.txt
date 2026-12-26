@@ -1,0 +1,36 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import final
+
+from dmr import Controller, modify
+from dmr.headers import NewHeader
+from dmr.plugins.msgspec import MsgspecSerializer
+
+from api.generated.auth import (
+    token_auth_required,
+)
+from api.generated.contracts import (
+    NotesServicePort,
+)
+from api.generated.runtime import RUNTIME
+
+
+@final
+class ExportNotesController(Controller[MsgspecSerializer]):
+    """Операции: "exportNotes"."""
+
+    @modify(
+        operation_id="exportNotes",
+        tags=["Notes"],
+        auth=[token_auth_required],
+        renderers=[RUNTIME.raw_renderer("text/plain")],
+        headers={
+            "Content-Disposition": NewHeader(
+                value='attachment; filename="shopping-list.pdf"'
+            )
+        },
+    )
+    def get(self) -> str:
+        return RUNTIME.resolve(NotesServicePort).export_notes(
+            actor=RUNTIME.build_auth_actor(self.request),
+        )

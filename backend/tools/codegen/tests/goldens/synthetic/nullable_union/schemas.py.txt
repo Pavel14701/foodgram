@@ -1,0 +1,33 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import Annotated, Final, final
+
+import msgspec
+
+_WIDGETOUT_NICKNAME_MAX_LENGTH_30: Final = 30
+_WIDGETOUT_NICKNAME_MIN_LENGTH_1: Final = 1
+_WIDGETOUT_NOTE_V0_MIN_LENGTH_2: Final = 2
+
+
+@final
+class WidgetOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Виджет с nullable-полями через type-список и anyOf."""
+
+    id: int
+    nickname: (
+        Annotated[
+            str,
+            msgspec.Meta(
+                min_length=_WIDGETOUT_NICKNAME_MIN_LENGTH_1,
+                max_length=_WIDGETOUT_NICKNAME_MAX_LENGTH_30,
+            ),
+        ]
+        | None
+    )
+    note: (
+        Annotated[
+            str, msgspec.Meta(min_length=_WIDGETOUT_NOTE_V0_MIN_LENGTH_2)
+        ]
+        | int
+        | None
+    ) = None

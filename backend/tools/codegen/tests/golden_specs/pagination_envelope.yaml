@@ -1,0 +1,89 @@
+openapi: 3.1.0
+info:
+  title: 'Голден-фикстура: DMR-конверт пагинации'
+  version: 1.0.0
+  description: |
+    Минимальная спека для голден-теста кодогенератора: DMR-конверт
+    пагинации PaginatedX ({count, num_pages, per_page, page: {number,
+    object_list}}) — схема выводится из schemas.py (derive_skip_schemas)
+    и превращается в Paginated[Item] в contracts/controllers.
+    Форма конверта скопирована с PaginatedRecipeOut боевой спеки.
+    Операция с optional-auth (security: [{}, {tokenAuth: []}]).
+paths:
+  /api/widgets/:
+    get:
+      tags: [Widgets]
+      summary: Пагинированный список виджетов
+      operationId: listWidgets
+      security:
+        - {}
+        - tokenAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Номер страницы. По умолчанию 1.
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          required: false
+          description: Размер страницы. По умолчанию 6.
+          schema:
+            type: integer
+            minimum: 1
+            default: 6
+      responses:
+        '200':
+          description: Страница списка виджетов.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedWidgetOut'
+components:
+  securitySchemes:
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+  schemas:
+    WidgetOut:
+      type: object
+      description: Элемент списка.
+      additionalProperties: false
+      required: [id, title]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+          maxLength: 100
+    PaginatedWidgetOut:
+      type: object
+      description: DMR-пагинированный список виджетов.
+      additionalProperties: false
+      required: [count, num_pages, per_page, page]
+      properties:
+        count:
+          type: integer
+          minimum: 0
+        num_pages:
+          type: integer
+          minimum: 0
+        per_page:
+          type: integer
+          minimum: 0
+        page:
+          type: object
+          additionalProperties: false
+          required: [number, object_list]
+          properties:
+            number:
+              type: integer
+              minimum: 0
+            object_list:
+              type: array
+              items:
+                $ref: '#/components/schemas/WidgetOut'

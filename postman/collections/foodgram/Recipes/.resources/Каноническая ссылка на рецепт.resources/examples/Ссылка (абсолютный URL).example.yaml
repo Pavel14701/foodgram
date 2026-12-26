@@ -1,0 +1,26 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/v1/recipes/:recipe_id/get-link/"
+  method: GET
+  headers:
+    Accept: application/json
+  pathVariables:
+    - key: recipe_id
+      value: "2419"
+      disabled: false
+      description: "(Required) "
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "link": "https://HuyvhwJzDSPQZgENKqr.szgvG,ZW.R7zwMCR0iKP,ZBkR+6x66B+mUNSUZxYUI7GotL"
+      }
+order: 1000

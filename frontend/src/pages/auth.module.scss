@@ -1,0 +1,39 @@
+@use "../styles/tokens" as t;
+@use "../styles/mixins" as m;
+
+// SignIn / SignUp / ResetPassword / UpdateAvatar
+.form {
+  margin: 0 auto;
+}
+
+.center {
+  align-self: center;
+}
+
+.button {
+  margin-top: 16px;
+  padding: 4px 36px;
+  height: 52px;
+}
+
+.link {
+  margin-bottom: 36px;
+  text-align: center;
+  font-size: 16px;
+  color: t.$color-muted;
+  display: block;
+}
+
+.fileInput {
+  flex-direction: column;
+
+  div {
+    width: 100px;
+    height: 100px;
+    margin-left: 0;
+  }
+
+  button {
+    margin-bottom: 20px;
+  }
+}

@@ -1,0 +1,80 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/v1/recipes/"
+  method: POST
+  headers:
+    - key: Authorization
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "name": "string",
+        "image_key": "recipes/74218159/96b71727-8e57-2fbf-ad2c-2f8a7930c0c4.png",
+        "tags": [
+          "u3"
+        ],
+        "cooking_time": 9180,
+        "text": "string",
+        "ingredients": [
+          {
+            "id": 9226,
+            "amount": 7098
+          }
+        ]
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 2249,
+        "name": "string",
+        "image": "https://jtWlplldKaIwoHGDuMTFsALPZEmCRRxh.yyDk87WW5TRdT1oXAZsfMjSrxbI8bMBX-GsH",
+        "text": "string",
+        "cooking_time": 410,
+        "tags": [
+          {
+            "id": 8944,
+            "name": "string",
+            "slug": "string"
+          },
+          {
+            "id": 6505,
+            "name": "string",
+            "slug": "string"
+          }
+        ],
+        "author": {
+          "id": 8200,
+          "username": "string",
+          "first_name": "string",
+          "last_name": "string",
+          "is_subscribed": true,
+          "avatar": "http://wlfELXOOArWBBtugaqYAkDlvCTMJTTj.qywnI1-64n2ZjtlU1I3p8+GSFn+9Q9FBh+J2ncZNRpiyUoIrT6StU0tsSHcW."
+        },
+        "ingredients": [
+          {
+            "id": 5023,
+            "name": "string",
+            "measurement_unit": "string",
+            "amount": 305
+          },
+          {
+            "id": 7053,
+            "name": "string",
+            "measurement_unit": "string",
+            "amount": 3913
+          }
+        ],
+        "is_favorited": false,
+        "is_in_shopping_cart": true
+      }
+order: 1000

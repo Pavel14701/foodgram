@@ -1,0 +1,37 @@
+openapi: 3.1.0
+info:
+  title: 'Голден-фикстура: пустые/отсутствующие webhooks'
+  version: 1.0.0
+  description: |
+    Минимальная спека для голден-теста кодогенератора: секция webhooks
+    отсутствует целиком — webhooks.py должен быть пустым реестром
+    (WEBHOOK_SCHEMAS: dict[str, type[object]] = {}), как в боевой спеке.
+paths:
+  /api/pings/:
+    get:
+      tags: [Pings]
+      summary: Проверка живости
+      operationId: ping
+      responses:
+        '200':
+          description: Статус сервиса.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PingOut'
+components:
+  securitySchemes:
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+  schemas:
+    PingOut:
+      type: object
+      description: Статус сервиса.
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          maxLength: 20

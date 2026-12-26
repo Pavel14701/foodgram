@@ -1,0 +1,129 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/v1/recipes/?page=1&limit=6&is_favorited=0&is_in_shopping_cart=0&author=1921&tags=string&tags=string"
+  method: GET
+  headers:
+    Accept: application/json
+  queryParams:
+    - key: page
+      value: "1"
+    - key: limit
+      value: "6"
+    - key: is_favorited
+      value: "0"
+    - key: is_in_shopping_cart
+      value: "0"
+    - key: author
+      value: "1921"
+    - key: tags
+      value: string
+    - key: tags
+      value: string
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "count": 2142,
+        "num_pages": 8486,
+        "per_page": 6629,
+        "page": {
+          "number": 6119,
+          "object_list": [
+            {
+              "id": 1068,
+              "name": "string",
+              "image": "https://qJQChqmQ.ubdbTM0uJO6EbP",
+              "text": "string",
+              "cooking_time": 5991,
+              "tags": [
+                {
+                  "id": 895,
+                  "name": "string",
+                  "slug": "string"
+                },
+                {
+                  "id": 8715,
+                  "name": "string",
+                  "slug": "string"
+                }
+              ],
+              "author": {
+                "id": 1056,
+                "username": "string",
+                "first_name": "string",
+                "last_name": "string",
+                "is_subscribed": false,
+                "avatar": "http://dFIQlwoBnyVcaapzuGybmhoQ.hnekePaVOO2r,xMInJv-CR+j1ZdW8g94P,RDSFEbO3MOQI"
+              },
+              "ingredients": [
+                {
+                  "id": 5056,
+                  "name": "string",
+                  "measurement_unit": "string",
+                  "amount": 3926
+                },
+                {
+                  "id": 2957,
+                  "name": "string",
+                  "measurement_unit": "string",
+                  "amount": 9138
+                }
+              ],
+              "is_favorited": true,
+              "is_in_shopping_cart": false
+            },
+            {
+              "id": 2237,
+              "name": "string",
+              "image": "https://iMWsBjlPDPoV.vwnczFp68wf-uVl.zst2K2fm9txJynDwbtC5socf8B+oaSyQSIgrO8h6Vrxtpw4slfej",
+              "text": "string",
+              "cooking_time": 7878,
+              "tags": [
+                {
+                  "id": 9277,
+                  "name": "string",
+                  "slug": "string"
+                },
+                {
+                  "id": 7605,
+                  "name": "string",
+                  "slug": "string"
+                }
+              ],
+              "author": {
+                "id": 3433,
+                "username": "string",
+                "first_name": "string",
+                "last_name": "string",
+                "is_subscribed": true,
+                "avatar": "https://n.xuwwNsCidwR1eB65QVPTwjoG9iAlzn2GWCh00nbPIfpEmpWLaWo,o"
+              },
+              "ingredients": [
+                {
+                  "id": 9621,
+                  "name": "string",
+                  "measurement_unit": "string",
+                  "amount": 5671
+                },
+                {
+                  "id": 91,
+                  "name": "string",
+                  "measurement_unit": "string",
+                  "amount": 1358
+                }
+              ],
+              "is_favorited": true,
+              "is_in_shopping_cart": false
+            }
+          ]
+        }
+      }
+order: 1000

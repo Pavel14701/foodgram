@@ -1,0 +1,18 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/v1/users/?page=1&limit=6"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  page: "1"
+  limit: "6"
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Список пользователей.resources/examples
+order: 2000

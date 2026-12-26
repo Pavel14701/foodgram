@@ -1,0 +1,7 @@
+@use "../../styles/tokens" as t;
+
+.errorText {
+  color: t.$color-error;
+  margin: 8px 0;
+  text-align: left;
+}

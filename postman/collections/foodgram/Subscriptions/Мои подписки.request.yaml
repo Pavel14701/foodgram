@@ -1,0 +1,19 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/v1/users/subscriptions/?page=1&limit=6&recipes_limit=3"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  page: "1"
+  limit: "6"
+  recipes_limit: "3"
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Мои подписки.resources/examples
+order: 1000

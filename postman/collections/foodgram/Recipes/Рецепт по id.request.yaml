@@ -1,0 +1,16 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/v1/recipes/:recipe_id/"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: recipe_id
+    value: "1921"
+    disabled: false
+    description: "(Required) "
+auth:
+  type: noauth
+settings: {}
+examples: ./.resources/Рецепт по id.resources/examples
+order: 4000

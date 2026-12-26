@@ -1,0 +1,42 @@
+class MissingType:
+    """Сентинел отсутствующего поля (отличается от None).
+
+    Не сериализуется msgspec.encode — не логируется как JSON.
+    """
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "MISSING"
+
+
+MISSING: MissingType = MissingType()
+
+
+def to_missing[T](value: T | msgspec.UnsetType) -> T | MissingType:
+    """msgspec.UnsetType → MISSING, всё остальное — как есть."""
+    return (
+        MISSING if isinstance(value, msgspec.UnsetType) else value
+    )
+
+
+class ControllerRuntime(Protocol):
+    """Контракт runtime-слоя (generated.runtime.RUNTIME).
+
+    При расхождении mypy упадёт на `RUNTIME: ControllerRuntime`.
+    """
+
+    def resolve[T](self, port: type[T], /) -> T: ...
+
+    def build_auth_actor(self, request: Any) -> AuthActor: ...
+
+    def build_anon_actor(self, request: Any) -> AnonActor: ...
+
+    def raw_renderer(self, media_type: str) -> Any: ...
+
+    def find_user_by_token(
+        self, raw_header: str,
+    ) -> tuple[Any, Any]: ...
+
+    TokenAuth: type[Any]
+    AuthToken: type[Any]

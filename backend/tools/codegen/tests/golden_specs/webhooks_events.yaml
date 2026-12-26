@@ -1,0 +1,96 @@
+openapi: 3.1.0
+info:
+  title: 'Голден-фикстура: заполненные webhooks'
+  version: 1.0.0
+  description: |
+    Минимальная спека для голден-теста кодогенератора: секция webhooks
+    с двумя исходящими событиями ($ref на components.schemas) —
+    webhooks.py собирает union-тип WebhookPayload и отсортированный
+    словарь WEBHOOK_SCHEMAS с импортами схем из schemas.py.
+paths:
+  /api/orders/:
+    post:
+      tags: [Orders]
+      summary: Создание заказа
+      operationId: createOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderIn'
+      responses:
+        '201':
+          description: Созданный заказ.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderOut'
+webhooks:
+  orderCanceled:
+    post:
+      summary: Заказ отменён
+      description: Отправляется при отмене заказа.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCanceledPayload'
+  orderCreated:
+    post:
+      summary: Заказ создан
+      description: Отправляется при создании заказа.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderCreatedPayload'
+components:
+  securitySchemes:
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+  schemas:
+    OrderIn:
+      type: object
+      description: Вход на создание заказа.
+      additionalProperties: false
+      required: [title]
+      properties:
+        title:
+          type: string
+          maxLength: 100
+    OrderOut:
+      type: object
+      description: Созданный заказ.
+      additionalProperties: false
+      required: [id, title]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+          maxLength: 100
+    OrderCreatedPayload:
+      type: object
+      description: Полезная нагрузка события orderCreated.
+      additionalProperties: false
+      required: [order_id, title]
+      properties:
+        order_id:
+          type: integer
+        title:
+          type: string
+    OrderCanceledPayload:
+      type: object
+      description: Полезная нагрузка события orderCanceled.
+      additionalProperties: false
+      required: [order_id, reason]
+      properties:
+        order_id:
+          type: integer
+        reason:
+          type: string

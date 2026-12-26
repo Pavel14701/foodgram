@@ -1,0 +1,88 @@
+@use "../../styles/tokens" as t;
+@use "../../styles/mixins" as m;
+
+.popup {
+  @include m.popup-shell;
+}
+
+.popup__content {
+  max-width: 300px;
+  width: 100%;
+  position: relative;
+  color: t.$color-black;
+  padding: 40px;
+  border-radius: t.$radius-lg;
+  background-color: t.$color-white;
+  box-shadow: 0 15px 45px rgba(107, 106, 131, 0.15);
+}
+
+.popup__close {
+  position: absolute;
+  right: -32px;
+  cursor: pointer;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.popup__title {
+  font-family: "Raleway", Arial, Helvetica, sans-serif;
+  font-weight: 500;
+  font-size: 18px;
+  line-height: 130%;
+  text-align: center;
+  margin: 0;
+}
+
+.popup__buttons {
+  display: flex;
+  margin-top: 20px;
+  justify-content: center;
+}
+
+.popup__button {
+  max-width: 73px;
+
+  &:last-child {
+    border: none;
+    margin-left: 4px;
+  }
+}
+
+// Notification
+.container {
+  position: relative;
+  position: fixed;
+  top: 30px;
+  padding: 10px 30px;
+  margin: 0 auto;
+  width: fit-content;
+  transition: all 1s;
+  border-radius: t.$radius-md;
+  box-shadow: 0 0 10px 5px #777;
+  background-color: t.$color-white;
+}
+
+.text {
+  margin: 0;
+}
+
+.closeBtn {
+  position: absolute;
+  top: -15px;
+  right: -27px;
+  border: none;
+  background: none;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  transition: all 0.3s;
+  border-radius: t.$radius-md;
+
+  &:hover {
+    opacity: 0.8;
+  }
+}

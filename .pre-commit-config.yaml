@@ -1,0 +1,76 @@
+repos:
+  - repo: local
+    hooks:
+      - id: isort
+        name: isort (backend)
+        entry: uv run --project backend --frozen isort --settings-path backend --check --diff
+        language: system
+        types: [python]
+        files: ^backend/(src/|tests/|scripts/)
+        exclude: backend/.*/migrations/
+
+      - id: ruff
+        name: ruff (backend)
+        entry: uv run --project backend --frozen ruff check --config backend/pyproject.toml
+        language: system
+        types: [python]
+        files: ^backend/(src/|tests/|scripts/)
+        exclude: backend/.*/migrations/
+
+      - id: flake8
+        name: flake8 (backend)
+        entry: uv run --project backend --frozen flake8 --config backend/setup.cfg
+        language: system
+        types: [python]
+        files: ^backend/(src/|tests/|scripts/)
+        exclude: backend/.*/migrations/
+
+      - id: isort-codegen
+        name: isort (dmr-codegen)
+        entry: uv run --project backend/tools/codegen --frozen isort --settings-path backend/tools/codegen --check --diff
+        language: system
+        types: [python]
+        files: ^backend/tools/codegen/
+
+      - id: ruff-codegen
+        name: ruff (dmr-codegen)
+        entry: uv run --project backend/tools/codegen --frozen ruff check --config backend/tools/codegen/pyproject.toml
+        language: system
+        types: [python]
+        files: ^backend/tools/codegen/
+
+      - id: mypy
+        name: mypy (backend)
+        entry: uv run --directory backend --frozen mypy
+        language: system
+        pass_filenames: false
+
+      - id: pytest
+        name: pytest (backend)
+        entry: uv run --directory backend --frozen pytest -q
+        language: system
+        files: ^(backend/|postman/specs/)
+        pass_filenames: false
+
+      - id: pytest-codegen
+        name: pytest (dmr-codegen)
+        entry: uv run --directory backend/tools/codegen --frozen pytest -q
+        language: system
+        files: ^backend/tools/codegen/
+        pass_filenames: false
+
+      - id: vacuum
+        name: vacuum (openapi)
+        # MSYS_NO_PATHCONV=1 — Git Bash на Windows превращает /work/... в
+        # C:/Program Files/Git/work/...; отключаем конверсию путей.
+        entry: bash -c 'MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD:/work:ro" dshanley/vacuum:v0.44.0 lint /work/postman/specs/openapi.yaml -r /work/.vacuum.yaml'
+        language: system
+        files: ^(postman/specs/openapi\.yaml|\.vacuum\.yaml)$
+        pass_filenames: false
+
+      - id: frontend-check
+        name: frontend-check
+        entry: npm --prefix frontend run check
+        language: system
+        files: ^frontend/
+        pass_filenames: false

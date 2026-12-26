@@ -1,0 +1,15 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import Final
+
+from api.generated.schemas import (
+    OrderCanceledPayload,
+    OrderCreatedPayload,
+)
+
+type WebhookPayload = OrderCanceledPayload | OrderCreatedPayload
+
+WEBHOOK_SCHEMAS: Final[dict[str, type[object]]] = {
+    "orderCanceled": OrderCanceledPayload,
+    "orderCreated": OrderCreatedPayload,
+}

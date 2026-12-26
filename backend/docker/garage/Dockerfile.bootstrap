@@ -1,0 +1,9 @@
+# Образ для garage-bootstrap: у dxflrs/garage внутри нет шелла, а bootstrap.sh —
+# bash-скрипт. Забираем бинарь /garage в alpine и линкуем на прежний путь,
+# чтобы скрипт не менялся.
+FROM dxflrs/garage:v1.0.1 AS garage
+
+FROM alpine:3.21
+RUN apk add --no-cache bash \
+    && ln -s /usr/local/bin/garage /garage
+COPY --from=garage /garage /usr/local/bin/garage

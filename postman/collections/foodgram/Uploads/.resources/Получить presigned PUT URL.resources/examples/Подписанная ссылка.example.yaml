@@ -1,0 +1,33 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/v1/uploads/presign/"
+  method: POST
+  headers:
+    - key: Authorization
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "purpose": "recipe_image",
+        "content_type": "image/jpeg",
+        "size_bytes": 8868269
+      }
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "upload_url": "http://GKKtWdVZ.dukH4MAy,ROA-OtMROPFaiV",
+        "object_key": "avatars/18390/a92d3290-670d-353e-d240-e9ec11a36c55.webp",
+        "public_url": "http://Y.drcygeu,LDVadaO40VbKie0wMP8S+P6eivaGnnQ+odw6-p02X+FsIKmbF-OKi2",
+        "expires_in": 300
+      }
+order: 1000

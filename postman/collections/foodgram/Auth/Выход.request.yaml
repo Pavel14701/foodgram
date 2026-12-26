@@ -1,0 +1,17 @@
+$kind: http-request
+description: |
+  Удаляется только текущий токен (Authorization которого пришёл). Другие
+  активные токены пользователя (если есть) остаются валидны.
+url: "{{baseUrl}}/api/v1/auth/token/logout/"
+method: POST
+headers:
+  Accept: application/json
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Выход.resources/examples
+order: 2000

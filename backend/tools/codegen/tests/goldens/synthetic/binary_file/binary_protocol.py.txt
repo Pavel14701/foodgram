@@ -1,0 +1,18 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import Any, Final
+
+BINARY_PROTOCOL_VERSION: Final = 1
+BINARY_TYPE: Final = "chat"
+BINARY_HEADER_BYTES: Final = 8
+MAX_CHAT_BODY_BYTES: Final = 65536
+STREAM_CHUNK_BYTES: Final = 16384
+HIGH_WATERMARK_BYTES: Final = 131072
+LOW_WATERMARK_BYTES: Final = 32768
+
+BINARY_CHANNELS: Final[dict[str, dict[str, Any]]] = {
+    "chat.message": {
+        "payload_schema": "ChatMessageFrame",
+        "direction": "server_to_client",
+    },
+}

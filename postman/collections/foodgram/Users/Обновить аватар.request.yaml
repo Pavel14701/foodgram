@@ -1,0 +1,25 @@
+$kind: http-request
+description: |
+  avatar_key — из POST /api/v1/uploads/presign/ (purpose=avatar). Бэкенд
+  проверяет префикс avatars/{user_id}/ (чужой → 403) и делает HeadObject
+  (нет объекта → 400, ErrorDetail.loc = ["avatar_key"]).
+url: "{{baseUrl}}/api/v1/users/me/avatar/"
+method: PUT
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+      "avatar_key": "avatars/90365/0fbbd3c9-37fa-37fa-0a4b-9cb3de843eeb.webp"
+    }
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Обновить аватар.resources/examples
+order: 5000

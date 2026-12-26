@@ -1,0 +1,54 @@
+$kind: http-example
+name: |
+  Ошибка валидации (400). Формат тела — ValidationErrorOut:
+  словарь «имя поля → массив сообщений». Общая ошибка — ключ
+  non_field_errors. Повторное действие (уже подписан / уже в избранном /
+  уже в корзине / не подписан / не в избранном / не в корзине /
+  объект не найден в хранилище / несуществующий slug) — тот же формат
+  с non_field_errors или именем соответствующего поля.
+request:
+  url: "{{baseUrl}}/api/v1/recipes/"
+  method: POST
+  headers:
+    - key: Authorization
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "name": "string",
+        "image_key": "recipes/9183/f8c24235-7b02-2530-1ff3-377ed73c13b4.gif",
+        "tags": [
+          "qzfy7x"
+        ],
+        "cooking_time": 1421,
+        "text": "string",
+        "ingredients": [
+          {
+            "id": 9411,
+            "amount": 1664
+          }
+        ]
+      }
+response:
+  statusCode: 400
+  statusText: Bad Request
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "key_0": [
+          "string",
+          "string"
+        ],
+        "key_1": [
+          "string",
+          "string"
+        ]
+      }
+order: 2000

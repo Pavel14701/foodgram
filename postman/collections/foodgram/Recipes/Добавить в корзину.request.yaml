@@ -1,0 +1,23 @@
+$kind: http-request
+description: |
+  Повторный POST → 400.
+  В ответе is_in_shopping_cart всегда true — фронт может обновить карточку
+  без рефетча.
+url: "{{baseUrl}}/api/v1/recipes/:recipe_id/shopping_cart/"
+method: POST
+headers:
+  Accept: application/json
+pathVariables:
+  - key: recipe_id
+    value: "1921"
+    disabled: false
+    description: "(Required) "
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Добавить в корзину.resources/examples
+order: 10000

@@ -1,0 +1,117 @@
+"""DI-контейнер (dishka): storage/realtime → сервисы под Port-контрактами.
+
+Каждый сервис регистрируется дважды: под собственным классом (для тестов)
+и под сгенерированным Protocol'ом (для контроллеров). Второй — forwarding
+factory на первый, чтобы обе точки резолва давали один и тот же инстанс.
+"""
+
+from typing import Any, cast
+
+from dishka import Provider, Scope, make_container, provide
+
+from api.generated.contracts import (
+    AuthUsersServicePort,
+    CartServicePort,
+    CatalogServicePort,
+    RecipesServicePort,
+)
+from cart.logic import CartService
+from foodgram import settings
+from foodgram.infra.pdf import FpdfShoppingListRenderer
+from foodgram.infra.ports import ShoppingListPdfRendererPort
+from foodgram.infra.storage import GarageS3Storage, ObjectStoragePort
+from foodgram.logic import AuthUsersService
+from recipes.logic import CatalogService, RecipesService
+
+
+class AppProvider(Provider):
+    """Провайдер приложения: storage + realtime + сервисы (класс и Port)."""
+
+    scope = Scope.APP
+
+    @provide
+    def storage(self) -> ObjectStoragePort:
+        return GarageS3Storage(
+            internal_endpoint=settings.STORAGE_INTERNAL_ENDPOINT,
+            bucket=settings.STORAGE_BUCKET,
+            access_key=settings.STORAGE_ACCESS_KEY,
+            secret_key=settings.STORAGE_SECRET_KEY,
+            region=settings.STORAGE_REGION,
+            public_host=settings.STORAGE_PUBLIC_HOST,
+            public_endpoint=settings.STORAGE_PUBLIC_ENDPOINT or None,
+        )
+
+    @provide
+    def pdf_renderer(self) -> ShoppingListPdfRendererPort:
+        return FpdfShoppingListRenderer()
+
+    @provide
+    def auth_users(self, storage: ObjectStoragePort) -> AuthUsersService:
+        return AuthUsersService(storage=storage)
+
+    @provide(provides=AuthUsersServicePort)
+    def auth_users_port(self, impl: AuthUsersService) -> AuthUsersServicePort:
+        return impl
+
+    @provide
+    def catalog(self, storage: ObjectStoragePort) -> CatalogService:
+        return CatalogService(storage=storage)
+
+    @provide(provides=CatalogServicePort)
+    def catalog_port(self, impl: CatalogService) -> CatalogServicePort:
+        return impl
+
+    @provide
+    def recipes(self, storage: ObjectStoragePort) -> RecipesService:
+        return RecipesService(storage=storage)
+
+    @provide(provides=RecipesServicePort)
+    def recipes_port(self, impl: RecipesService) -> RecipesServicePort:
+        return impl
+
+    @provide
+    def cart(
+        self,
+        storage: ObjectStoragePort,
+        pdf_renderer: ShoppingListPdfRendererPort,
+    ) -> CartService:
+        return CartService(storage=storage, pdf_renderer=pdf_renderer)
+
+    @provide(provides=CartServicePort)
+    def cart_port(self, impl: CartService) -> CartServicePort:
+        return impl
+
+
+_container: Any = None
+
+
+def container() -> Any:
+    """Ленивый singleton-контейнер приложения."""
+    global _container  # noqa: PLW0603
+    if _container is None:
+        _container = make_container(AppProvider())
+    return _container
+
+
+def set_container(new_container: Any) -> None:
+    """Подменяет контейнер (закрывает старый). ``None`` — сбросить."""
+    global _container  # noqa: PLW0603
+    if _container is not None:
+        _container.close()
+    _container = new_container
+
+
+def resolve[ServiceT](service_type: type[ServiceT]) -> ServiceT:
+    """Достаёт сервис из контейнера по типу (классу или Port)."""
+    return cast("ServiceT", container().get(service_type))
+
+
+def resolve_storage() -> ObjectStoragePort:
+    """Достаёт storage-порт (ключ — Protocol, см. dishka get).
+
+    Отдельно от ``resolve``: Protocol-класс нельзя передать как
+    ``type[ServiceT]`` (mypy type-abstract), а сам dishka типирует
+    ``get`` вторым overload'ом на ``Any``. ``cast`` возвращает строгий
+    тип без потери проверки у вызывающего.
+    """
+    return cast("ObjectStoragePort", container().get(ObjectStoragePort))

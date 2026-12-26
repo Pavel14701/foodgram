@@ -1,0 +1,40 @@
+$kind: http-example
+name: Пагинированный список ингредиентов
+request:
+  url: "{{baseUrl}}/api/v1/ingredients/?page=1&limit=6&name=мука"
+  method: GET
+  headers:
+    Accept: application/json
+  queryParams:
+    page: "1"
+    limit: "6"
+    name: мука
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "count": 7446,
+        "next": "https://QnwTEYHeZMpkjtNMNqDPdqZZJliME.joCecbdXCIGmI5UhwUKB0yVfqMv.pU4wm8TeRuyAqqswMWbBkkRTX",
+        "previous": "https://cgXpkskBm.proTHXTedMDbGnRwwm3mSV",
+        "results": [
+          {
+            "id": 1391,
+            "name": "string",
+            "measurement_unit": "string"
+          },
+          {
+            "id": 2001,
+            "name": "string",
+            "measurement_unit": "string"
+          }
+        ]
+      }
+order: 1000

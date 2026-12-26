@@ -1,0 +1,50 @@
+export type Styles = {
+  arrow: string;
+  arrowDisabled: string;
+  arrowLeft: string;
+  arrowRight: string;
+  card: string;
+  cardList: string;
+  card__add: string;
+  card__author: string;
+  "card__author-image": string;
+  card__body: string;
+  card__controls: string;
+  card__data: string;
+  card__image: string;
+  card__item: string;
+  card__link: string;
+  "card__save-button": string;
+  "card__save-button_active": string;
+  card__tag: string;
+  card__text: string;
+  card__time: string;
+  card__title: string;
+  container: string;
+  iconBox: string;
+  jpg: string;
+  pagination: string;
+  paginationItem: string;
+  paginationItemActive: string;
+  purchase: string;
+  purchaseBody: string;
+  purchaseContent: string;
+  purchaseDelete: string;
+  purchaseExpandButton: string;
+  purchaseExpandButtonExpanded: string;
+  purchaseImage: string;
+  purchaseIngredients: string;
+  purchaseList: string;
+  purchaseText: string;
+  purchaseTitle: string;
+  recipeLink: string;
+  tag: string;
+  "tags-container": string;
+  text: string;
+};
+
+export type ClassNames = keyof Styles;
+
+declare const styles: Styles;
+
+export default styles;

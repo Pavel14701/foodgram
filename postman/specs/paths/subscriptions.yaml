@@ -1,0 +1,145 @@
+/api/v1/users/subscriptions/:
+  get:
+    tags:
+    - Subscriptions
+    summary: Мои подписки
+    description: |
+      Авторы, на которых подписан viewer. Каждый элемент — UserWithRecipesPublicOut
+      с is_subscribed=true и срезом recipes_limit рецептов. recipes_count — всего
+      рецептов автора, не ограничено срезом.
+    operationId: listSubscriptions
+    security:
+    - tokenAuth: []
+    parameters:
+    - $ref: ../parameters.yaml#/Page
+    - $ref: ../parameters.yaml#/Limit
+    - name: recipes_limit
+      in: query
+      required: false
+      description: Максимум рецептов автора в ответе (0–50, по умолчанию 3).
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 50
+        default: 3
+      example: 5
+    responses:
+      '200':
+        description: DMR-пагинированный список подписок
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/PaginatedUserWithRecipesPublicOut
+            example:
+              count: 5
+              num_pages: 1
+              per_page: 6
+              page:
+                number: 1
+                object_list:
+                - id: 42
+                  username: anna_smirnova
+                  first_name: Анна
+                  last_name: Смирнова
+                  is_subscribed: true
+                  avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                  recipes:
+                  - id: 7
+                    name: Оливье классический
+                    image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                    cooking_time: 60
+                  - id: 11
+                    name: Борщ украинский
+                    image: https://storage.example.com/recipes/42/2c3d4e5f-6a7b-4c8d-9e0f-3a4b5c6d7e8f.png
+                    cooking_time: 90
+                  - id: 15
+                    name: Паста карбонара
+                    image: https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg
+                    cooking_time: 40
+                  recipes_count: 8
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+/api/v1/users/{user_id}/subscribe/:
+  post:
+    tags:
+    - Subscriptions
+    summary: Подписаться на автора
+    description: |
+      Оформляет подписку на автора. Подписка на себя — 400; повторный POST — 400.
+      Ответ: is_subscribed=true, recipes_count — всего рецептов автора,
+      recipes — первые recipes_limit (default 3) рецептов.
+    operationId: subscribe
+    security:
+    - tokenAuth: []
+    parameters:
+    - $ref: ../parameters.yaml#/UserId
+    - name: recipes_limit
+      in: query
+      required: false
+      description: Сколько рецептов автора вернуть в recipes (0–50, по умолчанию 3).
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 50
+        default: 3
+      example: 5
+    responses:
+      '201':
+        description: Подписка оформлена
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/users.yaml#/UserWithRecipesPublicOut
+            example:
+              id: 42
+              username: anna_smirnova
+              first_name: Анна
+              last_name: Смирнова
+              is_subscribed: true
+              avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+              recipes:
+              - id: 7
+                name: Оливье классический
+                image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                cooking_time: 60
+              - id: 11
+                name: Борщ украинский
+                image: https://storage.example.com/recipes/42/2c3d4e5f-6a7b-4c8d-9e0f-3a4b5c6d7e8f.png
+                cooking_time: 90
+              - id: 15
+                name: Паста карбонара
+                image: https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg
+                cooking_time: 40
+              recipes_count: 8
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '404':
+        $ref: ../responses.yaml#/NotFound
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+  delete:
+    tags:
+    - Subscriptions
+    summary: Отписаться от автора
+    description: |
+      Удаляет подписку viewer'а на автора. Если подписки нет — 400.
+    operationId: unsubscribe
+    security:
+    - tokenAuth: []
+    parameters:
+    - $ref: ../parameters.yaml#/UserId
+    responses:
+      '204':
+        description: Подписка удалена
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '404':
+        $ref: ../responses.yaml#/NotFound

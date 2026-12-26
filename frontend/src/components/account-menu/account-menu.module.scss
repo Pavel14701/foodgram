@@ -1,0 +1,54 @@
+@use "../../styles/tokens" as t;
+@use "../../styles/mixins" as m;
+
+.menu {
+  display: flex;
+  align-items: center;
+  justify-content: end;
+
+  @media screen and (max-width: t.$bp-tablet) {
+    flex-direction: column;
+  }
+
+  @media screen and (max-width: t.$bp-mobile) {
+    max-width: 308px;
+    margin: 0 auto 20px;
+    width: 100%;
+  }
+}
+
+.menuLink {
+  white-space: nowrap;
+  color: t.$color-black;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 18px;
+  display: inline-block;
+  font-weight: 500;
+  line-height: 110%;
+  padding: 0 18px;
+
+  &:last-child {
+    margin-right: 0;
+  }
+
+  @media screen and (max-width: t.$bp-tablet) {
+    padding: 0;
+    margin-bottom: 24px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  @media screen and (max-width: t.$bp-mobile) {
+    width: 100%;
+  }
+}
+
+.menuButton {
+  @media screen and (max-width: t.$bp-mobile) {
+    width: 100%;
+  }
+}

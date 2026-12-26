@@ -1,0 +1,46 @@
+$kind: http-request
+description: |
+  image_key — optional. Если не передан — картинка не меняется.
+  Если передан: проверка префикса recipes/{user_id}/ (чужой → 403) + HeadObject
+  (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
+
+  null-значения в полях запрещены (nullable не указан) — чтобы «очистить»
+  поле, просто не включайте его в JSON. Сбросить tags / ingredients в пустой
+  массив через PATCH нельзя (minItems: 1); для этого пересоздайте рецепт.
+url: "{{baseUrl}}/api/v1/recipes/:recipe_id/"
+method: PATCH
+headers:
+  Content-Type: application/json
+  Accept: application/json
+pathVariables:
+  - key: recipe_id
+    value: "1921"
+    disabled: false
+    description: "(Required) "
+body:
+  type: json
+  content: |-
+    {
+      "name": "string",
+      "image_key": "recipes/2/de5076b5-8352-7cf6-c03c-938a570eca86.webp",
+      "tags": [
+        "-oubgu"
+      ],
+      "cooking_time": 8261,
+      "text": "string",
+      "ingredients": [
+        {
+          "id": 8206,
+          "amount": 864
+        }
+      ]
+    }
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Обновить рецепт.resources/examples
+order: 5000

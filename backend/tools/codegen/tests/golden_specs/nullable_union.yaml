@@ -1,0 +1,48 @@
+openapi: 3.1.0
+info:
+  title: 'Голден-фикстура: nullable-union'
+  version: 1.0.0
+  description: |
+    Минимальная спека для голден-теста кодогенератора: nullable-поля
+    через type-список ([T, "null"]) и через anyOf, с констрейнтами
+    внутри веток union (Meta ставится внутрь T | None).
+paths:
+  /api/widgets/:
+    get:
+      tags: [Widgets]
+      summary: Список виджетов с nullable-полями
+      operationId: listWidgets
+      responses:
+        '200':
+          description: Виджеты с nullable-полями двух форм.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WidgetOut'
+components:
+  securitySchemes:
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+  schemas:
+    WidgetOut:
+      type: object
+      description: Виджет с nullable-полями через type-список и anyOf.
+      additionalProperties: false
+      required: [id, nickname]
+      properties:
+        id:
+          type: integer
+        nickname:
+          type: ['string', 'null']
+          minLength: 1
+          maxLength: 30
+          description: Обязательное, но nullable — null допустим.
+        note:
+          anyOf:
+            - type: string
+              minLength: 2
+            - type: integer
+            - type: 'null'
+          description: Опциональное anyOf-поле со строковой веткой.

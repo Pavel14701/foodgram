@@ -1,0 +1,39 @@
+Page:
+  name: page
+  in: query
+  required: false
+  description: Номер страницы. По умолчанию 1.
+  schema:
+    type: integer
+    minimum: 1
+    default: 1
+  example: 1
+Limit:
+  name: limit
+  in: query
+  required: false
+  description: Размер страницы. По умолчанию 6. Максимум 100.
+  schema:
+    type: integer
+    minimum: 1
+    maximum: 100
+    default: 6
+  example: 6
+UserId:
+  name: user_id
+  in: path
+  required: true
+  description: Идентификатор пользователя (≥ 1).
+  schema:
+    type: integer
+    minimum: 1
+  example: 42
+RecipeId:
+  name: recipe_id
+  in: path
+  required: true
+  description: Идентификатор рецепта (≥ 1).
+  schema:
+    type: integer
+    minimum: 1
+  example: 7

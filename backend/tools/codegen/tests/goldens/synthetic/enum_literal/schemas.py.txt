@@ -1,0 +1,13 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import Literal, final
+
+import msgspec
+
+
+@final
+class EventOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Событие со строковым и целочисленным enum'ами."""
+
+    severity: Literal["low", "middle", "high"]
+    channel: Literal["email", "push", "sms"]

@@ -1,0 +1,36 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from http import HTTPStatus
+from typing import final
+
+from dmr import Body, Controller, modify
+from dmr.plugins.msgspec import MsgspecSerializer
+
+from api.generated.contracts import (
+    CreateOrderCommand,
+    OrdersServicePort,
+)
+from api.generated.runtime import RUNTIME
+from api.generated.schemas import (
+    OrderIn,
+    OrderOut,
+)
+
+
+@final
+class CreateOrderController(Controller[MsgspecSerializer]):
+    """Операции: "createOrder"."""
+
+    @modify(
+        operation_id="createOrder",
+        tags=["Orders"],
+        auth=[],
+        security=[],
+        status_code=HTTPStatus.CREATED,
+    )
+    def post(self, parsed_body: Body[OrderIn]) -> OrderOut:
+        return RUNTIME.resolve(OrdersServicePort).create_order(
+            command=CreateOrderCommand(
+                title=parsed_body.title,
+            ),
+        )

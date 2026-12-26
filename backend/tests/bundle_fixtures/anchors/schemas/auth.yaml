@@ -1,0 +1,9 @@
+LoginIn:
+  type: object
+LoginOut:
+  type: object
+LoginWrapped:
+  type: object
+  properties:
+    token:
+      $ref: '#/LoginOut'

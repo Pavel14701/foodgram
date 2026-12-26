@@ -1,0 +1,5 @@
+UserPage:
+  type: object
+  properties:
+    error:
+      $ref: ./common.yaml#/ErrorModel

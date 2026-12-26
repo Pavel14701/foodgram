@@ -1,0 +1,4 @@
+ErrorDetail:
+  type: object
+ErrorModel:
+  type: object

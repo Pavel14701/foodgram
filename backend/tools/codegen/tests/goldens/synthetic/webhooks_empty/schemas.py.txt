@@ -1,0 +1,16 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import Annotated, Final, final
+
+import msgspec
+
+_PINGOUT_STATUS_MAX_LENGTH_20: Final = 20
+
+
+@final
+class PingOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Статус сервиса."""
+
+    status: Annotated[
+        str, msgspec.Meta(max_length=_PINGOUT_STATUS_MAX_LENGTH_20)
+    ]

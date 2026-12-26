@@ -1,0 +1,47 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import Annotated, Final, final
+
+import msgspec
+
+_ORDERIN_TITLE_MAX_LENGTH_100: Final = 100
+_ORDEROUT_TITLE_MAX_LENGTH_100: Final = 100
+
+
+@final
+class OrderIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Вход на создание заказа."""
+
+    title: Annotated[
+        str, msgspec.Meta(max_length=_ORDERIN_TITLE_MAX_LENGTH_100)
+    ]
+
+
+@final
+class OrderOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Созданный заказ."""
+
+    id: int
+    title: Annotated[
+        str, msgspec.Meta(max_length=_ORDEROUT_TITLE_MAX_LENGTH_100)
+    ]
+
+
+@final
+class OrderCreatedPayload(
+    msgspec.Struct, frozen=True, forbid_unknown_fields=True
+):
+    """Полезная нагрузка события orderCreated."""
+
+    order_id: int
+    title: str
+
+
+@final
+class OrderCanceledPayload(
+    msgspec.Struct, frozen=True, forbid_unknown_fields=True
+):
+    """Полезная нагрузка события orderCanceled."""
+
+    order_id: int
+    reason: str

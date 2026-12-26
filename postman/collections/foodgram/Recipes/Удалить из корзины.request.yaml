@@ -1,0 +1,20 @@
+$kind: http-request
+description: Не в корзине → 400.
+url: "{{baseUrl}}/api/v1/recipes/:recipe_id/shopping_cart/"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  - key: recipe_id
+    value: "1921"
+    disabled: false
+    description: "(Required) "
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Удалить из корзины.resources/examples
+order: 11000

@@ -1,0 +1,175 @@
+@use "../../styles/tokens" as t;
+@use "../../styles/mixins" as m;
+
+.account {
+  position: relative;
+  display: flex;
+  align-items: center;
+  text-align: left;
+
+  @media screen and (max-width: t.$bp-tablet) {
+    flex-direction: column;
+    border: 1.5px solid t.$color-border;
+    background: t.$color-white;
+    border-radius: t.$radius-sm;
+    padding: 24px 0;
+    max-width: 308px;
+    min-width: 280px;
+    width: 100%;
+  }
+
+  @media screen and (max-width: t.$bp-mobile) {
+    margin-bottom: 20px;
+  }
+}
+
+.accountProfile {
+  display: flex;
+  align-items: center;
+
+  @media screen and (max-width: t.$bp-tablet) {
+    margin-bottom: 24px;
+  }
+
+  @media screen and (max-width: t.$bp-mobile) {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+.accountAvatar {
+  @include m.avatar;
+  position: relative;
+  margin-right: 14px;
+  cursor: pointer;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    margin: 0 0 14px;
+  }
+}
+
+.imageOverlay {
+  @include m.image-overlay;
+  cursor: pointer;
+}
+
+.accountAvatar:hover .imageOverlay {
+  opacity: 1;
+}
+
+.accountName {
+  color: t.$color-black;
+  font-size: 16px;
+  line-height: 120%;
+}
+
+.accountEmail {
+  color: t.$color-muted;
+  font-size: 16px;
+  line-height: 120%;
+}
+
+.accountLinks {
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+}
+
+.accountControls {
+  display: none;
+  padding: 36px 0 8px;
+  position: absolute;
+  top: 20px;
+  right: 0;
+  z-index: 3;
+  flex-direction: column;
+
+  @media screen and (max-width: t.$bp-tablet) {
+    display: block;
+    position: static;
+    padding: 0;
+  }
+}
+
+.account:hover .accountControls {
+  display: flex;
+
+  @media screen and (max-width: t.$bp-tablet) {
+    display: block;
+  }
+}
+
+.accountLinkItem {
+  margin-bottom: 8px;
+  height: 40px;
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  cursor: pointer;
+}
+
+.accountControls::before {
+  content: "";
+  display: block;
+  position: absolute;
+  border: 1.5px solid t.$color-border;
+  left: 0;
+  right: 0;
+  background: t.$color-white;
+  bottom: 0;
+  border-radius: t.$radius-sm;
+  top: 31px;
+  padding: 5px 0;
+
+  @media screen and (max-width: t.$bp-tablet) {
+    display: none;
+  }
+}
+
+.accountLinkIcon {
+  width: 22px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-shrink: 0;
+}
+
+.accountLink {
+  color: t.$color-black;
+}
+
+.accountLinkTitle {
+  display: flex;
+  align-items: center;
+}
+
+// Orders
+.orders {
+  width: 52px;
+  height: 52px;
+  background-color: rgba(160, 160, 160, 0.2);
+  margin-right: 24px;
+  border-radius: t.$radius-round;
+  position: relative;
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  justify-content: center;
+}
+
+.ordersCounter {
+  width: 24px;
+  height: 24px;
+  color: t.$color-black;
+  border-radius: t.$radius-round;
+  background-color: t.$color-badge;
+  position: absolute;
+  top: 0;
+  text-align: center;
+  right: 0;
+}

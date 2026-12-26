@@ -1,0 +1,143 @@
+[project]
+name = "dmr-codegen"
+version = "0.1.0"
+description = "Кодогенератор OpenAPI → django-modern-rest (standalone-пакет)"
+authors = [
+    { name = "Pavel14701", email = "pavelkutia@gmail.com" }
+]
+requires-python = "~=3.15.2"
+dependencies = [
+    "msgspec>=0.19.0",
+    "pyyaml>=6.0.5",
+]
+
+[project.scripts]
+dmr-codegen = "dmr_codegen.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest-django>=4.11",
+    "pytest",
+    "hypothesis>=6.178.0",
+    "mypy>=2.4.1,<2.5",
+    "ruff>=0.17.7",
+    "isort>=9.0.2",
+    "pyright>=1.1.414",
+    "foodgram",
+]
+
+[tool.uv.sources]
+foodgram = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "dmr_codegen"
+
+[tool.isort]
+py_version = 315
+line_length = 79
+multi_line_output = 3
+include_trailing_comma = true
+use_parentheses = true
+ensure_newline_before_comments = true
+force_grid_wrap = 0
+split_on_trailing_comma = true
+src_paths = ["src", "."]
+# foodgram и api обязательны: сгенерированные кодом файлы импортируют
+# api.* и foodgram.* как first-party — иначе isort в golden-тестах
+# переставит импорты и фикстуры разойдутся. Конфиг зеркалит
+# backend/pyproject.toml.
+known_first_party = ["api", "dmr_codegen", "foodgram", "scripts", "tests"]
+sections = [
+    "FUTURE",
+    "STDLIB",
+    "THIRDPARTY",
+    "FIRSTPARTY",
+    "LOCALFOLDER",
+]
+skip_glob = [
+    "**/migrations/*",
+    "data/*",
+    "venv/*",
+    "env/*",
+]
+
+[tool.ruff]
+target-version = "py315"
+line-length = 79
+src = ["src", "."]
+extend-exclude = [
+    "**/migrations",
+    "data",
+    "venv",
+    "env",
+]
+
+[tool.ruff.lint]
+select = [
+    "A",   # flake8-builtins (запрет затенения встроенных имен)
+    "B",   # flake8-bugbear
+    "C4",  # flake8-comprehensions
+    "D",   # pydocstyle
+    "E",   # pycodestyle errors
+    "F",   # pyflakes (включая F811)
+    "I",   # isort
+    "N",   # pep8-naming
+    "PLR", # pylint refactor (включая PLR1704)
+    "SIM", # flake8-simplify
+    "UP",  # pyupgrade
+    "W",   # pycodestyle warnings
+]
+ignore = [
+    "D102",  # методы Protocol/Django-наследников без докстрингов
+    "D104",  # __init__.py пакетов
+    "D105",  # докстринги не требуются для магических методов
+    "D106",  # nested Meta в моделях
+    "D107",  # докстринги не требуются для __init__
+    "N818",  # имена доменных ошибок
+    "PLR0913", # сигнатуры сервисов из §10 (list_recipes — 8 параметров)
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.isort]
+known-first-party = ["api", "dmr_codegen", "foodgram", "scripts", "tests"]
+split-on-trailing-comma = true
+
+[tool.ruff.lint.per-file-ignores]
+"**/settings.py" = ["E501"]
+
+[tool.mypy]
+python_version = "3.15"
+strict = true
+files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+# conftest импортирует Django (для test_codegen_conventions), но
+# django-stubs живёт только в dev-группе backend — здесь стабов нет.
+module = ["django", "django.*"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# foodgram и api проверяются mypy backend (со своим плагином
+# django-stubs) и не публикуют py.typed; здесь импорты
+# test_codegen_conventions остаются Any — поведенческие тесты
+# не зависят от их типов.
+module = ["api", "api.*", "foodgram", "foodgram.*"]
+ignore_missing_imports = true
+
+[tool.pyright]
+include = ["src"]
+typeCheckingMode = "strict"
+venvPath = "../.."
+venv = ".venv"
+pythonVersion = "3.15"
+
+[tool.pytest.ini_options]
+python_files = ["test_*.py"]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"

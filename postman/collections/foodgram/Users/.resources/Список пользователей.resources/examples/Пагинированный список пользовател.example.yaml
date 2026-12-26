@@ -1,0 +1,51 @@
+$kind: http-example
+name: Пагинированный список пользователей
+request:
+  url: "{{baseUrl}}/api/v1/users/?page=1&limit=6"
+  method: GET
+  headers:
+    - key: Authorization
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/json
+  queryParams:
+    page: "1"
+    limit: "6"
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "count": 2879,
+        "next": "http://sbPfHueVUa.rzhlNmzOvLvi-WCOfDN2fNUukSsGJVJ.,D-LbkQUpRSo6",
+        "previous": "https://Nhf.yujcKb6d+eFglJPbMpJFgO8pYLhaUegDmYHJKQ0yqJ7ujSjwtP",
+        "results": [
+          {
+            "id": 3444,
+            "email": "RjVE@Teuj.ahy",
+            "username": "string",
+            "first_name": "string",
+            "last_name": "string",
+            "is_subscribed": true,
+            "avatar": "https://DcviQ.ylzRyFxdUSxi1EPlpy5UiHftar,uzUBriqblJ"
+          },
+          {
+            "id": 1259,
+            "email": "xddf73Lm5OvX@EKMJLedDSri.ttc",
+            "username": "string",
+            "first_name": "string",
+            "last_name": "string",
+            "is_subscribed": false,
+            "avatar": "http://fOMLRnRCyzkviaQzaz.okvsxM.UsD5Gd.mQI"
+          }
+        ]
+      }
+order: 1000

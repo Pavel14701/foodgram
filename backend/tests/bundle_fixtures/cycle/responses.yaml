@@ -1,0 +1,6 @@
+Unauthorized:
+  description: Не авторизован
+  content:
+    application/json:
+      schema:
+        $ref: './schemas/common.yaml#/ErrorModel'

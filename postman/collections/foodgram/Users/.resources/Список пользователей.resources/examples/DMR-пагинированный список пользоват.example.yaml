@@ -1,0 +1,52 @@
+$kind: http-example
+name: DMR-пагинированный список пользователей
+request:
+  url: "{{baseUrl}}/api/v1/users/?page=1&limit=6"
+  method: GET
+  headers:
+    - key: Authorization
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/json
+  queryParams:
+    page: "1"
+    limit: "6"
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "count": 3259,
+        "num_pages": 9757,
+        "per_page": 7066,
+        "page": {
+          "number": 5183,
+          "object_list": [
+            {
+              "id": 761,
+              "username": "string",
+              "first_name": "string",
+              "last_name": "string",
+              "is_subscribed": false,
+              "avatar": "https://KLFmMzqMGinF.qshxfCAQ48X479ZiKiNKG7g9QHJKagu,x6wByT,Eces3xcCF"
+            },
+            {
+              "id": 6014,
+              "username": "string",
+              "first_name": "string",
+              "last_name": "string",
+              "is_subscribed": true,
+              "avatar": "https://wStFYBQpgPNtfpzwbxgn.pbuBpcN8"
+            }
+          ]
+        }
+      }
+order: 1000

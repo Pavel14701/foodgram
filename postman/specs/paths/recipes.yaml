@@ -1,0 +1,603 @@
+/api/v1/recipes/:
+  get:
+    tags:
+    - Recipes
+    summary: Список рецептов
+    description: |
+      tags: AND между slug'ами. author + tags — AND.
+      Несуществующий author / slug → 200 {page: {number: 1, object_list: []}}.
+      is_favorited=1 / is_in_shopping_cart=1 без Authorization →
+      200 {page: {number: 1, object_list: []}}.
+      Невалидный токен → 401 (на любом запросе, не только с фильтрами).
+      Без токена → 200, is_favorited/is_in_shopping_cart = false.
+    operationId: listRecipes
+    security:
+    - {}
+    - tokenAuth: []
+    parameters:
+    - $ref: ../parameters.yaml#/Page
+    - $ref: ../parameters.yaml#/Limit
+    - name: is_favorited
+      in: query
+      required: false
+      description: 1 — только избранные viewer'а; 0 — без фильтра.
+      schema:
+        type: integer
+        enum:
+        - 0
+        - 1
+        default: 0
+      example: 1
+    - name: is_in_shopping_cart
+      in: query
+      required: false
+      description: 1 — только в корзине viewer'а; 0 — без фильтра.
+      schema:
+        type: integer
+        enum:
+        - 0
+        - 1
+        default: 0
+      example: 1
+    - name: author
+      in: query
+      required: false
+      description: Фильтр по id автора.
+      schema:
+        type: integer
+        minimum: 1
+      example: 42
+    - name: tags
+      in: query
+      required: false
+      description: slug'и тегов; AND между slug'ами.
+      style: form
+      explode: true
+      schema:
+        type: array
+        items:
+          type: string
+      example:
+      - breakfast
+      - lunch
+    responses:
+      '200':
+        description: DMR-пагинированный список рецептов
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/PaginatedRecipeOut
+            examples:
+              recipes-page:
+                summary: 'Первая страница рецептов (аноним: флаги false)'
+                value:
+                  count: 21
+                  num_pages: 4
+                  per_page: 6
+                  page:
+                    number: 1
+                    object_list:
+                    - id: 7
+                      name: Оливье классический
+                      image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                      text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.
+                      cooking_time: 60
+                      tags:
+                      - id: 2
+                        name: Обед
+                        slug: lunch
+                      - id: 3
+                        name: Ужин
+                        slug: dinner
+                      author:
+                        id: 42
+                        username: anna_smirnova
+                        first_name: Анна
+                        last_name: Смирнова
+                        is_subscribed: true
+                        avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                      ingredients:
+                      - id: 101
+                        name: Картофель
+                        measurement_unit: шт
+                        amount: 4
+                      - id: 102
+                        name: Морковь
+                        measurement_unit: шт
+                        amount: 2
+                      - id: 103
+                        name: Яйцо куриное
+                        measurement_unit: шт
+                        amount: 4
+                      is_favorited: false
+                      is_in_shopping_cart: false
+              empty-page:
+                summary: Ничего не найдено (несуществующий author/slug или is_favorited=1 без токена)
+                value:
+                  count: 0
+                  num_pages: 0
+                  per_page: 6
+                  page:
+                    number: 1
+                    object_list: []
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+  post:
+    tags:
+    - Recipes
+    summary: Создать рецепт
+    description: |
+      image_key — из POST /api/uploads/presign/ (purpose=recipe_image). Бэкенд
+      проверяет префикс recipes/{user_id}/ (чужой → 403) и делает HeadObject
+      (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
+
+      В ответе is_favorited=false, is_in_shopping_cart=false (никто не мог
+      добавить только что созданный рецепт).
+    operationId: createRecipe
+    security:
+    - tokenAuth: []
+    requestBody:
+      description: Тело запроса для создания рецепта.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/recipes.yaml#/RecipeCreateIn
+          example:
+            name: Оливье классический
+            image_key: recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+            tags:
+            - lunch
+            - dinner
+            cooking_time: 60
+            text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.
+            ingredients:
+            - id: 101
+              amount: 4
+            - id: 102
+              amount: 2
+            - id: 103
+              amount: 4
+    responses:
+      '201':
+        description: Рецепт создан
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/recipes.yaml#/RecipeOut
+            example:
+              id: 7
+              name: Оливье классический
+              image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+              text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.
+              cooking_time: 60
+              tags:
+              - id: 2
+                name: Обед
+                slug: lunch
+              - id: 3
+                name: Ужин
+                slug: dinner
+              author:
+                id: 42
+                username: anna_smirnova
+                first_name: Анна
+                last_name: Смирнова
+                is_subscribed: true
+                avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+              ingredients:
+              - id: 101
+                name: Картофель
+                measurement_unit: шт
+                amount: 4
+              - id: 102
+                name: Морковь
+                measurement_unit: шт
+                amount: 2
+              - id: 103
+                name: Яйцо куриное
+                measurement_unit: шт
+                amount: 4
+              is_favorited: false
+              is_in_shopping_cart: false
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '403':
+        $ref: ../responses.yaml#/Forbidden
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+/api/v1/recipes/download_shopping_cart/:
+  get:
+    tags:
+    - Recipes
+    summary: Скачать список покупок (PDF)
+    description: |
+      application/pdf; Content-Disposition: attachment; filename="shopping-list.pdf".
+      Одинаковые ингредиенты из разных рецептов суммируются.
+      Пустой список → 200 с валидным пустым PDF-документом (или сообщением «Список покупок пуст»).
+    operationId: downloadShoppingCart
+    security:
+    - tokenAuth: []
+    responses:
+      '200':
+        description: PDF-файл со списком покупок
+        headers:
+          Content-Disposition:
+            schema:
+              type: string
+              example: attachment; filename="shopping-list.pdf"
+            description: attachment; filename="shopping-list.pdf"
+        content:
+          application/pdf:
+            schema:
+              type: string
+              format: binary
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+/api/v1/recipes/{recipe_id}/:
+  get:
+    tags:
+    - Recipes
+    summary: Рецепт по id
+    description: |
+      Полный рецепт. Флаги is_favorited и is_in_shopping_cart зависят от viewer'а
+      при валидном токене; для анонима оба — false.
+    operationId: getRecipe
+    parameters:
+    - $ref: ../parameters.yaml#/RecipeId
+    security:
+    - {}
+    - tokenAuth: []
+    responses:
+      '200':
+        description: Рецепт
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/recipes.yaml#/RecipeOut
+            example:
+              id: 7
+              name: Оливье классический
+              image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+              text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.
+              cooking_time: 60
+              tags:
+              - id: 2
+                name: Обед
+                slug: lunch
+              - id: 3
+                name: Ужин
+                slug: dinner
+              author:
+                id: 42
+                username: anna_smirnova
+                first_name: Анна
+                last_name: Смирнова
+                is_subscribed: true
+                avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+              ingredients:
+              - id: 101
+                name: Картофель
+                measurement_unit: шт
+                amount: 4
+              - id: 102
+                name: Морковь
+                measurement_unit: шт
+                amount: 2
+              - id: 103
+                name: Яйцо куриное
+                measurement_unit: шт
+                amount: 4
+              is_favorited: false
+              is_in_shopping_cart: false
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '404':
+        $ref: ../responses.yaml#/NotFound
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+  patch:
+    tags:
+    - Recipes
+    summary: Обновить рецепт
+    description: |
+      image_key — optional. Если не передан — картинка не меняется.
+      Если передан: проверка префикса recipes/{user_id}/ (чужой → 403) + HeadObject
+      (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
+
+      null-значения в полях запрещены (nullable не указан) — чтобы «очистить»
+      поле, просто не включайте его в JSON. Сбросить tags / ingredients в пустой
+      массив через PATCH нельзя (minItems: 1); для этого пересоздайте рецепт.
+      Пустой PATCH `{}` — no-op, возвращает текущий рецепт.
+    operationId: updateRecipe
+    security:
+    - tokenAuth: []
+    parameters:
+    - $ref: ../parameters.yaml#/RecipeId
+    requestBody:
+      description: Данные для обновления рецепта.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/recipes.yaml#/RecipeUpdateIn
+          examples:
+            rename-and-cooking-time:
+              summary: Частичное обновление (без image_key)
+              value:
+                name: Оливье классический по-домашнему
+                cooking_time: 45
+                tags:
+                - lunch
+            replace-image:
+              summary: Смена картинки через новый image_key
+              value:
+                image_key: recipes/42/3d4e5f6a-7b8c-4d9e-af01-4b5c6d7e8f9a.jpg
+    responses:
+      '200':
+        description: Рецепт обновлён
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/recipes.yaml#/RecipeOut
+            example:
+              id: 7
+              name: Оливье классический по-домашнему
+              image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+              text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.
+              cooking_time: 45
+              tags:
+              - id: 2
+                name: Обед
+                slug: lunch
+              author:
+                id: 42
+                username: anna_smirnova
+                first_name: Анна
+                last_name: Смирнова
+                is_subscribed: true
+                avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+              ingredients:
+              - id: 101
+                name: Картофель
+                measurement_unit: шт
+                amount: 4
+              - id: 102
+                name: Морковь
+                measurement_unit: шт
+                amount: 2
+              - id: 103
+                name: Яйцо куриное
+                measurement_unit: шт
+                amount: 4
+              is_favorited: false
+              is_in_shopping_cart: false
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '403':
+        $ref: ../responses.yaml#/Forbidden
+      '404':
+        $ref: ../responses.yaml#/NotFound
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+  delete:
+    tags:
+    - Recipes
+    summary: Удалить рецепт
+    description: |
+      Удаляет рецепт; объект в storage удаляется после коммита транзакции.
+      Только автор → иначе 403.
+    operationId: deleteRecipe
+    security:
+    - tokenAuth: []
+    parameters:
+    - $ref: ../parameters.yaml#/RecipeId
+    responses:
+      '204':
+        description: Рецепт удалён
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '403':
+        $ref: ../responses.yaml#/Forbidden
+      '404':
+        $ref: ../responses.yaml#/NotFound
+/api/v1/recipes/{recipe_id}/favorite/:
+  post:
+    tags:
+    - Recipes
+    summary: Добавить в избранное
+    description: |
+      Помечает рецепт избранным для viewer'а. Повторный вызов — 400.
+      В ответе is_favorited=true — карточка обновляется без повторного GET.
+    operationId: addFavorite
+    security:
+    - tokenAuth: []
+    parameters:
+    - $ref: ../parameters.yaml#/RecipeId
+    responses:
+      '201':
+        description: Добавлено в избранное
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/recipes.yaml#/RecipeOut
+            example:
+              id: 7
+              name: Оливье классический
+              image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+              text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.
+              cooking_time: 60
+              tags:
+              - id: 2
+                name: Обед
+                slug: lunch
+              - id: 3
+                name: Ужин
+                slug: dinner
+              author:
+                id: 42
+                username: anna_smirnova
+                first_name: Анна
+                last_name: Смирнова
+                is_subscribed: true
+                avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+              ingredients:
+              - id: 101
+                name: Картофель
+                measurement_unit: шт
+                amount: 4
+              - id: 102
+                name: Морковь
+                measurement_unit: шт
+                amount: 2
+              - id: 103
+                name: Яйцо куриное
+                measurement_unit: шт
+                amount: 4
+              is_favorited: true
+              is_in_shopping_cart: false
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '404':
+        $ref: ../responses.yaml#/NotFound
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+  delete:
+    tags:
+    - Recipes
+    summary: Удалить из избранного
+    description: |
+      Снимает рецепт с избранного. Если рецепт не в избранном — 400.
+    operationId: removeFavorite
+    security:
+    - tokenAuth: []
+    parameters:
+    - $ref: ../parameters.yaml#/RecipeId
+    responses:
+      '204':
+        description: Удалено из избранного
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '404':
+        $ref: ../responses.yaml#/NotFound
+/api/v1/recipes/{recipe_id}/get-link/:
+  get:
+    tags:
+    - Recipes
+    summary: Каноническая ссылка
+    description: |
+      Возвращает абсолютный URL канонической страницы рецепта:
+      {BASE_URL}/recipes/{recipe_id}/. Не bit.ly-шорт-линк. Открывается без
+      авторизации. Публичный эндпоинт (security: []).
+    operationId: getRecipeLink
+    security: []
+    parameters:
+    - $ref: ../parameters.yaml#/RecipeId
+    responses:
+      '200':
+        description: Ссылка
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/LinkOut
+            example:
+              link: http://localhost/recipes/7/
+      '404':
+        $ref: ../responses.yaml#/NotFound
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+/api/v1/recipes/{recipe_id}/shopping_cart/:
+  post:
+    tags:
+    - Recipes
+    summary: Добавить в корзину
+    description: |
+      Кладёт рецепт в список покупок. Повторный вызов — 400.
+      В ответе is_in_shopping_cart=true — карточка обновляется без повторного GET.
+    operationId: addToShoppingCart
+    security:
+    - tokenAuth: []
+    parameters:
+    - $ref: ../parameters.yaml#/RecipeId
+    responses:
+      '201':
+        description: Добавлено в корзину
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/recipes.yaml#/RecipeOut
+            example:
+              id: 7
+              name: Оливье классический
+              image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+              text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.
+              cooking_time: 60
+              tags:
+              - id: 2
+                name: Обед
+                slug: lunch
+              - id: 3
+                name: Ужин
+                slug: dinner
+              author:
+                id: 42
+                username: anna_smirnova
+                first_name: Анна
+                last_name: Смирнова
+                is_subscribed: true
+                avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+              ingredients:
+              - id: 101
+                name: Картофель
+                measurement_unit: шт
+                amount: 4
+              - id: 102
+                name: Морковь
+                measurement_unit: шт
+                amount: 2
+              - id: 103
+                name: Яйцо куриное
+                measurement_unit: шт
+                amount: 4
+              is_favorited: false
+              is_in_shopping_cart: true
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '404':
+        $ref: ../responses.yaml#/NotFound
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+  delete:
+    tags:
+    - Recipes
+    summary: Удалить из корзины
+    description: |
+      Убирает рецепт из списка покупок. Если рецепта там нет — 400.
+    operationId: removeFromShoppingCart
+    security:
+    - tokenAuth: []
+    parameters:
+    - $ref: ../parameters.yaml#/RecipeId
+    responses:
+      '204':
+        description: Удалено из корзины
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '404':
+        $ref: ../responses.yaml#/NotFound

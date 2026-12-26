@@ -1,0 +1,90 @@
+name: security
+
+# Репозиторий-скоп сканеры (gitleaks — вся история, trivy — весь репо):
+# без path-фильтров, чтобы ни один push с секретом/уязвимостью не проскочил.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deps-audit:
+    name: pip-audit (known vulnerable packages)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+        # pip-audit не имеет фильтра severity: любой найденный advisory —
+        # известная уязвимость в залоченных зависимостях, job падает.
+        # Игнорировать конкретный CVE можно только через --ignore-vuln
+        # после разбора (осознанно, не молча).
+      # CVE-2026-137940 (pillow 13.0.0, транзитив через fpdf2): integer
+      # overflow в ImageMath, severity MODERATE, фикса апстрим ещё не выпустил
+      # (последняя версия 13.0.0, OSV last_affected без fixed). Осознанное
+      # исключение от 2026-12-24 — снять, как только выйдет pillow с фиксом:
+      # uv lock --upgrade-package pillow и удалить --ignore-vuln.
+      - run: >-
+          uv run --locked pip-audit
+          --ignore-vuln CVE-2026-137940
+
+  bandit:
+    name: bandit (python SAST, medium+)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+        # -ll: сообщать только medium и выше. tests/ не сканируется
+        # сознательно (исключение по пути, не по правилу): там фейковые
+        # пароли/токены тестовых фикстур — ожидаемый шум.
+      - run: uv run --locked bandit -r src/api src/foodgram scripts -ll
+
+  gitleaks:
+    name: gitleaks (secrets in git history)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+        # gitleaks/gitleaks-action@v2 больше не работает на
+        # GitHub-hosted раннерах (Node 20 удалён 2026-09-16);
+        # @v3 — та же логика/входы на Node 24. GITLEAKS_LICENSE не
+        # нужен: личный аккаунт, не организация.
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Только логи в job output: без комментариев в PR и без SARIF.
+          GITLEAKS_ENABLE_COMMENTS: "false"
+          GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"
+
+  trivy:
+    name: trivy (fs scan, CRITICAL/HIGH)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          # Весь репо, кроме чужих деревьев зависимостей.
+          skip-dirs: node_modules,.venv
+          # Отчёт в логах (plain output, без SARIF). Гейтить можно
+          # позже, добавив exit-code: '1', после чистого базлайна.

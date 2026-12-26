@@ -1,0 +1,62 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from http import HTTPStatus
+from typing import Annotated, Final, final
+
+import msgspec
+from dmr import Controller, Query, modify
+from dmr.pagination import Paginated
+from dmr.plugins.msgspec import MsgspecSerializer
+
+from api.generated.auth import (
+    token_auth_optional,
+)
+from api.generated.contracts import (
+    ListWidgetsCommand,
+    WidgetsServicePort,
+)
+from api.generated.runtime import RUNTIME
+from api.generated.schemas import (
+    WidgetOut,
+)
+
+_DEFAULT_LISTWIDGETSQUERY_LIMIT: Final = 6
+_DEFAULT_LISTWIDGETSQUERY_PAGE: Final = 1
+_LISTWIDGETSQUERY_LIMIT_GE_1: Final = 1
+_LISTWIDGETSQUERY_PAGE_GE_1: Final = 1
+
+
+@final
+class ListWidgetsQuery(
+    msgspec.Struct, frozen=True, forbid_unknown_fields=True
+):
+    """Query-параметры ListWidgetsQuery из контракта."""
+
+    page: Annotated[int, msgspec.Meta(ge=_LISTWIDGETSQUERY_PAGE_GE_1)] = (
+        _DEFAULT_LISTWIDGETSQUERY_PAGE
+    )
+    limit: Annotated[int, msgspec.Meta(ge=_LISTWIDGETSQUERY_LIMIT_GE_1)] = (
+        _DEFAULT_LISTWIDGETSQUERY_LIMIT
+    )
+
+
+@final
+class ListWidgetsController(Controller[MsgspecSerializer]):
+    """Операции: "listWidgets"."""
+
+    @modify(
+        operation_id="listWidgets",
+        tags=["Widgets"],
+        auth=[token_auth_optional],
+        status_code=HTTPStatus.OK,
+    )
+    def get(
+        self, parsed_query: Query[ListWidgetsQuery]
+    ) -> Paginated[WidgetOut]:
+        return RUNTIME.resolve(WidgetsServicePort).list_widgets(
+            actor=RUNTIME.build_anon_actor(self.request),
+            command=ListWidgetsCommand(
+                page=parsed_query.page,
+                limit=parsed_query.limit,
+            ),
+        )

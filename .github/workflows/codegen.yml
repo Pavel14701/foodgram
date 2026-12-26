@@ -1,0 +1,54 @@
+name: codegen
+
+# Standalone-пакет кодогенератора (tools/codegen, workspace-член
+# dmr-codegen): собственные тесты (включая golden-фикстуры байт-в-байт)
+# и проверка, что закоммиченный backend/src/api/generated
+# совпадает с выводом генератора. Тяжёлые Django-сервисы не нужны:
+# интроспектор сервисов — AST-скан, Django поднимается только в
+# test_codegen_conventions (без БД).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/tools/codegen/**"
+      - "backend/src/api/generated/**"
+      - "postman/specs/openapi.yaml"
+      - ".github/workflows/codegen.yml"
+  pull_request:
+    paths:
+      - "backend/tools/codegen/**"
+      - "backend/src/api/generated/**"
+      - "postman/specs/openapi.yaml"
+      - ".github/workflows/codegen.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  codegen:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend/tools/codegen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      # uv в members-каталоге синкает окружение члена workspace
+      # (pytest/hypothesis/isort/ruff/mypy/pyright + foodgram как
+      # workspace-зависимость dev-группы).
+      - run: uv sync --locked
+      - run: uv run --locked isort --check .
+      - run: uv run --locked ruff check .
+      - run: uv run --locked ruff format --check .
+      - run: uv run --locked mypy
+      - run: uv run --locked pyright
+      - run: uv run --locked pytest
+      - name: Generated files are up to date
+        working-directory: backend
+        run: |
+          uv run --locked python -m scripts.codegen
+          git diff --exit-code src/api/generated

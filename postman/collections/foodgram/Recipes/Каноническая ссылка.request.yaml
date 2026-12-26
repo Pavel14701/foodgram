@@ -1,0 +1,14 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/v1/recipes/:recipe_id/get-link/"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: recipe_id
+    value: "1921"
+    disabled: false
+    description: "(Required) "
+settings: {}
+examples: ./.resources/Каноническая ссылка.resources/examples
+order: 9000

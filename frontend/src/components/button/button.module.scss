@@ -1,0 +1,42 @@
+@use "../../styles/tokens" as t;
+@use "../../styles/mixins" as m;
+
+.button {
+  @include m.button-base;
+
+  &_style_light {
+    border: 1.4px solid t.$color-black;
+    background: t.$color-white;
+    color: t.$color-black;
+
+    &:hover {
+      background: t.$color-black;
+      color: t.$color-white;
+      border: 1.4px solid transparent;
+    }
+  }
+
+  &_style_dark {
+    background: t.$color-black;
+    color: t.$color-white;
+
+    &:hover {
+      background: t.$color-white;
+      color: t.$color-black;
+      border: 1.4px solid t.$color-black;
+    }
+  }
+
+  &_disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  &_style_none {
+    padding: 0;
+
+    &:active {
+      box-shadow: none;
+    }
+  }
+}

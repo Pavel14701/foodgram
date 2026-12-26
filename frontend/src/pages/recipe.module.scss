@@ -1,0 +1,255 @@
+@use "../styles/tokens" as t;
+@use "../styles/mixins" as m;
+
+// RecipeCreate / RecipeEdit
+.form {
+  display: flex;
+  flex-direction: column;
+  max-width: 744px;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.ingredientsInputs {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+
+  @media screen and (max-width: t.$bp-form) {
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+  }
+}
+
+.ingredientsInput {
+  width: 100%;
+  max-width: 395px;
+}
+
+.ingredientsAmountInputContainer {
+  display: flex;
+  gap: 8px;
+
+  @media screen and (max-width: t.$bp-form) {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+}
+
+.ingredientsAmountInputContainerMob {
+  display: none;
+}
+
+.measurementUnit {
+  align-self: center;
+  margin-left: 20px;
+  margin-bottom: 20px;
+
+  @media screen and (max-width: t.$bp-form) {
+    align-self: flex-start;
+    margin-left: 0;
+  }
+}
+
+.cookingTime {
+  display: flex;
+
+  @media screen and (max-width: t.$bp-form) {
+    text-align: left;
+  }
+}
+
+.cookingTimeUnit {
+  align-self: center;
+  margin-bottom: 20px;
+
+  @media screen and (max-width: t.$bp-form) {
+    position: relative;
+    left: -155px;
+    align-self: end;
+    margin-bottom: 28px;
+  }
+}
+
+.ingredientsAmountValue {
+  max-width: 100px;
+}
+
+.ingredientsTimeInput {
+  margin-right: 10px;
+}
+
+.ingredientsTimeValue {
+  max-width: 46px;
+}
+
+.amountText {
+  margin: 10px 0 0;
+
+  @media screen and (max-width: t.$bp-form) {
+    margin: 0 0 8px;
+  }
+}
+
+.ingredientsNameInput {
+  padding-right: 20px;
+  flex: 1;
+
+  @media screen and (max-width: t.$bp-form) {
+    width: 100%;
+  }
+}
+
+.ingredientsNameInput,
+.ingredientsAmountInput,
+.measurementUnit {
+  margin-bottom: 20px;
+}
+
+.ingredientAdd {
+  cursor: pointer;
+  text-align: left;
+  padding-left: 200px;
+  margin-bottom: 20px;
+
+  @media screen and (max-width: t.$bp-form) {
+    padding-left: 0;
+  }
+}
+
+.ingredientsAdded {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-left: 200px;
+  text-align: left;
+  margin-bottom: 30px;
+
+  @media screen and (max-width: t.$bp-form) {
+    padding-left: 0;
+  }
+}
+
+.fileInput {
+  margin-bottom: 60px;
+}
+
+.button {
+  margin-left: 200px;
+  font-size: 18px;
+  align-self: flex-start;
+
+  @media screen and (max-width: t.$bp-form) {
+    margin-left: 0;
+  }
+
+  @media screen and (max-width: t.$bp-small) {
+    width: 100%;
+  }
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  margin-left: 200px;
+
+  .button {
+    margin-left: 0;
+  }
+
+  @media screen and (max-width: t.$bp-form) {
+    justify-content: flex-start;
+    margin-left: 0;
+  }
+
+  @media screen and (max-width: t.$bp-small) {
+    flex-direction: column;
+    justify-content: flex-start;
+    width: 100%;
+  }
+}
+
+.deleteRecipe {
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 140%;
+  color: t.$color-black;
+  cursor: pointer;
+  margin-left: 36px;
+
+  @media screen and (max-width: t.$bp-small) {
+    margin-left: 0;
+    margin-top: 24px;
+  }
+}
+
+.ingredientsAddedItemTitle {
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
+}
+
+.ingredientsAddedItem {
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  padding: 5px 16px;
+  width: fit-content;
+  border: 1px solid t.$color-muted;
+  border-radius: t.$radius-pill;
+}
+
+.ingredientsAddedItemRemove {
+  cursor: pointer;
+  margin-left: 14px;
+}
+
+.mb36 {
+  margin-bottom: 36px;
+}
+
+.error {
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 130%;
+  color: t.$color-error;
+  margin-top: 8px;
+  margin-left: 200px;
+  text-align: left;
+
+  @media screen and (max-width: t.$bp-form) {
+    margin-left: 0;
+  }
+
+  @media screen and (max-width: t.$bp-small) {
+    text-align: center;
+  }
+}
+
+.errorIngredient {
+  padding-left: 200px;
+  text-align: left;
+}
+
+.checkboxGroup {
+  margin-bottom: 36px;
+
+  @media screen and (max-width: t.$bp-form) {
+    display: block;
+  }
+}
+
+.checkboxGroupLabel {
+  @media screen and (max-width: t.$bp-form) {
+    margin-bottom: 10px;
+  }
+}

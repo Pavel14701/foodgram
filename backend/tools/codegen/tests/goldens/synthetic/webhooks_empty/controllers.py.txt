@@ -1,0 +1,30 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from http import HTTPStatus
+from typing import final
+
+from dmr import Controller, modify
+from dmr.plugins.msgspec import MsgspecSerializer
+
+from api.generated.contracts import (
+    PingsServicePort,
+)
+from api.generated.runtime import RUNTIME
+from api.generated.schemas import (
+    PingOut,
+)
+
+
+@final
+class PingController(Controller[MsgspecSerializer]):
+    """Операции: "ping"."""
+
+    @modify(
+        operation_id="ping",
+        tags=["Pings"],
+        auth=[],
+        security=[],
+        status_code=HTTPStatus.OK,
+    )
+    def get(self) -> PingOut:
+        return RUNTIME.resolve(PingsServicePort).ping()

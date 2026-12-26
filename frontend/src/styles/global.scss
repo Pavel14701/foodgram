@@ -1,0 +1,233 @@
+@use "tokens" as t;
+
+@font-face {
+  src:
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-Light.otf")
+      format("otf"),
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-Light.woff2")
+      format("woff2");
+  font-family: "SF Pro Display";
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+}
+
+@font-face {
+  src:
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-LightItalic.otf")
+      format("otf"),
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-LightItalic.woff2")
+      format("woff2");
+  font-family: "SF Pro Display";
+  font-style: italic;
+  font-weight: 300;
+  font-display: swap;
+}
+
+@font-face {
+  src:
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-Regular.otf")
+      format("otf"),
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-Regular.woff2")
+      format("woff2");
+  font-family: "SF Pro Display";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  src:
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-RegularItalic.otf")
+      format("otf"),
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-RegularItalic.woff2")
+      format("woff2");
+  font-family: "SF Pro Display";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  src:
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-Medium.otf")
+      format("otf"),
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-Medium.woff2")
+      format("woff2");
+  font-family: "SF Pro Display";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  src:
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-MediumItalic.otf")
+      format("otf"),
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-MediumItalic.woff2")
+      format("woff2");
+  font-family: "SF Pro Display";
+  font-style: italic;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  src:
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-Semibold.otf")
+      format("otf"),
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-Semibold.woff2")
+      format("woff2");
+  font-family: "SF Pro Display";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  src:
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-SemiboldItalic.otf")
+      format("otf"),
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-SemiboldItalic.woff2")
+      format("woff2");
+  font-family: "SF Pro Display";
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+}
+
+@font-face {
+  src:
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-Bold.otf")
+      format("otf"),
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-Bold.woff2")
+      format("woff2");
+  font-family: "SF Pro Display";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  src:
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-BoldItalic.otf")
+      format("otf"),
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-BoldItalic.woff2")
+      format("woff2");
+  font-family: "SF Pro Display";
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
+  src:
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-Black.otf")
+      format("otf"),
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-Black.woff2")
+      format("woff2");
+  font-family: "SF Pro Display";
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+}
+
+@font-face {
+  src:
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-BlackItalic.otf")
+      format("otf"),
+    url("../fonts/SanFranciscoProDisplay/SF-Pro-Display-BlackItalic.woff2")
+      format("woff2");
+  font-family: "SF Pro Display";
+  font-style: italic;
+  font-weight: 900;
+  font-display: swap;
+}
+
+.App {
+  text-align: center;
+  position: relative;
+  transition: transform 0.3s;
+}
+
+.App-logo {
+  height: 40vmin;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .App-logo {
+    animation: App-logo-spin infinite 20s linear;
+  }
+}
+
+#root {
+  overflow: hidden;
+}
+
+.App-header {
+  background-color: #282c34;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(10px + 2vmin);
+  color: white;
+}
+
+.App-link {
+  color: #61dafb;
+}
+
+@keyframes App-logo-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+// Сайт светодизайна (белый фон, тёмный текст): запрещаем браузеру
+// перекрашивать канву и контролы под тёмную тему ОС — иначе страницы
+// без собственного фона (например, «О проекте» и «Технологии»)
+// рендерятся на чёрном полотне, и чёрные заголовки становятся невидимыми.
+html {
+  color-scheme: light;
+}
+
+html,
+body {
+  font-family: t.$font-display;
+  min-height: 100%;
+  padding: 0;
+  margin: 0;
+}
+
+body {
+  margin: 0;
+  font-family: t.$font-display;
+  background-color: t.$color-white;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code {
+  font-family: t.$font-mono;
+}
+
+.loading {
+  position: fixed;
+  align-items: center;
+  justify-content: center;
+  height: 100vh;
+  width: 100%;
+  line-height: 100vh;
+  text-align: center;
+}

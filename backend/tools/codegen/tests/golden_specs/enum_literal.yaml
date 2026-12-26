@@ -1,0 +1,55 @@
+openapi: 3.1.0
+info:
+  title: 'Голден-фикстура: enum → Literal'
+  version: 1.0.0
+  description: |
+    Минимальная спека для голден-теста кодогенератора: enum'ы строковых
+    и целочисленных схем маппятся в Literal[...] и в полях структур,
+    и в query-параметрах (Unset-поле с Literal-типом).
+paths:
+  /api/events/:
+    get:
+      tags: [Events]
+      summary: Список событий с enum-фильтрами
+      operationId: listEvents
+      parameters:
+        - name: severity
+          in: query
+          required: false
+          description: Фильтр по критичности.
+          schema:
+            type: string
+            enum: [low, middle, high]
+        - name: order
+          in: query
+          required: false
+          description: Порядок сортировки.
+          schema:
+            type: integer
+            enum: [1, 2, 3]
+      responses:
+        '200':
+          description: Событие с enum-полями.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventOut'
+components:
+  securitySchemes:
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+  schemas:
+    EventOut:
+      type: object
+      description: Событие со строковым и целочисленным enum'ами.
+      additionalProperties: false
+      required: [severity, channel]
+      properties:
+        severity:
+          type: string
+          enum: [low, middle, high]
+        channel:
+          type: string
+          enum: [email, push, sms]

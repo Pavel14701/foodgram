@@ -1,0 +1,107 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from django.urls import path
+from dmr.routing import Router
+
+from api.generated import controllers
+
+router = Router(
+    urls=[
+        path(
+            "api/v1/auth/token/login/",
+            controllers.LoginController.as_view(),
+            name="login",
+        ),
+        path(
+            "api/v1/auth/token/logout/",
+            controllers.LogoutController.as_view(),
+            name="logout",
+        ),
+        path(
+            "api/v1/users/",
+            controllers.RegisterUserController.as_view(),
+            name="registerUser",
+        ),
+        path(
+            "api/v1/users/me/",
+            controllers.GetCurrentUserController.as_view(),
+            name="getCurrentUser",
+        ),
+        path(
+            "api/v1/users/set_password/",
+            controllers.ChangePasswordController.as_view(),
+            name="changePassword",
+        ),
+        path(
+            "api/v1/users/me/avatar/",
+            controllers.UpdateAvatarController.as_view(),
+            name="updateAvatar",
+        ),
+        path(
+            "api/v1/users/reset_password/",
+            controllers.ResetPasswordController.as_view(),
+            name="resetPassword",
+        ),
+        path(
+            "api/v1/users/subscriptions/",
+            controllers.ListSubscriptionsController.as_view(),
+            name="listSubscriptions",
+        ),
+        path(
+            "api/v1/uploads/presign/",
+            controllers.CreatePresignedUploadController.as_view(),
+            name="createPresignedUpload",
+        ),
+        path(
+            "api/v1/recipes/",
+            controllers.ListRecipesController.as_view(),
+            name="listRecipes",
+        ),
+        path(
+            "api/v1/recipes/download_shopping_cart/",
+            controllers.DownloadShoppingCartController.as_view(),
+            name="downloadShoppingCart",
+        ),
+        path(
+            "api/v1/ingredients/",
+            controllers.SearchIngredientsController.as_view(),
+            name="searchIngredients",
+        ),
+        path(
+            "api/v1/tags/",
+            controllers.ListTagsController.as_view(),
+            name="listTags",
+        ),
+        path(
+            "api/v1/users/<int:user_id>/",
+            controllers.GetUserController.as_view(),
+            name="getUser",
+        ),
+        path(
+            "api/v1/users/<int:user_id>/subscribe/",
+            controllers.SubscribeController.as_view(),
+            name="subscribe",
+        ),
+        path(
+            "api/v1/recipes/<int:recipe_id>/",
+            controllers.GetRecipeController.as_view(),
+            name="getRecipe",
+        ),
+        path(
+            "api/v1/recipes/<int:recipe_id>/favorite/",
+            controllers.AddFavoriteController.as_view(),
+            name="addFavorite",
+        ),
+        path(
+            "api/v1/recipes/<int:recipe_id>/get-link/",
+            controllers.GetRecipeLinkController.as_view(),
+            name="getRecipeLink",
+        ),
+        path(
+            "api/v1/recipes/<int:recipe_id>/shopping_cart/",
+            controllers.AddToShoppingCartController.as_view(),
+            name="addToShoppingCart",
+        ),
+    ]
+)
+urlpatterns = [router.to_urlpatterns()]

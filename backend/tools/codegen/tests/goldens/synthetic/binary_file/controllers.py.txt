@@ -1,0 +1,49 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import final
+
+import msgspec
+from dmr import Controller, Path, modify
+from dmr.headers import NewHeader
+from dmr.plugins.msgspec import MsgspecSerializer
+
+from api.generated.auth import (
+    token_auth_required,
+)
+from api.generated.contracts import (
+    DownloadReportCommand,
+    ReportsServicePort,
+)
+from api.generated.runtime import RUNTIME
+
+
+@final
+class ReportIdPath(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Path-параметры ReportIdPath из контракта."""
+
+    report_id: int
+
+
+@final
+class DownloadReportController(Controller[MsgspecSerializer]):
+    """Операции: "downloadReport"."""
+
+    @modify(
+        operation_id="downloadReport",
+        tags=["Reports"],
+        auth=[token_auth_required],
+        renderers=[RUNTIME.raw_renderer("application/pdf")],
+        headers={
+            "Content-Disposition": NewHeader(
+                value='attachment; filename="report.pdf"'
+            )
+        },
+    )
+    def get(self, parsed_path: Path[ReportIdPath]) -> bytes:
+        raw = RUNTIME.resolve(ReportsServicePort).download_report(
+            actor=RUNTIME.build_auth_actor(self.request),
+            command=DownloadReportCommand(
+                report_id=parsed_path.report_id,
+            ),
+        )
+        return raw if isinstance(raw, bytes) else b"".join(raw)

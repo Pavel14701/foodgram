@@ -1,0 +1,34 @@
+$kind: http-example
+name: |
+  Ошибка валидации (400). Формат тела — ValidationErrorOut:
+  словарь «имя поля → массив сообщений». Общая ошибка — ключ
+  non_field_errors. Повторное действие (уже подписан / уже в избранном /
+  уже в корзине / не подписан / не в избранном / не в корзине /
+  объект не найден в хранилище / несуществующий slug) — тот же формат
+  с non_field_errors или именем соответствующего поля.
+request:
+  url: "{{baseUrl}}/api/v1/auth/token/login/"
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "email": "D-Lc47cfKeQ6FD@jWiBH.atwg",
+        "password": "string"
+      }
+response:
+  statusCode: 400
+  statusText: Bad Request
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "email": [
+          "Пользователь с таким email уже существует"
+        ]
+      }
+order: 2000

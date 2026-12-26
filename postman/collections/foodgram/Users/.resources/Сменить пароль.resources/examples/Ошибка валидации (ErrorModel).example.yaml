@@ -1,0 +1,46 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/v1/users/set_password/"
+  method: POST
+  headers:
+    - key: Authorization
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "current_password": "string",
+        "new_password": "stringstring"
+      }
+response:
+  statusCode: 400
+  statusText: Bad Request
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "string",
+            "type": "string",
+            "loc": [
+              "string",
+              "string"
+            ]
+          },
+          {
+            "msg": "string",
+            "type": "string",
+            "loc": [
+              "string",
+              "string"
+            ]
+          }
+        ]
+      }
+order: 2000

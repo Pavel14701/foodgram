@@ -1,0 +1,16 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/v1/users/reset_password/"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "frvR@TNngNqhlOflvMYazOr.rf"
+    }
+settings: {}
+examples: ./.resources/Запросить сброс пароля.resources/examples
+order: 7000

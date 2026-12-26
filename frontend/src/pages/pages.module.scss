@@ -1,0 +1,151 @@
+@use "../styles/tokens" as t;
+@use "../styles/mixins" as m;
+
+// Main / Favorites / User
+.title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+
+  @media screen and (max-width: t.$bp-tablet) {
+    display: block;
+  }
+}
+
+// Cart / User
+.container {
+  text-align: left;
+  margin-bottom: 70px;
+}
+
+// User
+.titleText {
+  font-size: 54px;
+  margin: 0;
+
+  @media screen and (max-width: t.$bp-tablet) {
+    font-size: 34px;
+    margin-bottom: 0;
+  }
+}
+
+.titleTextBox {
+  display: block;
+}
+
+.user {
+  display: flex;
+  margin-bottom: 36px;
+  align-items: center;
+
+  @media screen and (max-width: t.$bp-tablet) {
+    margin-bottom: 23px;
+  }
+}
+
+.userAvatar {
+  min-width: 60px;
+  height: 60px;
+  border-radius: 60px;
+  overflow: hidden;
+  background-image: url("../images/userpic-icon.jpg");
+  background-size: cover;
+  background-repeat: no-repeat;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 24px;
+
+  @media screen and (max-width: t.$bp-tablet) {
+    min-width: 55px;
+    height: 55px;
+    border-radius: 55px;
+    margin-right: 20px;
+  }
+}
+
+.buttonSubscribe {
+  margin-bottom: 46px;
+  display: flex;
+  align-items: center;
+
+  svg {
+    margin-right: 8px;
+  }
+
+  g {
+    stroke: t.$color-black;
+  }
+
+  &:hover g {
+    stroke: t.$color-white;
+  }
+
+  &.buttonSubscribeActive g {
+    stroke: t.$color-white;
+  }
+
+  &.buttonSubscribeActive:hover g {
+    stroke: t.$color-black;
+  }
+
+  @media screen and (max-width: t.$bp-tablet) {
+    width: 100%;
+  }
+}
+
+// Cart
+.cart {
+  text-align: left;
+}
+
+// NotFound
+.root {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+}
+
+.text {
+  font-size: 34px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 110%;
+  letter-spacing: -0.68px;
+  margin: 40px auto 50px;
+}
+
+// ChangePassword
+.form {
+  margin: 0 auto;
+  max-width: 604px;
+}
+
+.button {
+  margin-top: 16px;
+}
+
+.center {
+  align-self: center;
+}
+
+.texts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  margin: 0 0 16px;
+}
+
+.texts .text {
+  list-style-type: none;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 400;
+  line-height: normal;
+  letter-spacing: normal;
+  margin: 0;
+}

@@ -1,0 +1,271 @@
+@use "../styles/tokens" as t;
+@use "../styles/mixins" as m;
+
+// Subscription
+.subscription {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-width: 363px;
+  width: 100%;
+  text-align: left;
+  background: t.$color-white;
+  box-shadow: 0 15px 45px rgba(107, 106, 131, 0.15);
+  border-radius: t.$radius-lg;
+
+  @media screen and (max-width: 860px) {
+    max-width: 100%;
+  }
+}
+
+.subscriptionHeader {
+  padding: 30px 24px 12px;
+}
+
+.subscriptionRecipeLink {
+  color: t.$color-black;
+  text-decoration: none;
+  line-height: 1.2;
+}
+
+.subscriptionBody {
+  flex: 1 0 auto;
+  padding: 12px 24px 20px;
+}
+
+.subscriptionFooter {
+  padding: 20px 24px 26px;
+}
+
+.subscriptionTitle {
+  font-family: t.$font-display;
+  font-style: normal;
+  font-weight: bold;
+  font-size: 24px;
+  line-height: 16px;
+  color: t.$color-black;
+  margin: 0;
+  display: flex;
+  align-items: center;
+
+  @media screen and (max-width: 860px) {
+    font-size: 22px;
+  }
+}
+
+.subscriptionAvatar {
+  display: flex;
+  min-width: 36px;
+  height: 36px;
+  border-radius: 36px;
+  background-image: url("../images/userpic-icon.jpg");
+  background-size: cover;
+  background-repeat: no-repeat;
+  margin-right: 12px;
+}
+
+.subscriptionItems {
+  margin-left: 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+.subscriptionItem {
+  position: relative;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  list-style-type: none;
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    background: #eeeeee;
+    height: 1px;
+    width: calc(100% - 72px);
+  }
+
+  &:last-child {
+    margin-bottom: 0;
+
+    &::after {
+      content: none;
+    }
+  }
+}
+
+.subscriptionLink {
+  font-family: t.$font-display;
+  font-style: normal;
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 24px;
+  color: t.$color-accent;
+}
+
+.subscriptionRecipe {
+  display: grid;
+  position: relative;
+  grid-template-areas:
+    "title image"
+    "text image";
+  justify-content: space-between;
+  column-gap: 50px;
+}
+
+.subscriptionRecipeTitle {
+  font-family: t.$font-display;
+  font-style: normal;
+  font-weight: 500;
+  max-width: 200px;
+  font-size: 16px;
+  line-height: 20px;
+  color: t.$color-black;
+  align-self: end;
+  margin: 0 0 8px;
+  grid-area: title;
+}
+
+.subscriptionRecipeImage {
+  width: 72px;
+  height: 72px;
+  grid-area: image;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.subscriptionRecipeText {
+  font-family: t.$font-display;
+  font-style: normal;
+  font-weight: normal;
+  font-size: 16px;
+  line-height: 1;
+  max-width: 200px;
+  color: t.$color-muted;
+  display: flex;
+  align-items: center;
+  grid-area: text;
+  align-self: start;
+  margin: 0 0 28px;
+
+  svg {
+    margin-right: 10px;
+  }
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.subscriptionMore {
+  font-family: t.$font-display;
+  font-style: normal;
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 20px;
+  color: t.$color-accent;
+}
+
+.subscriptionButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+// SubscriptionList
+.subscriptionList {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: auto;
+  grid-gap: 40px;
+  margin-bottom: 52px;
+
+  @media screen and (max-width: 970px) {
+    grid-gap: 20px;
+  }
+
+  @media screen and (max-width: 860px) {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  @media screen and (max-width: 660px) {
+    grid-template-columns: 1fr;
+  }
+}
+
+// FileInput
+.container {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  margin-bottom: 35px;
+  min-height: 60px;
+
+  @media screen and (max-width: t.$bp-form) {
+    align-items: start;
+    flex-direction: column;
+  }
+}
+
+.label {
+  padding-right: 30px;
+  text-align: left;
+  flex: 1;
+  max-width: 200px;
+  font-weight: 600;
+
+  @media screen and (max-width: t.$bp-form) {
+    margin-bottom: 16px;
+  }
+}
+
+.fileInput {
+  display: none;
+}
+
+.image {
+  width: 60px;
+  height: 60px;
+  margin-left: 30px;
+  background-size: cover;
+  background-position: 50% 50%;
+  border-radius: 5px;
+  border: 1px solid black;
+  position: relative;
+
+  @media screen and (max-width: t.$bp-form) {
+    width: 60px;
+    height: 60px;
+    margin-left: 0;
+    margin-right: auto;
+    margin-top: 18px;
+  }
+}
+
+.imageOverlay {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.5);
+  top: 0;
+  left: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.image:hover .imageOverlay {
+  opacity: 1;
+}
+
+.button {
+  @media screen and (max-width: t.$bp-small) {
+    width: 100%;
+  }
+}

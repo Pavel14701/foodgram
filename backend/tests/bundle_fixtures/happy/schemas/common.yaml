@@ -1,0 +1,7 @@
+ErrorDetail:
+  type: object
+ErrorModel:
+  type: object
+  properties:
+    detail:
+      $ref: '#/ErrorDetail'

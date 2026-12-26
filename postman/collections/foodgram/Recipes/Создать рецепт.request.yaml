@@ -1,0 +1,37 @@
+$kind: http-request
+description: |
+  image_key — из POST /api/v1/uploads/presign/ (purpose=recipe_image). Бэкенд
+  проверяет префикс recipes/{user_id}/ (чужой → 403) и делает HeadObject
+  (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
+url: "{{baseUrl}}/api/v1/recipes/"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "string",
+      "image_key": "recipes/74218159/96b71727-8e57-2fbf-ad2c-2f8a7930c0c4.png",
+      "tags": [
+        "u3"
+      ],
+      "cooking_time": 9180,
+      "text": "string",
+      "ingredients": [
+        {
+          "id": 9226,
+          "amount": 7098
+        }
+      ]
+    }
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Создать рецепт.resources/examples
+order: 2000

@@ -1,0 +1,22 @@
+#!/bin/bash
+# Выполняется на прод-сервере при деплое из CI
+# (ssh ... 'bash -s' < infra/deploy_vm.sh). Обновляет код и перекатывает стек:
+# миграции/collectstatic выполняются в command контейнера backend при старте.
+set -e
+PROJECT_DIR="${PROJECT_DIR:-/home/ubuntu/foodgram}"
+cd "$HOME"
+mkdir -p "$PROJECT_DIR"
+tar xzf /tmp/deploy.tgz -C "$PROJECT_DIR"
+rm -f /tmp/deploy.tgz
+cd "$PROJECT_DIR/infra"
+sudo docker compose -f docker-compose.production.yml pull
+sudo docker compose -f docker-compose.production.yml down --remove-orphans
+sudo docker compose -f docker-compose.production.yml up -d --no-build
+sleep 20
+sudo docker compose -f docker-compose.production.yml exec -T backend python manage.py migrate --noinput
+sudo docker compose -f docker-compose.production.yml exec -T backend python manage.py collectstatic --noinput
+sudo docker compose -f docker-compose.production.yml exec -T backend python manage.py seed_demo
+sudo docker compose -f docker-compose.production.yml exec -T backend python manage.py seed_recipes
+sudo docker image prune -f
+sudo docker compose -f docker-compose.production.yml ps
+curl -s -o /dev/null -w "gateway local: %{http_code}\n" http://127.0.0.1:8080/

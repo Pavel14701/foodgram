@@ -1,0 +1,16 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/v1/users/:user_id/"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: user_id
+    value: "1921"
+    disabled: false
+    description: "(Required) "
+auth:
+  type: noauth
+settings: {}
+examples: ./.resources/Пользователь по id.resources/examples
+order: 8000

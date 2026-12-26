@@ -1,0 +1,50 @@
+$kind: http-example
+name: |
+  Ошибка валидации (400). Формат тела — ValidationErrorOut:
+  словарь «имя поля → массив сообщений». Общая ошибка — ключ
+  non_field_errors. Повторное действие (уже подписан / уже в избранном /
+  уже в корзине / не подписан / не в избранном / не в корзине /
+  объект не найден в хранилище / несуществующий slug) — тот же формат
+  с non_field_errors или именем соответствующего поля.
+request:
+  url: "{{baseUrl}}/api/v1/recipes/?page=1&limit=6&is_favorited=0&is_in_shopping_cart=0&author=2419&tags=string&tags=string"
+  method: GET
+  headers:
+    Accept: application/json
+  queryParams:
+    - key: page
+      value: "1"
+    - key: limit
+      value: "6"
+    - key: is_favorited
+      value: "0"
+    - key: is_in_shopping_cart
+      value: "0"
+    - key: author
+      value: "2419"
+    - key: tags
+      value: string
+    - key: tags
+      value: string
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 400
+  statusText: Bad Request
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "key_0": [
+          "string",
+          "string"
+        ],
+        "key_1": [
+          "string",
+          "string"
+        ]
+      }
+order: 2000

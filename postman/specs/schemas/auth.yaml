@@ -1,0 +1,32 @@
+LoginIn:
+  type: object
+  description: Email и пароль для входа.
+  additionalProperties: false
+  required:
+  - email
+  - password
+  properties:
+    email:
+      type: string
+      format: email
+      maxLength: 254
+      example: ivan@example.com
+    password:
+      type: string
+      format: password
+      example: parol_1234
+  examples:
+  - email: ivan@example.com
+    password: parol_1234
+TokenLoginOut:
+  type: object
+  description: Токен, выданный после успешного входа.
+  additionalProperties: false
+  required:
+  - auth_token
+  properties:
+    auth_token:
+      type: string
+      example: my-example-token-1234567890abcdef
+  examples:
+  - auth_token: my-example-token-1234567890abcdef

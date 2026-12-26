@@ -1,0 +1,17 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import Annotated, Final, final
+
+import msgspec
+
+_WIDGETOUT_TITLE_MAX_LENGTH_100: Final = 100
+
+
+@final
+class WidgetOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Элемент списка."""
+
+    id: int
+    title: Annotated[
+        str, msgspec.Meta(max_length=_WIDGETOUT_TITLE_MAX_LENGTH_100)
+    ]

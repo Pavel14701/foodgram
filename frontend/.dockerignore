@@ -1,0 +1,17 @@
+# Зависимости и результаты сборки
+node_modules
+dist
+coverage
+.eslintcache
+
+# Git и CI
+.git
+.github
+
+# Локальные секреты и логи
+.env*
+*.log
+
+# Docker-файлы не копируем в контекст
+Dockerfile
+.dockerignore

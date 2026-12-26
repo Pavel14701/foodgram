@@ -1,0 +1,100 @@
+@use "../../styles/tokens" as t;
+@use "../../styles/mixins" as m;
+
+.popup {
+  @include m.popup-shell;
+}
+
+.popup__content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  color: t.$color-black;
+  padding: 40px 60px;
+  border-radius: t.$radius-lg;
+  background-color: t.$color-white;
+  box-shadow: 0 15px 45px rgba(107, 106, 131, 0.15);
+}
+
+.popup__close {
+  position: absolute;
+  right: -32px;
+  cursor: pointer;
+  top: 0;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.popup__title {
+  font-family: t.$font-display;
+  font-size: 32px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 130%;
+  margin: 0 0 20px;
+  text-align: center;
+}
+
+.image {
+  width: 250px;
+  height: 250px;
+  background-size: cover;
+  background-position: 50% 50%;
+  border-radius: 50%;
+  position: relative;
+}
+
+.imageOverlay {
+  @include m.image-overlay;
+}
+
+.image:hover .imageOverlay {
+  opacity: 1;
+}
+
+.info {
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 110%;
+  margin: 20px 0;
+  color: t.$color-muted;
+  text-align: center;
+}
+
+.error {
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 130%;
+  margin: 20px 0 0;
+  color: t.$color-error;
+  text-align: center;
+}
+
+.button_overlay {
+  padding: 4px 12px;
+  border-radius: t.$radius-md;
+  border: 1.4px solid t.$color-white;
+  background-color: rgba(0, 0, 0, 0);
+  cursor: pointer;
+}
+
+.fileInput {
+  display: none;
+}
+
+@media screen and (max-width: 450px) {
+  .popup__content {
+    padding: 20px;
+  }
+
+  .popup__close {
+    top: 16px;
+    right: 16px;
+  }
+}

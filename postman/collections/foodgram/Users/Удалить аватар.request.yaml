@@ -1,0 +1,15 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/v1/users/me/avatar/"
+method: DELETE
+headers:
+  Accept: application/json
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Удалить аватар.resources/examples
+order: 6000

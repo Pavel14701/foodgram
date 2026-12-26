@@ -1,0 +1,96 @@
+BadRequest:
+  description: Ошибка валидации (ErrorModel)
+  content:
+    application/json:
+      schema:
+        $ref: ./schemas/common.yaml#/ErrorModel
+      examples:
+        size-limit-exceeded:
+          summary: Лимит размера файла (presign)
+          value:
+            detail:
+            - msg: size_bytes 2097153 превышает лимит 2 MiB (2097152) для purpose=avatar.
+              type: value_error
+              loc:
+              - size_bytes
+        object-missing-in-storage:
+          summary: Объекта нет в хранилище (HeadObject 404)
+          value:
+            detail:
+            - msg: Файл по ключу avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png не найден в хранилище (HeadObject 404). Перезагрузите файл.
+              type: value_error
+              loc:
+              - avatar_key
+        duplicate-ingredient:
+          summary: Дубликат ингредиента в рецепте
+          value:
+            detail:
+            - msg: Ингредиент id=101 указан в ingredients более одного раза.
+              type: value_error
+              loc:
+              - ingredients
+Unauthorized:
+  description: Не авторизован (ErrorModel)
+  content:
+    application/json:
+      schema:
+        $ref: ./schemas/common.yaml#/ErrorModel
+      examples:
+        invalid-token:
+          summary: Невалидный или отсутствующий токен
+          value:
+            detail:
+            - msg: Недействительный или отсутствующий токен авторизации.
+              type: authentication_error
+Forbidden:
+  description: Нет прав (ErrorModel)
+  content:
+    application/json:
+      schema:
+        $ref: ./schemas/common.yaml#/ErrorModel
+      examples:
+        foreign-key-prefix:
+          summary: Ключ принадлежит другому пользователю
+          value:
+            detail:
+            - msg: Префикс ключа avatars/999/ не принадлежит текущему пользователю.
+              type: permission_denied
+              loc:
+              - avatar_key
+NotFound:
+  description: Не найдено (ErrorModel)
+  content:
+    application/json:
+      schema:
+        $ref: ./schemas/common.yaml#/ErrorModel
+      examples:
+        recipe-not-found:
+          summary: Ресурс не найден
+          value:
+            detail:
+            - msg: Не найдено.
+              type: not_found
+UnprocessableEntity:
+  description: |
+    Ответ не совпал с ResponseSpec (ErrorModel). Только dev/test; в проде
+    validate_responses=False, 422 не возвращается.
+  content:
+    application/json:
+      schema:
+        $ref: ./schemas/common.yaml#/ErrorModel
+      examples:
+        response-spec-mismatch:
+          summary: Ответ не совпал с ResponseSpec (dev/test)
+          value:
+            detail:
+            - msg: Ответ контроллера не совпал со схемой ResponseSpec.
+              type: response_validation_error
+              loc:
+              - is_favorited
+
+TooManyRequests:
+  description: Слишком много попыток (rate limit) — повторите позже
+  content:
+    application/json:
+      schema:
+        $ref: ./schemas/common.yaml#/ErrorModel

@@ -1,0 +1,156 @@
+# Прод-стек Foodgram на сервере: те же сервисы, что и в docker-compose.yml,
+# но: образы только из GHCR (без build), порты публикуются на loopback
+# (снаружи — host nginx с HTTPS), статика админки и прод-конфиг gateway
+# через volumes.
+
+name: foodgram
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  frontend:
+    logging: *logging
+    image: ghcr.io/pavel14701/foodgram-frontend:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./gateway.prod.conf:/etc/nginx/conf.d/default.conf:ro
+      - djstatic:/djstatic:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  backend:
+    logging: *logging
+    image: ghcr.io/pavel14701/foodgram-backend:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+      # ключи S3 выписывает garage-bootstrap (успевает по depends_on)
+      - path: garage-credentials.env
+        required: false
+    expose:
+      - "8000"
+    # migrate + collectstatic при старте контейнера
+    command: sh -c "python manage.py migrate --no-input && python manage.py collectstatic --noinput && exec gunicorn foodgram.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --timeout 60 --access-logfile -"
+    volumes:
+      - djstatic:/app/staticfiles
+      # файлы посева: recipes.json, ingredients.csv, photos/
+      - ../data:/data:ro
+    # gateway проксирует /api/ и /admin/ на web:8000 (имя из dev-конфа nginx)
+    networks:
+      default:
+        aliases:
+          - web
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      garage:
+        condition: service_healthy
+      garage-bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; socket.create_connection(('127.0.0.1', 8000), 2).close()\""]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+
+  seed:
+    logging: *logging
+    image: ghcr.io/pavel14701/foodgram-backend:latest
+    profiles: ["seed"]
+    env_file: .env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ../data:/data:ro
+    command: ["python", "manage.py", "seed_demo"]
+
+  db:
+    logging: *logging
+    image: postgres:16-alpine
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-foodgram} -d $${POSTGRES_DB:-foodgram}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    logging: *logging
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  garage:
+    logging: *logging
+    image: dxflrs/garage:v1.0.1
+    restart: unless-stopped
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+    volumes:
+      - ../backend/docker/garage/garage.toml:/etc/garage.toml:ro
+      - garage-data:/var/lib/garage
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  garage-bootstrap:
+    logging: *logging
+    build:
+      context: ../backend/docker/garage
+      dockerfile: Dockerfile.bootstrap
+    restart: "no"
+    depends_on:
+      - garage
+    volumes:
+      - ../backend/docker/garage/garage.toml:/etc/garage.toml:ro
+      - ../backend/docker/garage/bootstrap.sh:/bootstrap.sh:ro
+      - garage-data:/var/lib/garage:ro
+      - .:/host:rw
+    environment:
+      CREDS_FILE: /host/garage-credentials.env
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN}
+    entrypoint: ["bash", "/bootstrap.sh"]
+
+  storage-proxy:
+    logging: *logging
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    depends_on:
+      - garage
+    volumes:
+      - ../backend/docker/storage-proxy/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  pgdata:
+  garage-data:
+  djstatic:

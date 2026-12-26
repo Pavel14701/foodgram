@@ -1,0 +1,82 @@
+$kind: http-example
+name: Пагинированный список подписок с рецептами
+request:
+  url: "{{baseUrl}}/api/v1/users/subscriptions/?page=1&limit=6&recipes_limit=3"
+  method: GET
+  headers:
+    - key: Authorization
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/json
+  queryParams:
+    page: "1"
+    limit: "6"
+    recipes_limit: "3"
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "count": 7994,
+        "next": "http://eBLdvxNP.jnheQOG8Xn5phLLDulF9Pv2e7fJ4YuW72CKWD2qmEqgmoVfpNj5d3lLnZl",
+        "previous": "https://zpKehZSEtpdvHoKJcERzzjAfMcLJfoW.lcit9vBKeaz7Ql7iz8dOD7-fIqrz5w.",
+        "results": [
+          {
+            "id": 8633,
+            "email": "hLCdyQoHf@vlRIDsyzxwbuXEKSQZluYdreaxqTjXKQ.jvaj",
+            "username": "string",
+            "first_name": "string",
+            "last_name": "string",
+            "is_subscribed": true,
+            "avatar": "http://TQxPglGWYsFNBFTzSnDzM.yoFZHRxaepwa9W0+pQwGgSpidIrQdq+Uim5ENdR+u3h+uSv",
+            "recipes": [
+              {
+                "id": 3066,
+                "name": "string",
+                "image": "https://NGXAfXpfWTZ.ymlQAPG,mex6lMMf4TGHIV.MgKFo7jGtCthbVPUmyMTCsS-HF0gIpQTmthbUF6sp,BX,b",
+                "cooking_time": 4162
+              },
+              {
+                "id": 6433,
+                "name": "string",
+                "image": "http://SquouBBUwkcoy.zuabwgOqT6J8WqWhQwvkTTt5Eun1,l",
+                "cooking_time": 2458
+              }
+            ],
+            "recipes_count": 7345
+          },
+          {
+            "id": 6680,
+            "email": "Zc4@ewORccG.pgx",
+            "username": "string",
+            "first_name": "string",
+            "last_name": "string",
+            "is_subscribed": true,
+            "avatar": "http://IwLgoEBdoomkoBQklzo.pnwsQFgLF7IVH0eEMWHyrVFGOgRuuZD6YZOSWd-19NL-",
+            "recipes": [
+              {
+                "id": 9559,
+                "name": "string",
+                "image": "https://rAeHtD.adxoEeCzhhKD3ZDWV53xtJFrzM5NZKggBec-L",
+                "cooking_time": 6066
+              },
+              {
+                "id": 1328,
+                "name": "string",
+                "image": "https://ZPNtYMBwrktlvlgCrVUYgObz.lrtBVqhU7",
+                "cooking_time": 8694
+              }
+            ],
+            "recipes_count": 4492
+          }
+        ]
+      }
+order: 1000

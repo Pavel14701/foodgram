@@ -1,0 +1,139 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { components } from "../generated/types";
+
+const requestMock = vi.fn();
+const requestBlobMock = vi.fn();
+const uploadImageMock = vi.fn();
+
+vi.mock("../client", () => ({
+  authToken: { get: vi.fn(), set: vi.fn(), clear: vi.fn() },
+  request: (...args: unknown[]) => requestMock(...args),
+  requestBlob: (...args: unknown[]) => requestBlobMock(...args),
+}));
+vi.mock("./uploads", () => ({
+  uploadImage: (...args: unknown[]) => uploadImageMock(...args),
+}));
+
+const { createRecipe, listRecipes, updateRecipe, downloadShoppingCart } =
+  await import("./recipes");
+
+type RecipeOut = components["schemas"]["RecipeOut"];
+
+const recipe: RecipeOut = {
+  id: 1,
+  name: "Борщ",
+  image: "https://example.com/borsch.jpg",
+  text: "Варить час",
+  cooking_time: 60,
+  tags: [],
+  author: {
+    id: 1,
+    username: "povar",
+    first_name: "Иван",
+    last_name: "Поваров",
+    is_subscribed: false,
+    avatar: null,
+  },
+  ingredients: [],
+  is_favorited: false,
+  is_in_shopping_cart: false,
+};
+
+describe("recipes adapter", () => {
+  beforeEach(() => {
+    requestMock.mockReset();
+    requestMock.mockResolvedValue({ count: 0, page: { object_list: [] } });
+    requestBlobMock.mockReset();
+    uploadImageMock.mockReset();
+  });
+
+  it("listRecipes собирает query-параметры", async () => {
+    await listRecipes({
+      page: 2,
+      limit: 6,
+      is_favorited: 1,
+      author: 3,
+      tags: ["завтрак", "ужин"],
+    });
+    const [path] = requestMock.mock.calls[0] as [string];
+    const url = new URLSearchParams(path.split("?")[1] ?? "");
+    expect(path.startsWith("/api/v1/recipes/?")).toBe(true);
+    expect(url.get("page")).toBe("2");
+    expect(url.get("limit")).toBe("6");
+    expect(url.get("is_favorited")).toBe("1");
+    expect(url.get("author")).toBe("3");
+    expect(url.getAll("tags")).toEqual(["завтрак", "ужин"]);
+  });
+
+  it("listRecipes без параметров — чистый путь", async () => {
+    await listRecipes();
+    const firstCall = requestMock.mock.calls[0] as unknown as [string];
+    expect(firstCall[0]).toBe("/api/v1/recipes/");
+  });
+
+  it("createRecipe: presign + ключ в теле", async () => {
+    uploadImageMock.mockResolvedValue({ object_key: "recipes/1/img.jpg" });
+    requestMock.mockResolvedValue(recipe);
+    await createRecipe({
+      name: "Борщ",
+      text: "Варить час",
+      cooking_time: 60,
+      tags: ["обед"],
+      ingredients: [{ id: 5, amount: 2 }],
+      file: new File([""], "img.jpg"),
+    });
+    expect(uploadImageMock).toHaveBeenCalledTimes(1);
+    const uploadCall = uploadImageMock.mock.calls[0] as unknown as [
+      unknown,
+      string,
+    ];
+    expect(uploadCall[1]).toBe("recipe_image");
+    const [path, options] = requestMock.mock.calls[0] as [
+      string,
+      { body: Record<string, unknown>; method: string },
+    ];
+    expect(path).toBe("/api/v1/recipes/");
+    expect(options.method).toBe("POST");
+    expect(options.body["image_key"]).toBe("recipes/1/img.jpg");
+    expect(options.body["ingredients"]).toEqual([{ id: 5, amount: 2 }]);
+  });
+
+  it("createRecipe без файла и ключа — отклоняется", async () => {
+    await expect(
+      createRecipe({
+        name: "Борщ",
+        text: "",
+        cooking_time: 1,
+        tags: [],
+        ingredients: [],
+      }),
+    ).rejects.toThrow("image_key");
+    expect(requestMock).not.toHaveBeenCalled();
+  });
+
+  it("updateRecipe добавляет image_key только при передаче файла", async () => {
+    uploadImageMock.mockResolvedValue({ object_key: "recipes/1/new.jpg" });
+    requestMock.mockResolvedValue(recipe);
+    await updateRecipe(1, { name: "Щи", file: new File([""], "new.jpg") });
+    const [path, options] = requestMock.mock.calls[0] as [
+      string,
+      { body: Record<string, unknown>; method: string },
+    ];
+    expect(path).toBe("/api/v1/recipes/1/");
+    expect(options.method).toBe("PATCH");
+    expect(options.body["name"]).toBe("Щи");
+    expect(options.body["image_key"]).toBe("recipes/1/new.jpg");
+  });
+
+  it("downloadShoppingCart возвращает blob и имя файла", async () => {
+    requestBlobMock.mockResolvedValue({
+      blob: new Blob(["list"]),
+      filename: "list.txt",
+    });
+    const download = await downloadShoppingCart();
+    expect(requestBlobMock).toHaveBeenCalledWith(
+      "/api/v1/recipes/download_shopping_cart/",
+    );
+    expect(download.filename).toBe("list.txt");
+  });
+});

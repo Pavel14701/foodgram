@@ -1,0 +1,61 @@
+extends:
+  - [vacuum:oas, recommended]
+
+rules:
+  # --- правила, ломающие генератор или контракт ---
+  operation-operationId: error
+  operation-operationId-unique: error
+  operation-tags: error
+  operation-success-response: error
+
+  operationId-camel-case:
+    description: operationId должен быть camelCase (генератор конвертит его в snake_case).
+    severity: error
+    given: $.paths[*][get,put,post,delete,options,head,patch,trace].operationId
+    then:
+      function: pattern
+      functionOptions:
+        match: "^[a-z][a-zA-Z0-9]*$"
+
+  no-unsupported-schema-keywords:
+    description: allOf/not/patternProperties не поддерживаются генератором (pymap.assert_supported).
+    severity: error
+    given: $..[allOf,not,patternProperties]
+    then:
+      function: undefined
+
+  no-complex-type-union:
+    description: Массив type допускает только примитивы и null (без array/object).
+    severity: error
+    given: $..type
+    then:
+      function: schema
+      functionOptions:
+        schema:
+          if:
+            type: array
+          then:
+            items:
+              enum: [string, integer, number, boolean, "null"]
+
+  # --- предупреждения об игнорируемых генератором констрейнтах ---
+  unsupported-schema-constraints:
+    description: exclusiveMinimum/exclusiveMaximum/multipleOf/uniqueItems не маппятся в msgspec.Meta.
+    severity: warn
+    given: $..[exclusiveMinimum,exclusiveMaximum,multipleOf,uniqueItems]
+    then:
+      function: undefined
+
+  # --- конфликтует со стеком: выключить ---
+  camel-case-properties: off
+  paths-kebab-case: off
+  path-keys-no-trailing-slash: off
+
+  # --- шумные стилевые правила: warn, не error ---
+  operation-description: warn
+  component-description: warn
+  oas3-parameter-description: warn
+  oas3-missing-example: warn
+  description-duplication: warn
+  info-contact: off
+  info-license: off

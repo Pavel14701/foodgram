@@ -1,0 +1,10 @@
+/api/users/:
+  get:
+    parameters:
+    - $ref: '../parameters.yaml#/Page'
+    responses:
+      '200':
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/users.yaml#/UserPage

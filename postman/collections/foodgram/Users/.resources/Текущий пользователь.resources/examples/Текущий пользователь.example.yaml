@@ -1,0 +1,31 @@
+$kind: http-example
+request:
+  url: "{{baseUrl}}/api/v1/users/me/"
+  method: GET
+  headers:
+    - key: Authorization
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/json
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 6399,
+        "email": "80mMwCOkYNNP5@DKpXqGY.awak",
+        "username": "string",
+        "first_name": "string",
+        "last_name": "string",
+        "is_subscribed": false,
+        "avatar": "http://VAvCyDNEMdcAXHqkSYc.pomP-dmSKsfPkE8C-SNl+Q6HVOqHbh1b"
+      }
+order: 1000

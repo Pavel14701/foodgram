@@ -1,0 +1,58 @@
+$kind: http-example
+name: Ответ не совпал с ResponseSpec (ErrorModel). Только dev/test; в проде validate_responses=False, 422 не возвращается.
+request:
+  url: "{{baseUrl}}/api/v1/recipes/"
+  method: POST
+  headers:
+    - key: Authorization
+      value: <API Key>
+      description: "Added as a part of security scheme: apikey"
+    - key: Accept
+      value: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "name": "string",
+        "image_key": "recipes/74218159/96b71727-8e57-2fbf-ad2c-2f8a7930c0c4.png",
+        "tags": [
+          "u3"
+        ],
+        "cooking_time": 9180,
+        "text": "string",
+        "ingredients": [
+          {
+            "id": 9226,
+            "amount": 7098
+          }
+        ]
+      }
+response:
+  statusCode: 422
+  statusText: Unprocessable Entity (WebDAV) (RFC 4918)
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "string",
+            "type": "string",
+            "loc": [
+              "string",
+              "string"
+            ]
+          },
+          {
+            "msg": "string",
+            "type": "string",
+            "loc": [
+              "string",
+              "string"
+            ]
+          }
+        ]
+      }
+order: 5000

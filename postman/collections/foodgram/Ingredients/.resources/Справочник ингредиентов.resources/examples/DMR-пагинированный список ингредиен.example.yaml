@@ -1,0 +1,43 @@
+$kind: http-example
+name: DMR-пагинированный список ингредиентов
+request:
+  url: "{{baseUrl}}/api/v1/ingredients/?page=1&limit=6&name=string"
+  method: GET
+  headers:
+    Accept: application/json
+  queryParams:
+    page: "1"
+    limit: "6"
+    name: string
+  body:
+    type: text
+    content: ""
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "count": 2221,
+        "num_pages": 1900,
+        "per_page": 5413,
+        "page": {
+          "number": 4485,
+          "object_list": [
+            {
+              "id": 2973,
+              "name": "string",
+              "measurement_unit": "string"
+            },
+            {
+              "id": 7861,
+              "name": "string",
+              "measurement_unit": "string"
+            }
+          ]
+        }
+      }
+order: 1000

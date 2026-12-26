@@ -1,0 +1,30 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from http import HTTPStatus
+from typing import final
+
+from dmr import Controller, modify
+from dmr.plugins.msgspec import MsgspecSerializer
+
+from api.generated.contracts import (
+    WidgetsServicePort,
+)
+from api.generated.runtime import RUNTIME
+from api.generated.schemas import (
+    WidgetOut,
+)
+
+
+@final
+class ListWidgetsController(Controller[MsgspecSerializer]):
+    """Операции: "listWidgets"."""
+
+    @modify(
+        operation_id="listWidgets",
+        tags=["Widgets"],
+        auth=[],
+        security=[],
+        status_code=HTTPStatus.OK,
+    )
+    def get(self) -> WidgetOut:
+        return RUNTIME.resolve(WidgetsServicePort).list_widgets()

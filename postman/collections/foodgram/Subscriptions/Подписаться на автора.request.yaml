@@ -1,0 +1,26 @@
+$kind: http-request
+description: |
+  На себя → 400. Повторный POST → 400.
+  В ответе is_subscribed всегда true (только что подписались).
+  recipes — первые recipes_limit рецептов автора (default 3);
+  recipes_count — полное число рецептов автора.
+url: "{{baseUrl}}/api/v1/users/:user_id/subscribe/?recipes_limit=3"
+method: POST
+headers:
+  Accept: application/json
+queryParams:
+  recipes_limit: "3"
+pathVariables:
+  - key: user_id
+    value: "1921"
+    disabled: false
+    description: "(Required) "
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Подписаться на автора.resources/examples
+order: 2000

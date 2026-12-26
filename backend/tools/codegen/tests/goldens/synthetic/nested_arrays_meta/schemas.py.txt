@@ -1,0 +1,77 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import Annotated, Final, final
+
+import msgspec
+
+_MATRIXIN_GRID_ITEM_ITEM_MAX_LENGTH_8: Final = 8
+_MATRIXIN_GRID_ITEM_ITEM_MIN_LENGTH_1: Final = 1
+_MATRIXIN_GRID_ITEM_MAX_LENGTH_4: Final = 4
+_MATRIXIN_GRID_ITEM_MIN_LENGTH_2: Final = 2
+_MATRIXIN_GRID_MAX_LENGTH_10: Final = 10
+_MATRIXIN_GRID_MIN_LENGTH_1: Final = 1
+_MATRIXOUT_GRID_ITEM_ITEM_MAX_LENGTH_8: Final = 8
+_MATRIXOUT_GRID_ITEM_ITEM_MIN_LENGTH_1: Final = 1
+_MATRIXOUT_GRID_ITEM_MAX_LENGTH_4: Final = 4
+_MATRIXOUT_GRID_ITEM_MIN_LENGTH_2: Final = 2
+_MATRIXOUT_GRID_MAX_LENGTH_10: Final = 10
+_MATRIXOUT_GRID_MIN_LENGTH_1: Final = 1
+
+
+@final
+class MatrixIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Входная матрица: массив массивов строк."""
+
+    grid: Annotated[
+        list[
+            Annotated[
+                list[
+                    Annotated[
+                        str,
+                        msgspec.Meta(
+                            min_length=_MATRIXIN_GRID_ITEM_ITEM_MIN_LENGTH_1,
+                            max_length=_MATRIXIN_GRID_ITEM_ITEM_MAX_LENGTH_8,
+                        ),
+                    ]
+                ],
+                msgspec.Meta(
+                    min_length=_MATRIXIN_GRID_ITEM_MIN_LENGTH_2,
+                    max_length=_MATRIXIN_GRID_ITEM_MAX_LENGTH_4,
+                ),
+            ]
+        ],
+        msgspec.Meta(
+            min_length=_MATRIXIN_GRID_MIN_LENGTH_1,
+            max_length=_MATRIXIN_GRID_MAX_LENGTH_10,
+        ),
+    ]
+
+
+@final
+class MatrixOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Сохранённая матрица с той же структурой вложенности."""
+
+    id: int
+    grid: Annotated[
+        list[
+            Annotated[
+                list[
+                    Annotated[
+                        str,
+                        msgspec.Meta(
+                            min_length=_MATRIXOUT_GRID_ITEM_ITEM_MIN_LENGTH_1,
+                            max_length=_MATRIXOUT_GRID_ITEM_ITEM_MAX_LENGTH_8,
+                        ),
+                    ]
+                ],
+                msgspec.Meta(
+                    min_length=_MATRIXOUT_GRID_ITEM_MIN_LENGTH_2,
+                    max_length=_MATRIXOUT_GRID_ITEM_MAX_LENGTH_4,
+                ),
+            ]
+        ],
+        msgspec.Meta(
+            min_length=_MATRIXOUT_GRID_MIN_LENGTH_1,
+            max_length=_MATRIXOUT_GRID_MAX_LENGTH_10,
+        ),
+    ]

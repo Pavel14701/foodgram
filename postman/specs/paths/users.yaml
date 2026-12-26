@@ -1,0 +1,267 @@
+/api/v1/users/:
+  post:
+    tags:
+    - Users
+    summary: Регистрация
+    description: |
+      Создаёт нового пользователя. Email и username должны быть уникальны.
+      Пароль хешируется, в ответе не возвращается.
+    operationId: registerUser
+    security: []
+    requestBody:
+      description: Данные для создания аккаунта.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/users.yaml#/UserCreateIn
+          example:
+            email: ivan@example.com
+            password: parol_1234
+            username: ivan_petrov
+            first_name: Иван
+            last_name: Петров
+    responses:
+      '201':
+        description: Пользователь создан
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/users.yaml#/UserPrivateOut
+            example:
+              id: 3
+              email: ivan@example.com
+              username: ivan_petrov
+              first_name: Иван
+              last_name: Петров
+              is_subscribed: false
+              avatar: null
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+      '429':
+        $ref: ../responses.yaml#/TooManyRequests
+  get:
+    tags:
+    - Users
+    summary: Список пользователей
+    description: |
+      DMR-пагинированный список пользователей. Требует авторизации.
+      Сортировка — по id.
+    operationId: listUsers
+    security:
+    - tokenAuth: []
+    parameters:
+    - $ref: ../parameters.yaml#/Page
+    - $ref: ../parameters.yaml#/Limit
+    responses:
+      '200':
+        description: DMR-пагинированный список пользователей
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/PaginatedUserPublicOut
+            example:
+              count: 12
+              num_pages: 2
+              per_page: 6
+              page:
+                number: 1
+                object_list:
+                - id: 42
+                  username: anna_smirnova
+                  first_name: Анна
+                  last_name: Смирнова
+                  is_subscribed: true
+                  avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                - id: 3
+                  username: ivan_petrov
+                  first_name: Иван
+                  last_name: Петров
+                  is_subscribed: false
+                  avatar: null
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+/api/v1/users/me/:
+  get:
+    tags:
+    - Users
+    summary: Текущий пользователь
+    description: |
+      Возвращает приватный профиль. Поле is_subscribed всегда false —
+      нельзя подписаться на себя.
+    operationId: getCurrentUser
+    security:
+    - tokenAuth: []
+    responses:
+      '200':
+        description: Профиль владельца токена
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/users.yaml#/UserPrivateOut
+            example:
+              id: 42
+              email: anna@example.com
+              username: anna_smirnova
+              first_name: Анна
+              last_name: Смирнова
+              is_subscribed: false
+              avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+/api/v1/users/set_password/:
+  post:
+    tags:
+    - Users
+    summary: Сменить пароль
+    description: |
+      Меняет пароль текущего пользователя. Требует current_password для
+      подтверждения; при несовпадении — 400.
+    operationId: changePassword
+    security:
+    - tokenAuth: []
+    requestBody:
+      description: Данные для смены пароля.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/users.yaml#/PasswordChangeIn
+          example:
+            current_password: parol_1234
+            new_password: parol_5678
+    responses:
+      '204':
+        description: Пароль изменён
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+/api/v1/users/me/avatar/:
+  put:
+    tags:
+    - Users
+    summary: Обновить аватар
+    description: |
+      avatar_key — из POST /api/uploads/presign/ (purpose=avatar). Бэкенд
+      проверяет префикс avatars/{user_id}/ (чужой → 403) и делает HeadObject
+      (нет объекта → 400, ErrorDetail.loc = ["avatar_key"]).
+    operationId: updateAvatar
+    security:
+    - tokenAuth: []
+    requestBody:
+      description: Данные для обновления аватара.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/users.yaml#/AvatarIn
+          example:
+            avatar_key: avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png
+    responses:
+      '200':
+        description: Пользователь с обновлённым аватаром
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/users.yaml#/UserPrivateOut
+            example:
+              id: 3
+              email: ivan@example.com
+              username: ivan_petrov
+              first_name: Иван
+              last_name: Петров
+              is_subscribed: false
+              avatar: https://storage.example.com/avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '403':
+        $ref: ../responses.yaml#/Forbidden
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+  delete:
+    tags:
+    - Users
+    summary: Удалить аватар
+    description: |
+      Удаляет аватар текущего пользователя. Идемпотентно: 204 и если аватара
+      не было, и если был. Объект в storage удаляется после коммита транзакции.
+    operationId: deleteAvatar
+    security:
+    - tokenAuth: []
+    responses:
+      '204':
+        description: Аватар удалён
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+/api/v1/users/reset_password/:
+  post:
+    tags:
+    - Users
+    summary: Запросить сброс пароля
+    description: |
+      No-op: письмо не отправляется (в проекте нет SMTP). Всегда 204 при
+      валидном email. Не раскрывает, существует ли такой пользователь.
+      429 — превышен лимит запросов с одного email (rate limit).
+    operationId: resetPassword
+    security: []
+    requestBody:
+      description: Данные для запроса сброса пароля.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/users.yaml#/ResetPasswordIn
+          example:
+            email: ivan@example.com
+    responses:
+      '204':
+        description: Запрос принят
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '429':
+        $ref: ../responses.yaml#/TooManyRequests
+/api/v1/users/{user_id}/:
+  get:
+    tags:
+    - Users
+    summary: Пользователь по id
+    description: |
+      Публичный профиль. Флаг is_subscribed зависит от viewer'а: при валидном
+      токене — по подписке, иначе false.
+    operationId: getUser
+    parameters:
+    - $ref: ../parameters.yaml#/UserId
+    security:
+    - {}
+    - tokenAuth: []
+    responses:
+      '200':
+        description: Публичный профиль
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/users.yaml#/UserPublicOut
+            example:
+              id: 42
+              username: anna_smirnova
+              first_name: Анна
+              last_name: Смирнова
+              is_subscribed: true
+              avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '404':
+        $ref: ../responses.yaml#/NotFound
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity

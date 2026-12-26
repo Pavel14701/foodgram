@@ -1,0 +1,59 @@
+openapi: 3.1.0
+info:
+  title: 'Голден-фикстура: binary/file-ответ'
+  version: 1.0.0
+  description: |
+    Минимальная спека для голден-теста кодогенератора: бинарный файловый
+    ответ (application/pdf + format: binary) с извлечением
+    Content-Disposition из заголовка ответа — как downloadShoppingCart
+    в боевой спеке. format: binary маппится в bytes; path-параметр
+    превращается в Django <int:...>-конвертер.
+paths:
+  /api/reports/{report_id}/download/:
+    get:
+      tags: [Reports]
+      summary: Скачать отчёт (PDF)
+      operationId: downloadReport
+      security:
+        - tokenAuth: []
+      parameters:
+        - name: report_id
+          in: path
+          required: true
+          description: Идентификатор отчёта.
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: PDF-файл отчёта.
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: 'attachment; filename="report.pdf"'
+              description: 'attachment; filename="report.pdf"'
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+components:
+  securitySchemes:
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+  schemas: {}
+
+x-binary-channels:
+  version: 1
+  binary_type: chat
+  header_bytes: 8
+  max_chat_body_bytes: 65536
+  stream_chunk_bytes: 16384
+  high_watermark_bytes: 131072
+  low_watermark_bytes: 32768
+  channels:
+    chat.message:
+      payload_schema: ChatMessageFrame
+      direction: server_to_client

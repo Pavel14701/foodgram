@@ -1,0 +1,13 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from django.urls import path
+from dmr.routing import Router
+
+from api.generated import controllers
+
+router = Router(
+    urls=[
+        path("api/pings/", controllers.PingController.as_view(), name="ping"),
+    ]
+)
+urlpatterns = [router.to_urlpatterns()]

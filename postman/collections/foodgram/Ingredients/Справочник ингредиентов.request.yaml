@@ -1,0 +1,13 @@
+$kind: http-request
+description: ""
+url: "{{baseUrl}}/api/v1/ingredients/?page=1&limit=6&name=string"
+method: GET
+headers:
+  Accept: application/json
+queryParams:
+  page: "1"
+  limit: "6"
+  name: string
+settings: {}
+examples: ./.resources/Справочник ингредиентов.resources/examples
+order: 1000

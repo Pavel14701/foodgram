@@ -1,0 +1,58 @@
+/api/v1/uploads/presign/:
+  post:
+    tags:
+    - Uploads
+    summary: Получить presigned PUT URL
+    description: |
+      size_bytes: общий максимум 10 MiB. Per-purpose лимиты: avatar ≤ 2 MiB,
+      recipe_image ≤ 10 MiB. При превышении → 400 (ErrorDetail.loc = ["size_bytes"]).
+
+      object_key: {prefix}/{user_id}/{uuid}.{ext}, где prefix — "recipes" или
+      "avatars", user_id ≥ 1. Префикс проверяется на бэке при использовании
+      ключа в POST /api/recipes/ / PATCH /api/recipes/{recipe_id} /
+      PUT /api/users/me/avatar/ (чужой → 403).
+
+      Клиент ОБЯЗАН залить файл на upload_url методом PUT с Content-Type,
+      совпадающим с content_type, и БЕЗ Authorization (подпись уже в URL).
+      См. «Поток загрузки» в info.description.
+    operationId: createPresignedUpload
+    security:
+    - tokenAuth: []
+    requestBody:
+      description: Параметры загрузки файла.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/uploads.yaml#/PresignUploadIn
+          examples:
+            recipe-image:
+              summary: Картинка рецепта (≤ 10 MiB)
+              value:
+                purpose: recipe_image
+                content_type: image/jpeg
+                size_bytes: 245760
+            avatar:
+              summary: Аватар (≤ 2 MiB)
+              value:
+                purpose: avatar
+                content_type: image/png
+                size_bytes: 524288
+    responses:
+      '200':
+        description: Подписанная ссылка
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/uploads.yaml#/PresignUploadOut
+            example:
+              upload_url: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=foodgram%2F20261224%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261224T120000Z&X-Amz-Expires=300&X-Amz-SignedHeaders=content-type%3Bhost&X-Amz-Signature=5f3eb8d1c2a49b067e8d1f0a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e
+              object_key: recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+              public_url: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+              expires_in: 300
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity

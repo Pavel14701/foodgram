@@ -1,0 +1,19 @@
+$kind: http-request
+description: |
+  400 — валидация тела (email формат, обязательные поля).
+  401 — неверные credentials (AuthenticationError).
+url: "{{baseUrl}}/api/v1/auth/token/login/"
+method: POST
+headers:
+  Content-Type: application/json
+  Accept: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "5Wf@OzyCcWdEGVnOfVMEs.iur",
+      "password": "string"
+    }
+settings: {}
+examples: ./.resources/Вход.resources/examples
+order: 1000

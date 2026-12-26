@@ -1,0 +1,33 @@
+openapi: 3.1.0
+info:
+  title: 'Голден-фикстура: raw/text-ответ'
+  version: 1.0.0
+  description: |
+    Минимальная спека для голден-теста кодогенератора: ответ в
+    не-JSON media type (text/plain) — как downloadShoppingCart в боевой
+    спеке, но текстовый. Контроллер получает raw-рендерер
+    (RUNTIME.raw_renderer), Content-Disposition берётся из
+    RenderConfig.content_disposition (в спеке заголовка нет).
+    Операция с обязательной авторизацией.
+paths:
+  /api/notes/export/:
+    get:
+      tags: [Notes]
+      summary: Экспорт заметок текстом
+      operationId: exportNotes
+      security:
+        - tokenAuth: []
+      responses:
+        '200':
+          description: Заметки в текстовом виде.
+          content:
+            text/plain:
+              schema:
+                type: string
+components:
+  securitySchemes:
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+  schemas: {}

@@ -1,0 +1,74 @@
+/api/v1/ingredients/:
+  get:
+    tags:
+    - Ingredients
+    summary: Справочник ингредиентов
+    description: |
+      Поиск по подстроке (icontains) в поле name. Если name не передан —
+      возвращаются все ингредиенты, по алфавиту. Публичный эндпоинт.
+    operationId: searchIngredients
+    security: []
+    parameters:
+    - $ref: ../parameters.yaml#/Page
+    - $ref: ../parameters.yaml#/Limit
+    - name: name
+      in: query
+      required: false
+      description: Подстрока для поиска по name (icontains). Пусто — все.
+      schema:
+        type: string
+      example: капуста
+    responses:
+      '200':
+        description: DMR-пагинированный список ингредиентов
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/common.yaml#/PaginatedIngredientOut
+            example:
+              count: 12
+              num_pages: 2
+              per_page: 6
+              page:
+                number: 1
+                object_list:
+                - id: 104
+                  name: Капуста белокочанная
+                  measurement_unit: кг
+                - id: 101
+                  name: Картофель
+                  measurement_unit: шт
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+/api/v1/tags/:
+  get:
+    tags:
+    - Tags
+    summary: Список тегов
+    description: |
+      Плоский массив (НЕ paginated). Публичный эндпоинт. Порядок — по id.
+    operationId: listTags
+    security: []
+    responses:
+      '200':
+        description: Плоский массив тегов
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: ../schemas/recipes.yaml#/TagOut
+            example:
+            - id: 1
+              name: Завтрак
+              slug: breakfast
+            - id: 2
+              name: Обед
+              slug: lunch
+            - id: 3
+              name: Ужин
+              slug: dinner
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity

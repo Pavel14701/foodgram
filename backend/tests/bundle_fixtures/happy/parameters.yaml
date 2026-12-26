@@ -1,0 +1,5 @@
+Page:
+  in: query
+  name: page
+  schema:
+    type: integer

@@ -1,0 +1,53 @@
+name: spec-lint
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "postman/specs/**"
+      - ".vacuum.yaml"
+      - ".github/workflows/speclint.yml"
+  pull_request:
+    paths:
+      - "postman/specs/**"
+      - ".vacuum.yaml"
+      - ".github/workflows/speclint.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lint OpenAPI spec (Docker)
+        run: |
+          docker run --rm -v "$PWD:/work:ro" \
+            dshanley/vacuum:v0.44.0 \
+            lint /work/postman/specs/openapi.yaml \
+            -r /work/.vacuum.yaml
+
+  # Бандл postman/specs/openapi.yaml обязан совпадать с пересборкой из
+  # модульных исходников postman/specs (см. scripts/bundle_spec.py).
+  bundle-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      # Юнит-тесты сборщика — на PR; на push в main их гоняет backend.yml.
+      - name: Bundler unit tests
+        if: github.event_name == 'pull_request'
+        run: uv run --locked pytest tests/test_bundle_spec.py -q
+      - name: Bundle is up to date
+        run: |
+          uv run --locked python -m scripts.bundle_spec
+          git diff --exit-code ../postman/specs/openapi.yaml

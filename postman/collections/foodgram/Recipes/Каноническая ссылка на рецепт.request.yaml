@@ -1,0 +1,22 @@
+$kind: http-request
+description: |
+  Возвращает {BASE_URL}/recipes/{recipe_id}/ — каноническую ссылку на
+  публичную страницу рецепта (не bit.ly-шорт-линк). Ссылка открывается
+  без авторизации.
+
+  Эндпоинт публичный: ссылку можно получить без токена.
+  Невалидный path-параметр (нецелочисленный или ≤ 0) — см. «Соглашения»
+  в info.description (404 в Django, 422 в FastAPI; клиент трактует оба
+  как «не найдено»).
+url: "{{baseUrl}}/api/v1/recipes/:recipe_id/get-link/"
+method: GET
+headers:
+  Accept: application/json
+pathVariables:
+  - key: recipe_id
+    value: "2419"
+    disabled: false
+    description: "(Required) "
+settings: {}
+examples: ./.resources/Каноническая ссылка на рецепт.resources/examples
+order: 9000

@@ -1,0 +1,4 @@
+LoopA:
+  $ref: '#/LoopB'
+LoopB:
+  $ref: '#/LoopA'

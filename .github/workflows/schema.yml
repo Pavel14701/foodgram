@@ -1,0 +1,98 @@
+name: schema
+
+# Контрактная проверка API (schemathesis) против живого сервера.
+# Схему отдаёт сам бэкенд: /api/docs/openapi.json/ (DMR).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "postman/specs/openapi.yaml"
+      - ".github/workflows/schema.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "postman/specs/openapi.yaml"
+      - ".github/workflows/schema.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: foodgram
+          POSTGRES_USER: foodgram
+          POSTGRES_PASSWORD: foodgram
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U foodgram"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DJANGO_SECRET_KEY: ci-secret
+      DJANGO_DEBUG: "1"
+      DJANGO_DB_ENGINE: postgresql
+      POSTGRES_DB: foodgram
+      POSTGRES_USER: foodgram
+      POSTGRES_PASSWORD: foodgram
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://127.0.0.1:6379/0
+      SCHEMA_CHECK_BASE_URL: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --locked
+      - run: uv run --locked python manage.py migrate
+      - run: uv run --locked python manage.py seed_demo
+      - name: Start dev server
+        run: |
+          uv run --locked python manage.py runserver 127.0.0.1:8000 --noreload > runserver.log 2>&1 &
+          echo $! > runserver.pid
+          ready=0
+          for _ in $(seq 1 60); do
+            if curl -sf "$SCHEMA_CHECK_BASE_URL/api/docs/openapi.json/" > /dev/null; then
+              ready=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "Сервер не поднялся, лог:"
+            cat runserver.log
+            exit 1
+          fi
+      - name: Schemathesis contract check
+        run: uv run --locked python -m scripts.schema_check
+        env:
+          SCHEMA_CHECK_MAX_TIME: "120"
+      - name: Stop dev server
+        if: always()
+        run: |
+          if [ -f runserver.pid ]; then
+            kill "$(cat runserver.pid)" || true
+          fi
+          tail -n 50 runserver.log || true

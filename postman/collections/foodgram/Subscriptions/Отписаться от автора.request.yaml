@@ -1,0 +1,21 @@
+$kind: http-request
+description: |
+  Если подписки нет → 400.
+url: "{{baseUrl}}/api/v1/users/:user_id/subscribe/"
+method: DELETE
+headers:
+  Accept: application/json
+pathVariables:
+  - key: user_id
+    value: "1921"
+    disabled: false
+    description: "(Required) "
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: "{{apiKey}}"
+    in: header
+settings: {}
+examples: ./.resources/Отписаться от автора.resources/examples
+order: 3000

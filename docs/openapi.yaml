@@ -1,0 +1,2749 @@
+openapi: 3.1.0
+info:
+  title: Foodgram API (DMR)
+  version: 1.0.0
+  description: |
+    Контракт Foodgram под django-modern-rest (DMR), не DRF.
+    Presigned-загрузка в Garage/S3: клиент шлёт object_key, бэкенд собирает public_url.
+
+    Base URL: http://localhost
+    Авторизация: Authorization: Token <auth_token>
+    В Postman: Authorization -> API Key -> Key=Authorization, Value=Token <token>, Add to=Header.
+
+    Версионирование — через URL-префикс /api/v1: все пути контракта
+    начинаются с /api/v1/. Несовместимые изменения = новый префикс
+    /api/v2 (старый живёт до согласования). /api/docs/ и
+    /api/docs/openapi.json/ остаются без версии (мета-уровень).
+
+    Поток загрузки (presigned):
+      1. POST /api/uploads/presign/ {purpose, content_type, size_bytes}
+         → {upload_url, object_key, public_url, expires_in}
+      2. PUT <upload_url> с Content-Type, СОВПАДАЮЩИМ с content_type из шага 1,
+         БЕЗ заголовка Authorization (подпись уже в URL; лишний Authorization →
+         403 от хранилища). Body — бинарное содержимое файла.
+      3. Передать object_key как image_key (POST/PATCH /api/recipes/) или
+         avatar_key (PUT /api/users/me/avatar/).
+
+    DMR-специфика:
+      - OpenAPI 3.1.0. DMR не поддерживает 3.0.x.
+      - Все ошибки — ErrorModel: {detail: ErrorDetail[]}, где ErrorDetail =
+        {msg: string, type: string, loc?: (string|integer)[]}. Относится к 400, 401,
+        403, 404 и 422. DRF-словаря «поле → массив строк» и non_field_errors нет.
+      - Пагинация — DMR-родная: {count, num_pages, per_page, page: {number, object_list}}.
+        Поля next/previous/results отсутствуют.
+      - Имена query-параметров пагинации: page, limit. Бэк ОБЯЗАН сконфигурировать
+        pagination-класс с page_size_query_param='limit' (в DMR/DRF по умолчанию
+        page_size_query_param='page_size'). Если не сконфигурировать — ?limit=6
+        игнорируется, вернётся дефолтный per_page.
+      - 422 возвращается, когда ответ контроллера не совпал с ResponseSpec
+        (DMR validate_responses). Возможен только на эндпоинтах, возвращающих тело
+        (200/201). На 204-эндпоинтах 422 не возвращается.
+        В ПРОДЕ ОБЯЗАТЕЛЬНО validate_responses=False — тогда 422 исчезает везде.
+        На dev/test — включено. Клиент обрабатывает 422 (ErrorModel) на случай
+        dev-среды; в проде его не будет.
+      - Path-параметры: Django <int:...> не матчит нецелочисленные/≤0 → 404.
+      - additionalProperties: false во всех In/Out-схемах и ответах ошибок.
+        В pydantic — extra='forbid'; в msgspec — strict. Ошибка на лишнее поле —
+        ErrorModel.
+      - security: [] — публичный эндпоинт. [{}, {tokenAuth: []}] — опциональная
+        авторизация. Если передан валидный токен — is_subscribed/is_favorited/
+        is_in_shopping_cart вычисляются относительно него; если токен невалиден —
+        401 (ErrorModel) на ЛЮБОМ optional-auth эндпоинте (в т.ч. без фильтров).
+        Без токена — 200, is_subscribed/is_favorited/is_in_shopping_cart = false.
+        401 включён в responses всех optional-auth эндпоинтов.
+      - Порядок маршрутов: concrete-пути матчатся раньше шаблонных
+        (GET /api/users/subscriptions/ до /api/users/{user_id}/ и т.д.).
+      - Trailing slash: все запросы шлются с завершающим `/`. Запрос без `/` на
+        не-GET может быть редиректнут (301) с потерей тела (Django APPEND_SLASH)
+        или дать 500 в DEBUG. Клиент обязан добавлять `/`.
+      - logout: кастомный контроллер DMR; удаляется ТОЛЬКО текущий токен
+        (Authorization которого пришёл). Если у пользователя несколько активных
+        токенов (несколько сессий) — остальные остаются активны. Последующие
+        запросы с удалённым токеном → 401. Клиент удаляет токен из хранилища.
+      - downloadShoppingCart: application/pdf; Content-Disposition: attachment;
+        filename="shopping-list.pdf". Пустой список → 200 с валидным пустым
+        PDF-документом (или сообщением «Список покупок пуст»).
+      - Публичные профили: UserPublicOut (без email) в RecipeOut.author, getUser,
+        listUsers, listSubscriptions, subscribe. UserPrivateOut (с email) — только
+        в /api/users/me/, registerUser, updateAvatar.
+
+    Presigned-загрузка (object_key → avatar_key / image_key):
+      - Клиент получает object_key из POST /api/uploads/presign/ и заливает файл
+        на upload_url (шаг 2 выше — PUT без Authorization, Content-Type = content_type).
+      - object_key имеет формат {prefix}/{user_id}/{uuid}.{ext}, где prefix —
+        "recipes" (purpose=recipe_image) или "avatars" (purpose=avatar).
+        user_id — положительное целое (≥ 1).
+      - Бэкенд ПРОВЕРЯЕТ, что префикс {prefix}/{user_id}/ принадлежит текущему
+        пользователю (user_id из Authorization). Чужой префикс (например,
+        avatars/999/... для пользователя 42) → 403 (ErrorModel).
+      - Бэкенд делает HeadObject. Если объекта нет в хранилище (HeadObject → 404) —
+        400 с ErrorDetail.loc = ["avatar_key"] или ["image_key"] (не 404: это
+        ошибка клиента, а не отсутствие ресурса). Сценарий: presign → PUT упал
+        молча (сеть/CORS/истёк expires_in/неверный Content-Type) → фронт шлёт
+        ключ → 400. Для UX это отдельный класс ошибки («перезагрузите файл»),
+        не «поправьте формат ключа».
+      - public_url = {storage_public_host}/{object_key}. Клиент не конструирует
+        URL сам — только берёт из PresignUploadOut.public_url или RecipeOut.image /
+        UserOut.avatar.
+
+    Идемпотентность действий:
+      - POST   /api/users/{user_id}/subscribe/       повторный → 400; на себя → 400
+      - DELETE /api/users/{user_id}/subscribe/       не подписан → 400
+      - POST   /api/recipes/{recipe_id}/favorite/    повторный → 400
+      - DELETE /api/recipes/{recipe_id}/favorite/    не в избранном → 400
+      - POST   /api/recipes/{recipe_id}/shopping_cart/ повторный → 400
+      - DELETE /api/recipes/{recipe_id}/shopping_cart/ не в корзине → 400
+      - POST   /api/auth/token/logout/               204; токен инвалидирован
+
+    Семантика:
+      - is_subscribed для собственного профиля (UserPrivateOut на /me/) всегда
+        false — нельзя подписаться на себя.
+      - В ответе POST /api/users/{user_id}/subscribe/ is_subscribed всегда true
+        (только что подписались) — фронт может доверять, не перезапрашивать.
+      - В ответе POST /api/recipes/{recipe_id}/favorite/ is_favorited всегда true.
+      - В ответе POST /api/recipes/{recipe_id}/shopping_cart/ is_in_shopping_cart
+        всегда true. Фронт может обновить карточку без рефетча.
+      - listRecipes с несуществующим author →
+        200 {page: {number: 1, object_list: []}} (не 400/404).
+      - listRecipes с несуществующим slug в tags →
+        200 {page: {number: 1, object_list: []}}.
+      - listRecipes с is_favorited=1 / is_in_shopping_cart=1 без Authorization →
+        200 {page: {number: 1, object_list: []}}. Невалидный токен → 401 (в т.ч.
+        без фильтров).
+      - tags в listRecipes: AND между slug'ами; author + tags — AND.
+      - recipes_count в UserWithRecipesPublicOut — ОБЩЕЕ число рецептов автора,
+        не ограниченное recipes_limit.
+      - RecipeShortOut в подписках не содержит is_favorited/is_in_shopping_cart —
+        для состояния карточки нужен GET /api/recipes/{recipe_id}/.
+      - RecipeIngredientInput.id — id ИНГРЕДИЕНТА (не recipe_ingredient),
+        RecipeIngredientOut.id — тоже id ингредиента. Дубликаты id в ingredients
+        → 400 (уникальность пары (recipe, ingredient) в модели). Проверяется
+        на бэке (pydantic v2 не эмитит uniqueItems для list of objects; нужен
+        кастомный валидатор).
+      - RecipeUpdateIn: null-значения в полях запрещены (nullable не указан) —
+        чтобы «очистить» поле, просто не включайте его в JSON. Сбросить tags /
+        ingredients в пустой массив через PATCH нельзя (minItems: 1); для этого
+        пересоздайте рецепт. Пустой PATCH `{}` — no-op, возвращает текущий рецепт.
+      - RecipeCreateIn.name / RecipeUpdateIn.name — maxLength 100. text —
+        minLength 1, без верхней границы (TextField в модели).
+      - PresignUploadIn.size_bytes — общий максимум 10 MiB. Per-purpose лимиты:
+        avatar ≤ 2 MiB, recipe_image ≤ 10 MiB. При превышении → 400 (ErrorModel,
+        ErrorDetail.loc = ["size_bytes"]).
+tags:
+  - name: Auth
+  - name: Users
+  - name: Recipes
+  - name: Ingredients
+  - name: Tags
+  - name: Subscriptions
+  - name: Uploads
+servers:
+  - url: http://localhost
+    description: Локальный сервер
+paths:
+  /api/v1/auth/token/login/:
+    post:
+      tags:
+        - Auth
+      summary: Вход
+      description: |
+        400 — валидация тела (email формат, обязательные поля).
+        401 — неверные credentials (AuthenticationError).
+      operationId: login
+      security: []
+      requestBody:
+        description: Учётные данные для входа.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginIn'
+            example:
+              email: ivan@example.com
+              password: parol_1234
+      responses:
+        '200':
+          description: Токен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenLoginOut'
+              example:
+                auth_token: my-example-token-1234567890abcdef
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/auth/token/logout/:
+    post:
+      tags:
+        - Auth
+      summary: Выход
+      description: |
+        Удаляется только текущий токен (Authorization которого пришёл). Другие
+        активные токены пользователя (если есть) остаются валидны.
+      operationId: logout
+      security:
+        - tokenAuth: []
+      responses:
+        '204':
+          description: Текущий токен инвалидирован
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/users/:
+    post:
+      tags:
+        - Users
+      summary: Регистрация
+      description: |
+        Создаёт нового пользователя. Email и username должны быть уникальны.
+        Пароль хешируется, в ответе не возвращается.
+      operationId: registerUser
+      security: []
+      requestBody:
+        description: Данные для создания аккаунта.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateIn'
+            example:
+              email: ivan@example.com
+              password: parol_1234
+              username: ivan_petrov
+              first_name: Иван
+              last_name: Петров
+      responses:
+        '201':
+          description: Пользователь создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPrivateOut'
+              example:
+                id: 3
+                email: ivan@example.com
+                username: ivan_petrov
+                first_name: Иван
+                last_name: Петров
+                is_subscribed: false
+                avatar: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    get:
+      tags:
+        - Users
+      summary: Список пользователей
+      description: |
+        DMR-пагинированный список пользователей. Требует авторизации.
+        Сортировка — по id.
+      operationId: listUsers
+      security:
+        - tokenAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: DMR-пагинированный список пользователей
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserPublicOut'
+              example:
+                count: 12
+                num_pages: 2
+                per_page: 6
+                page:
+                  number: 1
+                  object_list:
+                    - id: 42
+                      username: anna_smirnova
+                      first_name: Анна
+                      last_name: Смирнова
+                      is_subscribed: true
+                      avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                    - id: 3
+                      username: ivan_petrov
+                      first_name: Иван
+                      last_name: Петров
+                      is_subscribed: false
+                      avatar: null
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /api/v1/users/me/:
+    get:
+      tags:
+        - Users
+      summary: Текущий пользователь
+      description: |
+        Возвращает приватный профиль. Поле is_subscribed всегда false —
+        нельзя подписаться на себя.
+      operationId: getCurrentUser
+      security:
+        - tokenAuth: []
+      responses:
+        '200':
+          description: Профиль владельца токена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPrivateOut'
+              example:
+                id: 42
+                email: anna@example.com
+                username: anna_smirnova
+                first_name: Анна
+                last_name: Смирнова
+                is_subscribed: false
+                avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /api/v1/users/set_password/:
+    post:
+      tags:
+        - Users
+      summary: Сменить пароль
+      description: |
+        Меняет пароль текущего пользователя. Требует current_password для
+        подтверждения; при несовпадении — 400.
+      operationId: changePassword
+      security:
+        - tokenAuth: []
+      requestBody:
+        description: Данные для смены пароля.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordChangeIn'
+            example:
+              current_password: parol_1234
+              new_password: parol_5678
+      responses:
+        '204':
+          description: Пароль изменён
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/users/me/avatar/:
+    put:
+      tags:
+        - Users
+      summary: Обновить аватар
+      description: |
+        avatar_key — из POST /api/uploads/presign/ (purpose=avatar). Бэкенд
+        проверяет префикс avatars/{user_id}/ (чужой → 403) и делает HeadObject
+        (нет объекта → 400, ErrorDetail.loc = ["avatar_key"]).
+      operationId: updateAvatar
+      security:
+        - tokenAuth: []
+      requestBody:
+        description: Данные для обновления аватара.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AvatarIn'
+            example:
+              avatar_key: avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png
+      responses:
+        '200':
+          description: Пользователь с обновлённым аватаром
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPrivateOut'
+              example:
+                id: 3
+                email: ivan@example.com
+                username: ivan_petrov
+                first_name: Иван
+                last_name: Петров
+                is_subscribed: false
+                avatar: https://storage.example.com/avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+        - Users
+      summary: Удалить аватар
+      description: |
+        Удаляет аватар текущего пользователя. Идемпотентно: 204 и если аватара
+        не было, и если был. Объект в storage удаляется после коммита транзакции.
+      operationId: deleteAvatar
+      security:
+        - tokenAuth: []
+      responses:
+        '204':
+          description: Аватар удалён
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/users/reset_password/:
+    post:
+      tags:
+        - Users
+      summary: Запросить сброс пароля
+      description: |
+        No-op: письмо не отправляется (в проекте нет SMTP). Всегда 204 при
+        валидном email. Не раскрывает, существует ли такой пользователь.
+        429 — превышен лимит запросов с одного email (rate limit).
+      operationId: resetPassword
+      security: []
+      requestBody:
+        description: Данные для запроса сброса пароля.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordIn'
+            example:
+              email: ivan@example.com
+      responses:
+        '204':
+          description: Запрос принят
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/users/{user_id}/:
+    get:
+      tags:
+        - Users
+      summary: Пользователь по id
+      description: |
+        Публичный профиль. Флаг is_subscribed зависит от viewer'а: при валидном
+        токене — по подписке, иначе false.
+      operationId: getUser
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      security:
+        - {}
+        - tokenAuth: []
+      responses:
+        '200':
+          description: Публичный профиль
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPublicOut'
+              example:
+                id: 42
+                username: anna_smirnova
+                first_name: Анна
+                last_name: Смирнова
+                is_subscribed: true
+                avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /api/v1/users/subscriptions/:
+    get:
+      tags:
+        - Subscriptions
+      summary: Мои подписки
+      description: |
+        Авторы, на которых подписан viewer. Каждый элемент — UserWithRecipesPublicOut
+        с is_subscribed=true и срезом recipes_limit рецептов. recipes_count — всего
+        рецептов автора, не ограничено срезом.
+      operationId: listSubscriptions
+      security:
+        - tokenAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: recipes_limit
+          in: query
+          required: false
+          description: Максимум рецептов автора в ответе (0–50, по умолчанию 3).
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 50
+            default: 3
+          example: 5
+      responses:
+        '200':
+          description: DMR-пагинированный список подписок
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedUserWithRecipesPublicOut'
+              example:
+                count: 5
+                num_pages: 1
+                per_page: 6
+                page:
+                  number: 1
+                  object_list:
+                    - id: 42
+                      username: anna_smirnova
+                      first_name: Анна
+                      last_name: Смирнова
+                      is_subscribed: true
+                      avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                      recipes:
+                        - id: 7
+                          name: Оливье классический
+                          image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                          cooking_time: 60
+                        - id: 11
+                          name: Борщ украинский
+                          image: https://storage.example.com/recipes/42/2c3d4e5f-6a7b-4c8d-9e0f-3a4b5c6d7e8f.png
+                          cooking_time: 90
+                        - id: 15
+                          name: Паста карбонара
+                          image: https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg
+                          cooking_time: 40
+                      recipes_count: 8
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /api/v1/users/{user_id}/subscribe/:
+    post:
+      tags:
+        - Subscriptions
+      summary: Подписаться на автора
+      description: |
+        Оформляет подписку на автора. Подписка на себя — 400; повторный POST — 400.
+        Ответ: is_subscribed=true, recipes_count — всего рецептов автора,
+        recipes — первые recipes_limit (default 3) рецептов.
+      operationId: subscribe
+      security:
+        - tokenAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+        - name: recipes_limit
+          in: query
+          required: false
+          description: Сколько рецептов автора вернуть в recipes (0–50, по умолчанию 3).
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 50
+            default: 3
+          example: 5
+      responses:
+        '201':
+          description: Подписка оформлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserWithRecipesPublicOut'
+              example:
+                id: 42
+                username: anna_smirnova
+                first_name: Анна
+                last_name: Смирнова
+                is_subscribed: true
+                avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                recipes:
+                  - id: 7
+                    name: Оливье классический
+                    image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                    cooking_time: 60
+                  - id: 11
+                    name: Борщ украинский
+                    image: https://storage.example.com/recipes/42/2c3d4e5f-6a7b-4c8d-9e0f-3a4b5c6d7e8f.png
+                    cooking_time: 90
+                  - id: 15
+                    name: Паста карбонара
+                    image: https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg
+                    cooking_time: 40
+                recipes_count: 8
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+        - Subscriptions
+      summary: Отписаться от автора
+      description: |
+        Удаляет подписку viewer'а на автора. Если подписки нет — 400.
+      operationId: unsubscribe
+      security:
+        - tokenAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '204':
+          description: Подписка удалена
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/uploads/presign/:
+    post:
+      tags:
+        - Uploads
+      summary: Получить presigned PUT URL
+      description: |
+        size_bytes: общий максимум 10 MiB. Per-purpose лимиты: avatar ≤ 2 MiB,
+        recipe_image ≤ 10 MiB. При превышении → 400 (ErrorDetail.loc = ["size_bytes"]).
+
+        object_key: {prefix}/{user_id}/{uuid}.{ext}, где prefix — "recipes" или
+        "avatars", user_id ≥ 1. Префикс проверяется на бэке при использовании
+        ключа в POST /api/recipes/ / PATCH /api/recipes/{recipe_id} /
+        PUT /api/users/me/avatar/ (чужой → 403).
+
+        Клиент ОБЯЗАН залить файл на upload_url методом PUT с Content-Type,
+        совпадающим с content_type, и БЕЗ Authorization (подпись уже в URL).
+        См. «Поток загрузки» в info.description.
+      operationId: createPresignedUpload
+      security:
+        - tokenAuth: []
+      requestBody:
+        description: Параметры загрузки файла.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PresignUploadIn'
+            examples:
+              recipe-image:
+                summary: Картинка рецепта (≤ 10 MiB)
+                value:
+                  purpose: recipe_image
+                  content_type: image/jpeg
+                  size_bytes: 245760
+              avatar:
+                summary: Аватар (≤ 2 MiB)
+                value:
+                  purpose: avatar
+                  content_type: image/png
+                  size_bytes: 524288
+      responses:
+        '200':
+          description: Подписанная ссылка
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PresignUploadOut'
+              example:
+                upload_url: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=foodgram%2F20261224%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261224T120000Z&X-Amz-Expires=300&X-Amz-SignedHeaders=content-type%3Bhost&X-Amz-Signature=5f3eb8d1c2a49b067e8d1f0a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e
+                object_key: recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                public_url: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                expires_in: 300
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /api/v1/recipes/:
+    get:
+      tags:
+        - Recipes
+      summary: Список рецептов
+      description: |
+        tags: AND между slug'ами. author + tags — AND.
+        Несуществующий author / slug → 200 {page: {number: 1, object_list: []}}.
+        is_favorited=1 / is_in_shopping_cart=1 без Authorization →
+        200 {page: {number: 1, object_list: []}}.
+        Невалидный токен → 401 (на любом запросе, не только с фильтрами).
+        Без токена → 200, is_favorited/is_in_shopping_cart = false.
+      operationId: listRecipes
+      security:
+        - {}
+        - tokenAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: is_favorited
+          in: query
+          required: false
+          description: 1 — только избранные viewer'а; 0 — без фильтра.
+          schema:
+            type: integer
+            enum:
+              - 0
+              - 1
+            default: 0
+          example: 1
+        - name: is_in_shopping_cart
+          in: query
+          required: false
+          description: 1 — только в корзине viewer'а; 0 — без фильтра.
+          schema:
+            type: integer
+            enum:
+              - 0
+              - 1
+            default: 0
+          example: 1
+        - name: author
+          in: query
+          required: false
+          description: Фильтр по id автора.
+          schema:
+            type: integer
+            minimum: 1
+          example: 42
+        - name: tags
+          in: query
+          required: false
+          description: slug'и тегов; AND между slug'ами.
+          style: form
+          explode: true
+          schema:
+            type: array
+            items:
+              type: string
+          example:
+            - breakfast
+            - lunch
+      responses:
+        '200':
+          description: DMR-пагинированный список рецептов
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedRecipeOut'
+              examples:
+                recipes-page:
+                  summary: 'Первая страница рецептов (аноним: флаги false)'
+                  value:
+                    count: 21
+                    num_pages: 4
+                    per_page: 6
+                    page:
+                      number: 1
+                      object_list:
+                        - id: 7
+                          name: Оливье классический
+                          image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                          text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный
+                            горошек и майонез, посолите и аккуратно перемешайте.
+                          cooking_time: 60
+                          tags:
+                            - id: 2
+                              name: Обед
+                              slug: lunch
+                            - id: 3
+                              name: Ужин
+                              slug: dinner
+                          author:
+                            id: 42
+                            username: anna_smirnova
+                            first_name: Анна
+                            last_name: Смирнова
+                            is_subscribed: true
+                            avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                          ingredients:
+                            - id: 101
+                              name: Картофель
+                              measurement_unit: шт
+                              amount: 4
+                            - id: 102
+                              name: Морковь
+                              measurement_unit: шт
+                              amount: 2
+                            - id: 103
+                              name: Яйцо куриное
+                              measurement_unit: шт
+                              amount: 4
+                          is_favorited: false
+                          is_in_shopping_cart: false
+                empty-page:
+                  summary: Ничего не найдено (несуществующий author/slug или is_favorited=1 без токена)
+                  value:
+                    count: 0
+                    num_pages: 0
+                    per_page: 6
+                    page:
+                      number: 1
+                      object_list: []
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    post:
+      tags:
+        - Recipes
+      summary: Создать рецепт
+      description: |
+        image_key — из POST /api/uploads/presign/ (purpose=recipe_image). Бэкенд
+        проверяет префикс recipes/{user_id}/ (чужой → 403) и делает HeadObject
+        (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
+
+        В ответе is_favorited=false, is_in_shopping_cart=false (никто не мог
+        добавить только что созданный рецепт).
+      operationId: createRecipe
+      security:
+        - tokenAuth: []
+      requestBody:
+        description: Тело запроса для создания рецепта.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeCreateIn'
+            example:
+              name: Оливье классический
+              image_key: recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+              tags:
+                - lunch
+                - dinner
+              cooking_time: 60
+              text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и
+                майонез, посолите и аккуратно перемешайте.
+              ingredients:
+                - id: 101
+                  amount: 4
+                - id: 102
+                  amount: 2
+                - id: 103
+                  amount: 4
+      responses:
+        '201':
+          description: Рецепт создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeOut'
+              example:
+                id: 7
+                name: Оливье классический
+                image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                  и майонез, посолите и аккуратно перемешайте.
+                cooking_time: 60
+                tags:
+                  - id: 2
+                    name: Обед
+                    slug: lunch
+                  - id: 3
+                    name: Ужин
+                    slug: dinner
+                author:
+                  id: 42
+                  username: anna_smirnova
+                  first_name: Анна
+                  last_name: Смирнова
+                  is_subscribed: true
+                  avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                ingredients:
+                  - id: 101
+                    name: Картофель
+                    measurement_unit: шт
+                    amount: 4
+                  - id: 102
+                    name: Морковь
+                    measurement_unit: шт
+                    amount: 2
+                  - id: 103
+                    name: Яйцо куриное
+                    measurement_unit: шт
+                    amount: 4
+                is_favorited: false
+                is_in_shopping_cart: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /api/v1/recipes/download_shopping_cart/:
+    get:
+      tags:
+        - Recipes
+      summary: Скачать список покупок (PDF)
+      description: |
+        application/pdf; Content-Disposition: attachment; filename="shopping-list.pdf".
+        Одинаковые ингредиенты из разных рецептов суммируются.
+        Пустой список → 200 с валидным пустым PDF-документом (или сообщением «Список покупок пуст»).
+      operationId: downloadShoppingCart
+      security:
+        - tokenAuth: []
+      responses:
+        '200':
+          description: PDF-файл со списком покупок
+          headers:
+            Content-Disposition:
+              schema:
+                type: string
+                example: attachment; filename="shopping-list.pdf"
+              description: attachment; filename="shopping-list.pdf"
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /api/v1/recipes/{recipe_id}/:
+    get:
+      tags:
+        - Recipes
+      summary: Рецепт по id
+      description: |
+        Полный рецепт. Флаги is_favorited и is_in_shopping_cart зависят от viewer'а
+        при валидном токене; для анонима оба — false.
+      operationId: getRecipe
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      security:
+        - {}
+        - tokenAuth: []
+      responses:
+        '200':
+          description: Рецепт
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeOut'
+              example:
+                id: 7
+                name: Оливье классический
+                image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                  и майонез, посолите и аккуратно перемешайте.
+                cooking_time: 60
+                tags:
+                  - id: 2
+                    name: Обед
+                    slug: lunch
+                  - id: 3
+                    name: Ужин
+                    slug: dinner
+                author:
+                  id: 42
+                  username: anna_smirnova
+                  first_name: Анна
+                  last_name: Смирнова
+                  is_subscribed: true
+                  avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                ingredients:
+                  - id: 101
+                    name: Картофель
+                    measurement_unit: шт
+                    amount: 4
+                  - id: 102
+                    name: Морковь
+                    measurement_unit: шт
+                    amount: 2
+                  - id: 103
+                    name: Яйцо куриное
+                    measurement_unit: шт
+                    amount: 4
+                is_favorited: false
+                is_in_shopping_cart: false
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    patch:
+      tags:
+        - Recipes
+      summary: Обновить рецепт
+      description: |
+        image_key — optional. Если не передан — картинка не меняется.
+        Если передан: проверка префикса recipes/{user_id}/ (чужой → 403) + HeadObject
+        (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
+
+        null-значения в полях запрещены (nullable не указан) — чтобы «очистить»
+        поле, просто не включайте его в JSON. Сбросить tags / ingredients в пустой
+        массив через PATCH нельзя (minItems: 1); для этого пересоздайте рецепт.
+        Пустой PATCH `{}` — no-op, возвращает текущий рецепт.
+      operationId: updateRecipe
+      security:
+        - tokenAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      requestBody:
+        description: Данные для обновления рецепта.
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeUpdateIn'
+            examples:
+              rename-and-cooking-time:
+                summary: Частичное обновление (без image_key)
+                value:
+                  name: Оливье классический по-домашнему
+                  cooking_time: 45
+                  tags:
+                    - lunch
+              replace-image:
+                summary: Смена картинки через новый image_key
+                value:
+                  image_key: recipes/42/3d4e5f6a-7b8c-4d9e-af01-4b5c6d7e8f9a.jpg
+      responses:
+        '200':
+          description: Рецепт обновлён
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeOut'
+              example:
+                id: 7
+                name: Оливье классический по-домашнему
+                image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                  и майонез, посолите и аккуратно перемешайте.
+                cooking_time: 45
+                tags:
+                  - id: 2
+                    name: Обед
+                    slug: lunch
+                author:
+                  id: 42
+                  username: anna_smirnova
+                  first_name: Анна
+                  last_name: Смирнова
+                  is_subscribed: true
+                  avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                ingredients:
+                  - id: 101
+                    name: Картофель
+                    measurement_unit: шт
+                    amount: 4
+                  - id: 102
+                    name: Морковь
+                    measurement_unit: шт
+                    amount: 2
+                  - id: 103
+                    name: Яйцо куриное
+                    measurement_unit: шт
+                    amount: 4
+                is_favorited: false
+                is_in_shopping_cart: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+        - Recipes
+      summary: Удалить рецепт
+      description: |
+        Удаляет рецепт; объект в storage удаляется после коммита транзакции.
+        Только автор → иначе 403.
+      operationId: deleteRecipe
+      security:
+        - tokenAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      responses:
+        '204':
+          description: Рецепт удалён
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/recipes/{recipe_id}/favorite/:
+    post:
+      tags:
+        - Recipes
+      summary: Добавить в избранное
+      description: |
+        Помечает рецепт избранным для viewer'а. Повторный вызов — 400.
+        В ответе is_favorited=true — карточка обновляется без повторного GET.
+      operationId: addFavorite
+      security:
+        - tokenAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      responses:
+        '201':
+          description: Добавлено в избранное
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeOut'
+              example:
+                id: 7
+                name: Оливье классический
+                image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                  и майонез, посолите и аккуратно перемешайте.
+                cooking_time: 60
+                tags:
+                  - id: 2
+                    name: Обед
+                    slug: lunch
+                  - id: 3
+                    name: Ужин
+                    slug: dinner
+                author:
+                  id: 42
+                  username: anna_smirnova
+                  first_name: Анна
+                  last_name: Смирнова
+                  is_subscribed: true
+                  avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                ingredients:
+                  - id: 101
+                    name: Картофель
+                    measurement_unit: шт
+                    amount: 4
+                  - id: 102
+                    name: Морковь
+                    measurement_unit: шт
+                    amount: 2
+                  - id: 103
+                    name: Яйцо куриное
+                    measurement_unit: шт
+                    amount: 4
+                is_favorited: true
+                is_in_shopping_cart: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+        - Recipes
+      summary: Удалить из избранного
+      description: |
+        Снимает рецепт с избранного. Если рецепт не в избранном — 400.
+      operationId: removeFavorite
+      security:
+        - tokenAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      responses:
+        '204':
+          description: Удалено из избранного
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/recipes/{recipe_id}/get-link/:
+    get:
+      tags:
+        - Recipes
+      summary: Каноническая ссылка
+      description: |
+        Возвращает абсолютный URL канонической страницы рецепта:
+        {BASE_URL}/recipes/{recipe_id}/. Не bit.ly-шорт-линк. Открывается без
+        авторизации. Публичный эндпоинт (security: []).
+      operationId: getRecipeLink
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      responses:
+        '200':
+          description: Ссылка
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkOut'
+              example:
+                link: http://localhost/recipes/7/
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /api/v1/recipes/{recipe_id}/shopping_cart/:
+    post:
+      tags:
+        - Recipes
+      summary: Добавить в корзину
+      description: |
+        Кладёт рецепт в список покупок. Повторный вызов — 400.
+        В ответе is_in_shopping_cart=true — карточка обновляется без повторного GET.
+      operationId: addToShoppingCart
+      security:
+        - tokenAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      responses:
+        '201':
+          description: Добавлено в корзину
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeOut'
+              example:
+                id: 7
+                name: Оливье классический
+                image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                  и майонез, посолите и аккуратно перемешайте.
+                cooking_time: 60
+                tags:
+                  - id: 2
+                    name: Обед
+                    slug: lunch
+                  - id: 3
+                    name: Ужин
+                    slug: dinner
+                author:
+                  id: 42
+                  username: anna_smirnova
+                  first_name: Анна
+                  last_name: Смирнова
+                  is_subscribed: true
+                  avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                ingredients:
+                  - id: 101
+                    name: Картофель
+                    measurement_unit: шт
+                    amount: 4
+                  - id: 102
+                    name: Морковь
+                    measurement_unit: шт
+                    amount: 2
+                  - id: 103
+                    name: Яйцо куриное
+                    measurement_unit: шт
+                    amount: 4
+                is_favorited: false
+                is_in_shopping_cart: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags:
+        - Recipes
+      summary: Удалить из корзины
+      description: |
+        Убирает рецепт из списка покупок. Если рецепта там нет — 400.
+      operationId: removeFromShoppingCart
+      security:
+        - tokenAuth: []
+      parameters:
+        - $ref: '#/components/parameters/RecipeId'
+      responses:
+        '204':
+          description: Удалено из корзины
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/ingredients/:
+    get:
+      tags:
+        - Ingredients
+      summary: Справочник ингредиентов
+      description: |
+        Поиск по подстроке (icontains) в поле name. Если name не передан —
+        возвращаются все ингредиенты, по алфавиту. Публичный эндпоинт.
+      operationId: searchIngredients
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: name
+          in: query
+          required: false
+          description: Подстрока для поиска по name (icontains). Пусто — все.
+          schema:
+            type: string
+          example: капуста
+      responses:
+        '200':
+          description: DMR-пагинированный список ингредиентов
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIngredientOut'
+              example:
+                count: 12
+                num_pages: 2
+                per_page: 6
+                page:
+                  number: 1
+                  object_list:
+                    - id: 104
+                      name: Капуста белокочанная
+                      measurement_unit: кг
+                    - id: 101
+                      name: Картофель
+                      measurement_unit: шт
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+  /api/v1/tags/:
+    get:
+      tags:
+        - Tags
+      summary: Список тегов
+      description: |
+        Плоский массив (НЕ paginated). Публичный эндпоинт. Порядок — по id.
+      operationId: listTags
+      security: []
+      responses:
+        '200':
+          description: Плоский массив тегов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TagOut'
+              example:
+                - id: 1
+                  name: Завтрак
+                  slug: breakfast
+                - id: 2
+                  name: Обед
+                  slug: lunch
+                - id: 3
+                  name: Ужин
+                  slug: dinner
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+components:
+  securitySchemes:
+    tokenAuth:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: 'Значение: Token <auth_token>. Токен имеет ограниченный срок жизни (AUTH_TOKEN_TTL_DAYS,
+        по умолчанию 14 дней); истёкший токен ведёт себя как невалидный — 401.'
+  parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Номер страницы. По умолчанию 1.
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+      example: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Размер страницы. По умолчанию 6. Максимум 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 6
+      example: 6
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      description: Идентификатор пользователя (≥ 1).
+      schema:
+        type: integer
+        minimum: 1
+      example: 42
+    RecipeId:
+      name: recipe_id
+      in: path
+      required: true
+      description: Идентификатор рецепта (≥ 1).
+      schema:
+        type: integer
+        minimum: 1
+      example: 7
+  responses:
+    BadRequest:
+      description: Ошибка валидации (ErrorModel)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorModel'
+          examples:
+            size-limit-exceeded:
+              summary: Лимит размера файла (presign)
+              value:
+                detail:
+                  - msg: size_bytes 2097153 превышает лимит 2 MiB (2097152) для purpose=avatar.
+                    type: value_error
+                    loc:
+                      - size_bytes
+            object-missing-in-storage:
+              summary: Объекта нет в хранилище (HeadObject 404)
+              value:
+                detail:
+                  - msg: Файл по ключу avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png не найден в
+                      хранилище (HeadObject 404). Перезагрузите файл.
+                    type: value_error
+                    loc:
+                      - avatar_key
+            duplicate-ingredient:
+              summary: Дубликат ингредиента в рецепте
+              value:
+                detail:
+                  - msg: Ингредиент id=101 указан в ingredients более одного раза.
+                    type: value_error
+                    loc:
+                      - ingredients
+    Unauthorized:
+      description: Не авторизован (ErrorModel)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorModel'
+          examples:
+            invalid-token:
+              summary: Невалидный или отсутствующий токен
+              value:
+                detail:
+                  - msg: Недействительный или отсутствующий токен авторизации.
+                    type: authentication_error
+    Forbidden:
+      description: Нет прав (ErrorModel)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorModel'
+          examples:
+            foreign-key-prefix:
+              summary: Ключ принадлежит другому пользователю
+              value:
+                detail:
+                  - msg: Префикс ключа avatars/999/ не принадлежит текущему пользователю.
+                    type: permission_denied
+                    loc:
+                      - avatar_key
+    NotFound:
+      description: Не найдено (ErrorModel)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorModel'
+          examples:
+            recipe-not-found:
+              summary: Ресурс не найден
+              value:
+                detail:
+                  - msg: Не найдено.
+                    type: not_found
+    UnprocessableEntity:
+      description: |
+        Ответ не совпал с ResponseSpec (ErrorModel). Только dev/test; в проде
+        validate_responses=False, 422 не возвращается.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorModel'
+          examples:
+            response-spec-mismatch:
+              summary: Ответ не совпал с ResponseSpec (dev/test)
+              value:
+                detail:
+                  - msg: Ответ контроллера не совпал со схемой ResponseSpec.
+                    type: response_validation_error
+                    loc:
+                      - is_favorited
+    TooManyRequests:
+      description: Слишком много попыток (rate limit) — повторите позже
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorModel'
+  schemas:
+    ErrorDetail:
+      type: object
+      description: Один элемент массива detail в ErrorModel.
+      additionalProperties: false
+      required:
+        - msg
+        - type
+      properties:
+        msg:
+          type: string
+          example: size_bytes 2097153 превышает лимит 2 MiB (2097152).
+        type:
+          type: string
+          example: value_error
+        loc:
+          type: array
+          items:
+            type:
+              - string
+              - integer
+          example:
+            - size_bytes
+      examples:
+        - msg: size_bytes 2097153 превышает лимит 2 MiB (2097152).
+          type: value_error
+          loc:
+            - size_bytes
+    ErrorModel:
+      type: object
+      description: |
+        DMR-обёртка ошибки для 400/401/403/404/422. DRF-словаря
+        «поле → массив строк» и non_field_errors нет.
+      additionalProperties: false
+      required:
+        - detail
+      properties:
+        detail:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorDetail'
+          example:
+            - msg: size_bytes 2097153 превышает лимит 2 MiB (2097152) для purpose=avatar.
+              type: value_error
+              loc:
+                - size_bytes
+      examples:
+        - detail:
+            - msg: size_bytes 2097153 превышает лимит 2 MiB (2097152) для purpose=avatar.
+              type: value_error
+              loc:
+                - size_bytes
+    PaginatedIngredientOut:
+      type: object
+      description: DMR-пагинированный список ингредиентов.
+      additionalProperties: false
+      required:
+        - count
+        - num_pages
+        - per_page
+        - page
+      properties:
+        count:
+          type: integer
+          minimum: 0
+          example: 12
+        num_pages:
+          type: integer
+          minimum: 0
+          example: 2
+        per_page:
+          type: integer
+          minimum: 0
+          example: 6
+        page:
+          type: object
+          additionalProperties: false
+          required:
+            - number
+            - object_list
+          properties:
+            number:
+              type: integer
+              minimum: 0
+              example: 1
+            object_list:
+              type: array
+              items:
+                $ref: '#/components/schemas/IngredientOut'
+              example:
+                - id: 104
+                  name: Капуста белокочанная
+                  measurement_unit: кг
+                - id: 101
+                  name: Картофель
+                  measurement_unit: шт
+          example:
+            number: 1
+            object_list:
+              - id: 104
+                name: Капуста белокочанная
+                measurement_unit: кг
+              - id: 101
+                name: Картофель
+                measurement_unit: шт
+      examples:
+        - count: 12
+          num_pages: 2
+          per_page: 6
+          page:
+            number: 1
+            object_list:
+              - id: 104
+                name: Капуста белокочанная
+                measurement_unit: кг
+              - id: 101
+                name: Картофель
+                measurement_unit: шт
+    PaginatedRecipeOut:
+      type: object
+      description: DMR-пагинированный список рецептов.
+      additionalProperties: false
+      required:
+        - count
+        - num_pages
+        - per_page
+        - page
+      properties:
+        count:
+          type: integer
+          minimum: 0
+          example: 21
+        num_pages:
+          type: integer
+          minimum: 0
+          example: 4
+        per_page:
+          type: integer
+          minimum: 0
+          example: 6
+        page:
+          type: object
+          additionalProperties: false
+          required:
+            - number
+            - object_list
+          properties:
+            number:
+              type: integer
+              minimum: 0
+              example: 1
+            object_list:
+              type: array
+              items:
+                $ref: '#/components/schemas/RecipeOut'
+              example:
+                - id: 7
+                  name: Оливье классический
+                  image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                  text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                    и майонез, посолите и аккуратно перемешайте.
+                  cooking_time: 60
+                  tags:
+                    - id: 2
+                      name: Обед
+                      slug: lunch
+                    - id: 3
+                      name: Ужин
+                      slug: dinner
+                  author:
+                    id: 42
+                    username: anna_smirnova
+                    first_name: Анна
+                    last_name: Смирнова
+                    is_subscribed: true
+                    avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                  ingredients:
+                    - id: 101
+                      name: Картофель
+                      measurement_unit: шт
+                      amount: 4
+                    - id: 102
+                      name: Морковь
+                      measurement_unit: шт
+                      amount: 2
+                    - id: 103
+                      name: Яйцо куриное
+                      measurement_unit: шт
+                      amount: 4
+                  is_favorited: false
+                  is_in_shopping_cart: false
+          example:
+            number: 1
+            object_list:
+              - id: 7
+                name: Оливье классический
+                image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                  и майонез, посолите и аккуратно перемешайте.
+                cooking_time: 60
+                tags:
+                  - id: 2
+                    name: Обед
+                    slug: lunch
+                  - id: 3
+                    name: Ужин
+                    slug: dinner
+                author:
+                  id: 42
+                  username: anna_smirnova
+                  first_name: Анна
+                  last_name: Смирнова
+                  is_subscribed: true
+                  avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                ingredients:
+                  - id: 101
+                    name: Картофель
+                    measurement_unit: шт
+                    amount: 4
+                  - id: 102
+                    name: Морковь
+                    measurement_unit: шт
+                    amount: 2
+                  - id: 103
+                    name: Яйцо куриное
+                    measurement_unit: шт
+                    amount: 4
+                is_favorited: false
+                is_in_shopping_cart: false
+      examples:
+        - count: 21
+          num_pages: 4
+          per_page: 6
+          page:
+            number: 1
+            object_list:
+              - id: 7
+                name: Оливье классический
+                image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                  и майонез, посолите и аккуратно перемешайте.
+                cooking_time: 60
+                tags:
+                  - id: 2
+                    name: Обед
+                    slug: lunch
+                  - id: 3
+                    name: Ужин
+                    slug: dinner
+                author:
+                  id: 42
+                  username: anna_smirnova
+                  first_name: Анна
+                  last_name: Смирнова
+                  is_subscribed: true
+                  avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                ingredients:
+                  - id: 101
+                    name: Картофель
+                    measurement_unit: шт
+                    amount: 4
+                  - id: 102
+                    name: Морковь
+                    measurement_unit: шт
+                    amount: 2
+                  - id: 103
+                    name: Яйцо куриное
+                    measurement_unit: шт
+                    amount: 4
+                is_favorited: false
+                is_in_shopping_cart: false
+    PaginatedUserPublicOut:
+      type: object
+      description: DMR-пагинированный список пользователей.
+      additionalProperties: false
+      required:
+        - count
+        - num_pages
+        - per_page
+        - page
+      properties:
+        count:
+          type: integer
+          minimum: 0
+          example: 12
+        num_pages:
+          type: integer
+          minimum: 0
+          example: 2
+        per_page:
+          type: integer
+          minimum: 0
+          example: 6
+        page:
+          type: object
+          additionalProperties: false
+          required:
+            - number
+            - object_list
+          properties:
+            number:
+              type: integer
+              minimum: 0
+              example: 1
+            object_list:
+              type: array
+              items:
+                $ref: '#/components/schemas/UserPublicOut'
+              example:
+                - id: 42
+                  username: anna_smirnova
+                  first_name: Анна
+                  last_name: Смирнова
+                  is_subscribed: true
+                  avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                - id: 3
+                  username: ivan_petrov
+                  first_name: Иван
+                  last_name: Петров
+                  is_subscribed: false
+                  avatar: null
+          example:
+            number: 1
+            object_list:
+              - id: 42
+                username: anna_smirnova
+                first_name: Анна
+                last_name: Смирнова
+                is_subscribed: true
+                avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+              - id: 3
+                username: ivan_petrov
+                first_name: Иван
+                last_name: Петров
+                is_subscribed: false
+                avatar: null
+      examples:
+        - count: 12
+          num_pages: 2
+          per_page: 6
+          page:
+            number: 1
+            object_list:
+              - id: 42
+                username: anna_smirnova
+                first_name: Анна
+                last_name: Смирнова
+                is_subscribed: true
+                avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+              - id: 3
+                username: ivan_petrov
+                first_name: Иван
+                last_name: Петров
+                is_subscribed: false
+                avatar: null
+    PaginatedUserWithRecipesPublicOut:
+      type: object
+      description: DMR-пагинированный список подписок с рецептами авторов.
+      additionalProperties: false
+      required:
+        - count
+        - num_pages
+        - per_page
+        - page
+      properties:
+        count:
+          type: integer
+          minimum: 0
+          example: 5
+        num_pages:
+          type: integer
+          minimum: 0
+          example: 1
+        per_page:
+          type: integer
+          minimum: 0
+          example: 6
+        page:
+          type: object
+          additionalProperties: false
+          required:
+            - number
+            - object_list
+          properties:
+            number:
+              type: integer
+              minimum: 0
+              example: 1
+            object_list:
+              type: array
+              items:
+                $ref: '#/components/schemas/UserWithRecipesPublicOut'
+              example:
+                - id: 42
+                  username: anna_smirnova
+                  first_name: Анна
+                  last_name: Смирнова
+                  is_subscribed: true
+                  avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                  recipes:
+                    - id: 7
+                      name: Оливье классический
+                      image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                      cooking_time: 60
+                    - id: 11
+                      name: Борщ украинский
+                      image: https://storage.example.com/recipes/42/2c3d4e5f-6a7b-4c8d-9e0f-3a4b5c6d7e8f.png
+                      cooking_time: 90
+                    - id: 15
+                      name: Паста карбонара
+                      image: https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg
+                      cooking_time: 40
+                  recipes_count: 8
+          example:
+            number: 1
+            object_list:
+              - id: 42
+                username: anna_smirnova
+                first_name: Анна
+                last_name: Смирнова
+                is_subscribed: true
+                avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                recipes:
+                  - id: 7
+                    name: Оливье классический
+                    image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                    cooking_time: 60
+                  - id: 11
+                    name: Борщ украинский
+                    image: https://storage.example.com/recipes/42/2c3d4e5f-6a7b-4c8d-9e0f-3a4b5c6d7e8f.png
+                    cooking_time: 90
+                  - id: 15
+                    name: Паста карбонара
+                    image: https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg
+                    cooking_time: 40
+                recipes_count: 8
+      examples:
+        - count: 5
+          num_pages: 1
+          per_page: 6
+          page:
+            number: 1
+            object_list:
+              - id: 42
+                username: anna_smirnova
+                first_name: Анна
+                last_name: Смирнова
+                is_subscribed: true
+                avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+                recipes:
+                  - id: 7
+                    name: Оливье классический
+                    image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                    cooking_time: 60
+                  - id: 11
+                    name: Борщ украинский
+                    image: https://storage.example.com/recipes/42/2c3d4e5f-6a7b-4c8d-9e0f-3a4b5c6d7e8f.png
+                    cooking_time: 90
+                  - id: 15
+                    name: Паста карбонара
+                    image: https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg
+                    cooking_time: 40
+                recipes_count: 8
+    LinkOut:
+      type: object
+      description: Канонический URL страницы рецепта.
+      additionalProperties: false
+      required:
+        - link
+      properties:
+        link:
+          type: string
+          format: uri
+          description: |-
+            Абсолютный URL канонической страницы рецепта:
+            {BASE_URL}/recipes/{recipe_id}/. Не bit.ly-шорт-линк.
+            Открывается без авторизации.
+          example: http://localhost/recipes/7/
+      examples:
+        - link: http://localhost/recipes/7/
+    LoginIn:
+      type: object
+      description: Email и пароль для входа.
+      additionalProperties: false
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: ivan@example.com
+        password:
+          type: string
+          format: password
+          example: parol_1234
+      examples:
+        - email: ivan@example.com
+          password: parol_1234
+    TokenLoginOut:
+      type: object
+      description: Токен, выданный после успешного входа.
+      additionalProperties: false
+      required:
+        - auth_token
+      properties:
+        auth_token:
+          type: string
+          example: my-example-token-1234567890abcdef
+      examples:
+        - auth_token: my-example-token-1234567890abcdef
+    UserCreateIn:
+      type: object
+      description: Данные регистрации — email, пароль, username, имя, фамилия.
+      additionalProperties: false
+      required:
+        - email
+        - password
+        - username
+        - first_name
+        - last_name
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: ivan@example.com
+        password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+          example: parol_1234
+        username:
+          type: string
+          minLength: 1
+          maxLength: 150
+          pattern: ^[\w.@+-]+$
+          example: ivan_petrov
+        first_name:
+          type: string
+          maxLength: 150
+          example: Иван
+        last_name:
+          type: string
+          maxLength: 150
+          example: Петров
+      examples:
+        - email: ivan@example.com
+          password: parol_1234
+          username: ivan_petrov
+          first_name: Иван
+          last_name: Петров
+    PasswordChangeIn:
+      type: object
+      description: Смена пароля — текущий и новый.
+      additionalProperties: false
+      required:
+        - current_password
+        - new_password
+      properties:
+        current_password:
+          type: string
+          format: password
+          example: parol_1234
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+          maxLength: 128
+          example: parol_5678
+      examples:
+        - current_password: parol_1234
+          new_password: parol_5678
+    ResetPasswordIn:
+      type: object
+      description: Email для запроса сброса пароля (no-op без SMTP).
+      additionalProperties: false
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: ivan@example.com
+      examples:
+        - email: ivan@example.com
+    AvatarIn:
+      type: object
+      description: Запрос на обновление аватара по object_key из presign.
+      additionalProperties: false
+      required:
+        - avatar_key
+      properties:
+        avatar_key:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^avatars/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif)$
+          description: |
+            object_key из POST /api/uploads/presign/ (purpose=avatar).
+            Префикс avatars/{user_id}/ проверяется на бэке: чужой префикс → 403.
+            HeadObject: нет объекта → 400, ErrorDetail.loc = ["avatar_key"].
+          example: avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png
+      examples:
+        - avatar_key: avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png
+    UserPublicOut:
+      type: object
+      description: Публичный профиль (без email). Используется в author рецепта и списках.
+      additionalProperties: false
+      required:
+        - id
+        - username
+        - first_name
+        - last_name
+        - is_subscribed
+        - avatar
+      properties:
+        id:
+          type: integer
+          example: 42
+        username:
+          type: string
+          example: anna_smirnova
+        first_name:
+          type: string
+          example: Анна
+        last_name:
+          type: string
+          example: Смирнова
+        is_subscribed:
+          type: boolean
+          description: |
+            Подписан ли текущий viewer на этого пользователя. Для анонима —
+            false. Для собственного профиля — false всегда (нельзя подписаться
+            на себя).
+          example: true
+        avatar:
+          type:
+            - string
+            - 'null'
+          format: uri
+          example: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+      examples:
+        - id: 42
+          username: anna_smirnova
+          first_name: Анна
+          last_name: Смирнова
+          is_subscribed: true
+          avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+    UserPrivateOut:
+      type: object
+      description: |
+        Приватный профиль (с email). Только для /api/users/me/, registerUser
+        и updateAvatar.
+      additionalProperties: false
+      required:
+        - id
+        - email
+        - username
+        - first_name
+        - last_name
+        - is_subscribed
+        - avatar
+      properties:
+        id:
+          type: integer
+          example: 42
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: anna@example.com
+        username:
+          type: string
+          example: anna_smirnova
+        first_name:
+          type: string
+          example: Анна
+        last_name:
+          type: string
+          example: Смирнова
+        is_subscribed:
+          type: boolean
+          description: |
+            Для собственного профиля (/api/users/me/) всегда false — нельзя
+            подписаться на себя.
+          example: false
+        avatar:
+          type:
+            - string
+            - 'null'
+          format: uri
+          example: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+      examples:
+        - id: 42
+          email: anna@example.com
+          username: anna_smirnova
+          first_name: Анна
+          last_name: Смирнова
+          is_subscribed: false
+          avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+    UserWithRecipesPublicOut:
+      type: object
+      description: Автор с первыми recipes_limit рецептами.
+      additionalProperties: false
+      required:
+        - id
+        - username
+        - first_name
+        - last_name
+        - is_subscribed
+        - avatar
+        - recipes
+        - recipes_count
+      properties:
+        id:
+          type: integer
+          example: 42
+        username:
+          type: string
+          example: anna_smirnova
+        first_name:
+          type: string
+          example: Анна
+        last_name:
+          type: string
+          example: Смирнова
+        is_subscribed:
+          type: boolean
+          description: |
+            В ответах subscribe/listSubscriptions всегда true (подписан).
+          example: true
+        avatar:
+          type:
+            - string
+            - 'null'
+          format: uri
+          example: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+        recipes:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecipeShortOut'
+          description: Первые recipes_limit рецептов автора (может быть пусто).
+          example:
+            - id: 7
+              name: Оливье классический
+              image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+              cooking_time: 60
+            - id: 11
+              name: Борщ украинский
+              image: https://storage.example.com/recipes/42/2c3d4e5f-6a7b-4c8d-9e0f-3a4b5c6d7e8f.png
+              cooking_time: 90
+            - id: 15
+              name: Паста карбонара
+              image: https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg
+              cooking_time: 40
+        recipes_count:
+          type: integer
+          minimum: 0
+          description: |
+            ОБЩЕЕ число рецептов автора, не ограниченное recipes_limit.
+          example: 8
+      examples:
+        - id: 42
+          username: anna_smirnova
+          first_name: Анна
+          last_name: Смирнова
+          is_subscribed: true
+          avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+          recipes:
+            - id: 7
+              name: Оливье классический
+              image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+              cooking_time: 60
+            - id: 11
+              name: Борщ украинский
+              image: https://storage.example.com/recipes/42/2c3d4e5f-6a7b-4c8d-9e0f-3a4b5c6d7e8f.png
+              cooking_time: 90
+            - id: 15
+              name: Паста карбонара
+              image: https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg
+              cooking_time: 40
+          recipes_count: 8
+    TagOut:
+      type: object
+      description: Тег рецепта.
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - slug
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Завтрак
+        slug:
+          type: string
+          example: breakfast
+      examples:
+        - id: 1
+          name: Завтрак
+          slug: breakfast
+    IngredientOut:
+      type: object
+      description: Ингредиент справочника.
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - measurement_unit
+      properties:
+        id:
+          type: integer
+          example: 101
+        name:
+          type: string
+          example: Картофель
+        measurement_unit:
+          type: string
+          example: шт
+      examples:
+        - id: 101
+          name: Картофель
+          measurement_unit: шт
+    RecipeIngredientInput:
+      type: object
+      description: Ингредиент в теле запроса (id, amount).
+      additionalProperties: false
+      required:
+        - id
+        - amount
+      properties:
+        id:
+          type: integer
+          minimum: 1
+          description: |
+            id ИНГРЕДИЕНТА (не recipe_ingredient). Дубликаты id в ingredients → 400.
+          example: 101
+        amount:
+          type: integer
+          minimum: 1
+          example: 4
+      examples:
+        - id: 101
+          amount: 4
+    RecipeIngredientOut:
+      type: object
+      description: Ингредиент в ответе (с name и measurement_unit).
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - measurement_unit
+        - amount
+      properties:
+        id:
+          type: integer
+          description: id ИНГРЕДИЕНТА (не recipe_ingredient).
+          example: 101
+        name:
+          type: string
+          example: Картофель
+        measurement_unit:
+          type: string
+          example: шт
+        amount:
+          type: integer
+          minimum: 1
+          example: 4
+      examples:
+        - id: 101
+          name: Картофель
+          measurement_unit: шт
+          amount: 4
+    RecipeShortOut:
+      type: object
+      additionalProperties: false
+      description: |
+        Компактная форма рецепта для списков (подписки, recipes_limit).
+        НЕ содержит is_favorited/is_in_shopping_cart и не содержит ingredients/text.
+        Для отображения состояния карточки фронт делает отдельный запрос к
+        GET /api/recipes/{recipe_id}/.
+      required:
+        - id
+        - name
+        - image
+        - cooking_time
+      properties:
+        id:
+          type: integer
+          example: 7
+        name:
+          type: string
+          example: Оливье классический
+        image:
+          type: string
+          format: uri
+          example: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+        cooking_time:
+          type: integer
+          minimum: 1
+          example: 60
+      examples:
+        - id: 7
+          name: Оливье классический
+          image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+          cooking_time: 60
+    RecipeOut:
+      type: object
+      description: Полное представление рецепта.
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - image
+        - text
+        - cooking_time
+        - tags
+        - author
+        - ingredients
+        - is_favorited
+        - is_in_shopping_cart
+      properties:
+        id:
+          type: integer
+          example: 7
+        name:
+          type: string
+          example: Оливье классический
+        image:
+          type: string
+          format: uri
+          example: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+        text:
+          type: string
+          example: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез,
+            посолите и аккуратно перемешайте.
+        cooking_time:
+          type: integer
+          minimum: 1
+          example: 60
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/TagOut'
+          example:
+            - id: 2
+              name: Обед
+              slug: lunch
+            - id: 3
+              name: Ужин
+              slug: dinner
+        author:
+          $ref: '#/components/schemas/UserPublicOut'
+        ingredients:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecipeIngredientOut'
+          example:
+            - id: 101
+              name: Картофель
+              measurement_unit: шт
+              amount: 4
+            - id: 102
+              name: Морковь
+              measurement_unit: шт
+              amount: 2
+            - id: 103
+              name: Яйцо куриное
+              measurement_unit: шт
+              amount: 4
+        is_favorited:
+          type: boolean
+          description: |
+            В ответе addFavorite всегда true (только что добавили).
+          example: false
+        is_in_shopping_cart:
+          type: boolean
+          description: |
+            В ответе addToShoppingCart всегда true (только что добавили).
+          example: false
+      examples:
+        - id: 7
+          name: Оливье классический
+          image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+          text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез,
+            посолите и аккуратно перемешайте.
+          cooking_time: 60
+          tags:
+            - id: 2
+              name: Обед
+              slug: lunch
+            - id: 3
+              name: Ужин
+              slug: dinner
+          author:
+            id: 42
+            username: anna_smirnova
+            first_name: Анна
+            last_name: Смирнова
+            is_subscribed: true
+            avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+          ingredients:
+            - id: 101
+              name: Картофель
+              measurement_unit: шт
+              amount: 4
+            - id: 102
+              name: Морковь
+              measurement_unit: шт
+              amount: 2
+            - id: 103
+              name: Яйцо куриное
+              measurement_unit: шт
+              amount: 4
+          is_favorited: false
+          is_in_shopping_cart: false
+    RecipeCreateIn:
+      type: object
+      description: Данные для создания рецепта.
+      additionalProperties: false
+      required:
+        - name
+        - image_key
+        - tags
+        - cooking_time
+        - text
+        - ingredients
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Оливье классический
+        image_key:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^recipes/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif)$
+          description: |
+            object_key из POST /api/uploads/presign/ (purpose=recipe_image).
+            Префикс recipes/{user_id}/ проверяется на бэке: чужой префикс → 403.
+            HeadObject: нет объекта → 400, ErrorDetail.loc = ["image_key"].
+          example: recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+        tags:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            pattern: ^[a-z0-9-]+$
+          description: |
+            Список slug'ов тегов. uniqueItems — документация; msgspec не умеет
+            констрейнт, проверку дубликатов делает сервис.
+          example:
+            - lunch
+            - dinner
+        cooking_time:
+          type: integer
+          minimum: 1
+          example: 60
+        text:
+          type: string
+          minLength: 1
+          description: Текст рецепта. Верхняя граница длины не задана (TextField в модели).
+          example: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез,
+            посолите и аккуратно перемешайте.
+        ingredients:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/RecipeIngredientInput'
+          description: |
+            Дубликаты id в ingredients → 400 (уникальность пары
+            (recipe, ingredient) в модели). Проверяется на бэке.
+          example:
+            - id: 101
+              amount: 4
+            - id: 102
+              amount: 2
+            - id: 103
+              amount: 4
+      examples:
+        - name: Оливье классический
+          image_key: recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+          tags:
+            - lunch
+            - dinner
+          cooking_time: 60
+          text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез,
+            посолите и аккуратно перемешайте.
+          ingredients:
+            - id: 101
+              amount: 4
+            - id: 102
+              amount: 2
+            - id: 103
+              amount: 4
+    RecipeUpdateIn:
+      type: object
+      additionalProperties: false
+      description: |
+        PATCH: только переданные поля. null-значения запрещены (nullable не
+        указан) — чтобы «очистить» поле, просто не включайте его в JSON.
+        Пустой `{}` — no-op, возвращает текущий рецепт.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          example: Оливье классический по-домашнему
+        image_key:
+          type: string
+          minLength: 1
+          maxLength: 100
+          pattern: ^recipes/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif)$
+          description: Optional. Если не передан — картинка не меняется.
+          example: recipes/42/3d4e5f6a-7b8c-4d9e-af01-4b5c6d7e8f9a.jpg
+        tags:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items:
+            type: string
+            minLength: 1
+            pattern: ^[a-z0-9-]+$
+          example:
+            - lunch
+        cooking_time:
+          type: integer
+          minimum: 1
+          example: 45
+        text:
+          type: string
+          minLength: 1
+          description: Текст рецепта. Если не передан — не меняется.
+          example: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез,
+            посолите и аккуратно перемешайте.
+        ingredients:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/RecipeIngredientInput'
+          description: Дубликаты id в ingredients → 400.
+          example:
+            - id: 101
+              amount: 4
+            - id: 102
+              amount: 2
+            - id: 103
+              amount: 4
+      examples:
+        - name: Оливье классический по-домашнему
+          cooking_time: 45
+          tags:
+            - lunch
+    PresignUploadIn:
+      type: object
+      description: Запрос presigned PUT URL для загрузки файла.
+      additionalProperties: false
+      required:
+        - purpose
+        - content_type
+        - size_bytes
+      properties:
+        purpose:
+          type: string
+          enum:
+            - recipe_image
+            - avatar
+          example: recipe_image
+        content_type:
+          type: string
+          enum:
+            - image/png
+            - image/jpeg
+            - image/webp
+            - image/gif
+          description: |
+            Значение используется как Content-Type при PUT на upload_url (шаг 2
+            presigned-флоу) — должно совпадать, иначе SigV4-подпись не сойдётся.
+          example: image/jpeg
+        size_bytes:
+          type: integer
+          minimum: 1
+          maximum: 10485760
+          description: |
+            Общий максимум 10 MiB. Per-purpose лимиты: avatar ≤ 2 MiB,
+            recipe_image ≤ 10 MiB. При превышении → 400
+            (ErrorDetail.loc = ["size_bytes"]).
+          example: 245760
+      examples:
+        - purpose: recipe_image
+          content_type: image/jpeg
+          size_bytes: 245760
+    PresignUploadOut:
+      type: object
+      description: Presigned URL и метаданные объекта.
+      additionalProperties: false
+      required:
+        - upload_url
+        - object_key
+        - public_url
+        - expires_in
+      properties:
+        upload_url:
+          type: string
+          format: uri
+          description: |
+            SigV4-presigned PUT URL. Клиент делает PUT файла на этот URL:
+            - метод PUT (не POST/GET);
+            - Content-Type = content_type из запроса presign (шаг 1);
+            - БЕЗ заголовка Authorization (подпись уже в URL; лишний
+              Authorization → 403 от хранилища);
+            - body — бинарное содержимое файла.
+            После успешного PUT (2xx) клиент передаёт object_key как
+            image_key / avatar_key.
+          example: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=foodgram%2F20261224%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261224T120000Z&X-Amz-Expires=300&X-Amz-SignedHeaders=content-type%3Bhost&X-Amz-Signature=5f3eb8d1c2a49b067e8d1f0a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e
+        object_key:
+          type: string
+          minLength: 1
+          pattern: ^(recipes|avatars)/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif)$
+          description: |
+            {prefix}/{user_id}/{uuid}.{ext}, prefix ∈ {recipes, avatars},
+            user_id ≥ 1. Передаётся в API как image_key / avatar_key.
+          example: recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+        public_url:
+          type: string
+          format: uri
+          description: |
+            {storage_public_host}/{object_key}. Клиент не конструирует URL сам —
+            только берёт из ответа presign или из RecipeOut.image / UserOut.avatar.
+          example: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+        expires_in:
+          type: integer
+          minimum: 60
+          maximum: 3600
+          default: 300
+          description: |
+            Время жизни подписи в секундах. По умолчанию 300 (5 минут).
+            Минимум 60 (1 минута), максимум 3600 (1 час).
+          example: 300
+      examples:
+        - upload_url: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=foodgram%2F20261224%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261224T120000Z&X-Amz-Expires=300&X-Amz-SignedHeaders=content-type%3Bhost&X-Amz-Signature=5f3eb8d1c2a49b067e8d1f0a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e
+          object_key: recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+          public_url: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+          expires_in: 300

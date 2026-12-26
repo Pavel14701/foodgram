@@ -1,0 +1,31 @@
+// Цвета
+$color-black: #000000;
+$color-white: #ffffff;
+$color-muted: #a0a0a0;
+$color-border: #efefef;
+$color-error: #ff3b30;
+$color-accent: #4a61dd;
+$color-badge: #ff8413;
+$color-star: #f9a62b;
+$color-text-secondary: #858383;
+$color-text-tertiary: #8a8a8a;
+$color-surface: #ffffff;
+$color-overlay: rgba(0, 0, 0, 0.1);
+
+// Типографика
+$font-display: "SF Pro Display", sans-serif;
+$font-accent: "Raleway", Helvetica, Arial, sans-serif;
+$font-mono: source-code-pro, Menlo, Monaco, Consolas, "Courier New", monospace;
+
+// Радиусы
+$radius-sm: 8px;
+$radius-md: 10px;
+$radius-lg: 20px;
+$radius-pill: 30px;
+$radius-round: 100%;
+
+// Брейкпоинты
+$bp-mobile: 610px;
+$bp-small: 730px;
+$bp-tablet: 770px;
+$bp-form: 820px;

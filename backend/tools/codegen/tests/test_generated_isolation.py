@@ -1,0 +1,244 @@
+"""Guard-тест изоляции сгенерированного слоя (контракт ↔ домен).
+
+Сгенерированный слой — только HTTP-контракт (DTO, контроллеры, urls,
+auth-синглтоны). Он обязан быть строго изолирован от БД (моделей) и
+доменной логики (logic.py приложений): единственный разрешённый способ
+взаимодействия с доменом — Port-протоколы через RUNTIME.resolve.
+
+Правила:
+
+- строгие файлы (controllers/contracts/schemas/urls/auth и прочие без
+  специальных оправданий) импортируют только: сгенерированных соседей
+  (api.generated.*), dmr*, msgspec/typing/stdlib-примитивы, а
+  urls.py — ещё и django.urls (роутинг). Любой другой импорт — ошибка;
+- seams (runtime/actor/middleware) — документированные авторские швы:
+  runtime.py сводит контейнер DI, token-auth и рендереры; ему разрешён
+  РОВНО ОДИН импорт моделей — ``from foodgram.models import AuthToken``
+  (резолюция токена — авторизационный клей, не бизнес-логика), и он
+  зашит в белый список явно: второй импорт моделей уронит тест;
+- контроллеры резолвят сервисы ТОЛЬКО под Port-протоколами
+  (``RUNTIME.resolve(*ServicePort)``): concrete-классы и модули logic
+  им не видны.
+
+Тест — чистый AST-скан (Django не нужен): читает src/api/generated
+боевого дерева через BACKEND_ROOT из dmr_codegen.foodgram.entry.
+"""
+
+import ast
+
+from dmr_codegen.foodgram.entry import BACKEND_ROOT
+
+GENERATED_DIR = BACKEND_ROOT / "src" / "api" / "generated"
+
+#: Импорт моделей, разрешённый в runtime.py: (модуль, {имена}).
+#: TokenAuth резолвит пользователя по «сырому» ключу через AuthToken —
+#: это авторизационный клей транспортного слоя, не доменная логика;
+#: поэтому единственное исключение зашито явно и поимённо.
+ALLOWED_MODEL_IMPORTS: dict[str, frozenset[str]] = {
+    "foodgram.models": frozenset({"AuthToken"}),
+}
+
+#: Строгие файлы: белый список корней импортов (префикс модуля).
+#: Ничего сверх списка — ошибка; модели (*.models), logic (*.logic),
+#: django.db и внутренности доменных приложений (recipes.*, cart.*)
+#: попадают под запрет автоматически.
+STRICT_ALLOWED_ROOTS: frozenset[str] = frozenset(
+    {
+        "api.generated",  # сгенерированные соседи
+        "dmr",  # каркас django-modern-rest (dmr, dmr.*)
+        "msgspec",
+        "typing",
+        "http",
+    },
+)
+
+#: urls.py: дополнительно разрешён роутинг Django.
+URLS_ALLOWED_ROOTS = STRICT_ALLOWED_ROOTS | {"django.urls"}
+
+#: Швы аутентификации/инфраструктуры: файл → белый список корней.
+SEAM_ALLOWED_ROOTS: dict[str, frozenset[str]] = {
+    # Actor-структуры — чистые данные.
+    "actor.py": frozenset({"msgspec", "typing"}),
+    # Middleware — только http-объекты Django и рантайм-соседи.
+    "middleware.py": frozenset(
+        {"collections.abc", "django.http", "api.generated"},
+    ),
+    # runtime.py — документированный шов: DI-контейнер + token-auth +
+    # рендереры (+ ровно один импорт модели, см. ALLOWED_MODEL_IMPORTS).
+    "runtime.py": frozenset(
+        {
+            "typing",
+            "api.generated",
+            "api.renderers",
+            "api.token_auth",
+            "foodgram.infra.auth",
+            "foodgram.infra.di",
+        },
+    ),
+}
+
+STRICT_FILES: tuple[str, ...] = (
+    # реестры binary/webhooks эмитятся только при наличии разделов в спеке
+    "controllers.py",
+    "contracts.py",
+    "schemas.py",
+    "urls.py",
+    "auth.py",
+)
+
+
+def _module_roots(tree: ast.Module) -> list[tuple[str, int]]:
+    """Абсолютные импорты файла: (модуль-корень, строка).
+
+    ImportFrom уровня > 0 (относительные импорты) — нарушение сразу:
+    сгенерированный код их не использует.
+    """
+    found: list[tuple[str, int]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                found.append((alias.name, node.lineno))
+        elif isinstance(node, ast.ImportFrom):
+            if node.level > 0 or node.module is None:
+                continue  # относительный импорт ловится отдельным тестом
+            found.append((node.module, node.lineno))
+    return found
+
+
+def _violates(module: str, allowed_roots: frozenset[str]) -> bool:
+    """Модуль вне белого списка: ни один разрешённый корень — префикс."""
+    return not any(
+        module == root or module.startswith(f"{root}.")
+        for root in allowed_roots
+    )
+
+
+def _category_hint(module: str) -> str:
+    """Подсказка, какая именно граница нарушена (для сообщения)."""
+    tail = module.rsplit(".", 1)[-1]
+    if tail == "models":
+        return " (импорт моделей домена — запрещён)"
+    if tail == "logic":
+        return " (импорт доменной логики — запрещён)"
+    if module == "django.db" or module.startswith("django.db."):
+        return " (django.db — слой БД — запрещён)"
+    if module.startswith(("recipes", "cart")):
+        return " (внутренности доменного приложения — запрещены)"
+    return ""
+
+
+def _assert_whitelist(
+    file_name: str,
+    allowed: frozenset[str],
+    *,
+    exempt_models: bool = False,
+) -> None:
+    """Все абсолютные импорты файла — в белом списке корней.
+
+    ``exempt_models=True`` — только для шва runtime.py: импорты
+    ``*.models`` пропускаются здесь, потому что их содержимое поимённо
+    закрепляет отдельная проверка (_assert_runtime_model_imports).
+    Для всех остальных файлов exempt_models=False: любой импорт моделей
+    нарушает белый список и падает с подсказкой про границу.
+    """
+    tree = ast.parse((GENERATED_DIR / file_name).read_text(encoding="utf-8"))
+    bad = [
+        (module, lineno)
+        for module, lineno in _module_roots(tree)
+        if not (exempt_models and module.rsplit(".", 1)[-1] == "models")
+        and _violates(module, allowed)
+    ]
+    assert not bad, (
+        f"{file_name}: сгенерированный слой изолирован от домена, "
+        "импорты вне белого списка: "
+        + "; ".join(f"строка {n}: {m}{_category_hint(m)}" for m, n in bad)
+    )
+
+
+def _assert_runtime_model_imports() -> None:
+    """runtime.py: ровно один импорт моделей — из белого списка.
+
+    Модули *.models встречаются только в разрешённой паре
+    (foodgram.models → AuthToken); имена сверх пары или другой модуль
+    моделей — регрессия изоляции.
+    """
+    tree = ast.parse(
+        (GENERATED_DIR / "runtime.py").read_text(encoding="utf-8"),
+    )
+    seen: dict[str, set[str]] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and (
+            node.level == 0
+            and node.module is not None
+            and node.module.rsplit(".", 1)[-1] == "models"
+        ):
+            seen.setdefault(node.module, set()).update(
+                alias.name for alias in node.names
+            )
+    assert seen == ALLOWED_MODEL_IMPORTS, (
+        "runtime.py: импорт моделей отклонился от whitelisted "
+        f"{ALLOWED_MODEL_IMPORTS}: найдено {seen} — авторизационный шов "
+        "имеет право видеть только AuthToken, доменные модели ему "
+        "не видны"
+    )
+
+
+def _assert_controllers_resolve_ports_only() -> None:
+    """Контроллеры получают сервисы только под Port-протоколами."""
+    tree = ast.parse(
+        (GENERATED_DIR / "controllers.py").read_text(encoding="utf-8"),
+    )
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not (
+            isinstance(func, ast.Attribute)
+            and func.attr == "resolve"
+            and isinstance(func.value, ast.Name)
+            and func.value.id == "RUNTIME"
+        ):
+            continue
+        assert len(node.args) == 1 and isinstance(
+            node.args[0],
+            ast.Name,
+        ), (
+            f"controllers.py, строка {node.lineno}: resolve должен "
+            "получать одно имя Port-протокола"
+        )
+        port_name = node.args[0].id
+        assert port_name.endswith("Port"), (
+            f"controllers.py, строка {node.lineno}: сервис резолвится "
+            f"вне Port-протокола: {port_name} — доменные классы и "
+            "logic-модулы контроллерам не видны"
+        )
+
+
+def _assert_no_relative_imports() -> None:
+    """Сгенерированный код не использует относительные импорты."""
+    for file_path in sorted(GENERATED_DIR.glob("*.py")):
+        tree = ast.parse(file_path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            assert not (isinstance(node, ast.ImportFrom) and node.level > 0), (
+                f"{file_path.name}, строка {node.lineno}: относительный "
+                "импорт в сгенерированном коде запрещён"
+            )
+
+
+def test_generated_layer_isolated_from_domain() -> None:
+    """Сгенерированный слой не знает ни моделей, ни logic-модулей."""
+    assert GENERATED_DIR.is_dir(), (
+        f"нет каталога сгенерированного слоя: {GENERATED_DIR}"
+    )
+    for file_name in STRICT_FILES:
+        allowed = (
+            URLS_ALLOWED_ROOTS
+            if file_name == "urls.py"
+            else (STRICT_ALLOWED_ROOTS)
+        )
+        _assert_whitelist(file_name, allowed)
+    for file_name, allowed in SEAM_ALLOWED_ROOTS.items():
+        _assert_whitelist(file_name, allowed, exempt_models=True)
+    _assert_runtime_model_imports()
+    _assert_controllers_resolve_ports_only()
+    _assert_no_relative_imports()
