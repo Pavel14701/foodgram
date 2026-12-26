@@ -365,69 +365,73 @@ class _ShoppingListPDF(FPDF):
     def _render_ingredient_row(self, item: ShoppingListIngredient) -> None:
         """Строка ингредиента: имя слева, количество вправо.
 
-        Альтернативы (взаимозаменяемые ингредиенты) — серым курсивом
-        после «или».
+        У строк с альтернативами (взаимозаменяемые ингредиенты) количество
+        стоит сразу за именем, альтернативы — серым курсивом после «или»,
+        правая колонка пустая: иначе количество дублируется.
         """
         name_width = _COL_NAME_W - 2 * _CELL_PAD_X
         alt_text = _alternatives_text(item.alternatives)
         self.set_font(_FONT_FAMILY, style="", size=_BODY_SIZE)
         self.set_text_color(*_INK)
-        name_h = self._measure_height(item.name, name_width)
-        name_w = self.get_string_width(item.name)
-        alt_w = self.get_string_width(alt_text)
-        inline_alt = bool(
-            alt_text
-            and name_h <= _LINE_H
-            and name_w + alt_w + 4.0 <= name_width
-        )
-        alt_h = 0.0 if inline_alt else self._soft_measure(alt_text, name_width)
-        row_h = max(_MIN_ROW_H, name_h + alt_h + 2 * _ROW_PAD)
-        if self.will_page_break(row_h):
-            self.add_page()
-        row_y = self.get_y()
-        text_y = row_y + _ROW_PAD
-        self.set_xy(_MARGIN + _CELL_PAD_X, text_y)
-        if inline_alt:
+        if alt_text:
+            primary_text = f"{item.name} {item.amount} {item.unit}"
+            primary_w = self.get_string_width(primary_text)
+            alt_w = self.get_string_width(alt_text)
+            inline_alt = primary_w + alt_w + 6.0 <= name_width
+            alt_h = (
+                0.0 if inline_alt else self._soft_measure(alt_text, name_width)
+            )
+            row_h = max(_MIN_ROW_H, _LINE_H + alt_h + 2 * _ROW_PAD)
+            if self.will_page_break(row_h):
+                self.add_page()
+            row_y = self.get_y()
+            text_y = row_y + _ROW_PAD
+            self.set_xy(_MARGIN + _CELL_PAD_X, text_y)
             self.cell(
-                name_w,
+                primary_w,
                 _LINE_H,
-                text=item.name,
+                text=primary_text,
                 align="L",
                 new_x="RIGHT",
             )
+            if inline_alt:
+                self.set_x(self.get_x() + 2.0)
+                with self.local_context():
+                    self.set_text_color(*_INK_SOFT)
+                    self.set_font(_FONT_FAMILY, style="I", size=_BODY_SIZE)
+                    self.cell(alt_w, _LINE_H, text=alt_text, align="L")
+            else:
+                self.set_xy(_MARGIN + _CELL_PAD_X, text_y + _LINE_H)
+                with self.local_context():
+                    self.set_text_color(*_INK_SOFT)
+                    self.set_font(_FONT_FAMILY, style="I", size=_BODY_SIZE)
+                    self.multi_cell(
+                        name_width,
+                        _LINE_H,
+                        text=alt_text,
+                        align="L",
+                    )
         else:
+            name_h = self._measure_height(item.name, name_width)
+            row_h = max(_MIN_ROW_H, name_h + 2 * _ROW_PAD)
+            if self.will_page_break(row_h):
+                self.add_page()
+            row_y = self.get_y()
+            text_y = row_y + _ROW_PAD
+            self.set_xy(_MARGIN + _CELL_PAD_X, text_y)
             self.multi_cell(
                 name_width,
                 _LINE_H,
                 text=item.name,
                 align="L",
             )
-        self.set_xy(_MARGIN + _COL_NAME_W, row_y)
-        self.set_text_color(*_INK)
-        self.set_font(_FONT_FAMILY, style="", size=_BODY_SIZE)
-        self.cell(
-            _COL_AMOUNT_W,
-            row_h,
-            text=f"{item.amount} {item.unit}",
-            align="R",
-        )
-        if inline_alt:
-            self.set_xy(_MARGIN + _CELL_PAD_X + name_w, text_y)
-            with self.local_context():
-                self.set_text_color(*_INK_SOFT)
-                self.set_font(_FONT_FAMILY, style="I", size=_BODY_SIZE)
-                self.cell(alt_w, _LINE_H, text=alt_text, align="L")
-        elif alt_text:
-            self.set_xy(_MARGIN + _CELL_PAD_X, text_y + name_h)
-            with self.local_context():
-                self.set_text_color(*_INK_SOFT)
-                self.set_font(_FONT_FAMILY, style="I", size=_BODY_SIZE)
-                self.multi_cell(
-                    name_width,
-                    _LINE_H,
-                    text=alt_text,
-                    align="L",
-                )
+            self.set_xy(_MARGIN + _COL_NAME_W, row_y)
+            self.cell(
+                _COL_AMOUNT_W,
+                row_h,
+                text=f"{item.amount} {item.unit}",
+                align="R",
+            )
         with self.local_context():
             self.set_draw_color(*_SEPARATOR)
             self.set_line_width(_SEPARATOR_W)
