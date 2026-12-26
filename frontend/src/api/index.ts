@@ -39,8 +39,9 @@ export type {
   ListRecipesParams,
   CreateRecipeInput,
   UpdateRecipeInput,
-  RecipeAttachmentInput,
-  RecipeAttachmentOut,
+  RecipeBlockInput,
+  RecipeBlockOut,
+  RecipeGalleryItemOut,
   RecipeDetailOut,
 } from "./adapters/recipes";
 export { uploadKeyFromUrl } from "./adapters/recipes";

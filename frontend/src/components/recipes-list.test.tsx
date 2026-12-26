@@ -56,7 +56,7 @@ const recipe: RecipeOut = {
       alternatives: [],
     },
   ],
-  attachments: [],
+  blocks: [],
   is_favorited: false,
   is_in_shopping_cart: false,
 };

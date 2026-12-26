@@ -5,13 +5,24 @@ import { uploadImage } from "./uploads";
 type Schemas = components["schemas"];
 
 /**
- * Вложение в payload создания/обновления рецепта:
- * {kind: "image"|"video", upload_key} | {kind: "link", url}.
+ * Блок контента в payload создания/обновления рецепта (блоковый редактор):
+ * kind=text → text (markdown, непустой); kind=image|video → upload_key из
+ * presign (purpose=recipe_attachment); kind=video_link → https-url;
+ * kind=gallery → непустой items (upload_key). Порядок массива = порядок
+ * блоков, минимум 1 блок. Полей text/attachments в payload больше нет.
  */
-export type RecipeAttachmentInput = Schemas["RecipeAttachmentInput"];
+export type RecipeBlockInput = Schemas["RecipeBlockInput"];
 
-/** Вложение в детальном ответе рецепта; `url` готов для показа. */
-export type RecipeAttachmentOut = Schemas["RecipeAttachmentOut"];
+/** Картинка внутри блока-галереи детального ответа; `url` готов для показа. */
+export type RecipeGalleryItemOut = Schemas["RecipeGalleryItemOut"];
+
+/**
+ * Блок контента в детальном ответе рецепта (порядок = поле `order`).
+ * kind=text → `text`; kind=image|video|video_link → `url`; kind=gallery →
+ * `items` с готовыми url. В списках рецептов блоков нет (text-превью как
+ * раньше).
+ */
+export type RecipeBlockOut = Schemas["RecipeBlockOut"];
 
 /** Альтернатива в ответе (вариация ингредиента «или то, или то»). */
 export type IngredientAlternativeOut =
@@ -23,7 +34,11 @@ export type RecipeIngredientPayload = Schemas["RecipeIngredientInput"];
 /** Ингредиент детального ответа (с `alternatives` для вариаций). */
 export type RecipeIngredientDetailOut = Schemas["RecipeIngredientOut"];
 
-/** RecipeOut детального ответа (включая attachments и alternatives). */
+/**
+ * RecipeOut детального ответа: blocks (упорядоченные блоки контента) +
+ * text (денормализованное превью из text-блоков); в списках — RecipeListOut
+ * с text-превью и без blocks.
+ */
 export type RecipeDetailOut = Schemas["RecipeOut"];
 
 /**
@@ -127,6 +142,11 @@ export type CreateRecipeInput = Omit<
   file?: File;
 };
 
+/** Тело POST /api/v1/recipes/ после разрешения обложки. */
+type RecipeCreateBody = Omit<CreateRecipeInput, "file" | "image_key"> & {
+  image_key: string;
+};
+
 export async function createRecipe(
   input: CreateRecipeInput,
 ): Promise<RecipeDetailOut> {
@@ -139,15 +159,17 @@ export async function createRecipe(
   if (resolvedKey === undefined) {
     throw new Error("createRecipe: нужен либо `file`, либо `image_key`");
   }
-  const body: Schemas["RecipeCreateIn"] = {
+  if (input.blocks.length === 0) {
+    throw new Error("createRecipe: нужен хотя бы один блок контента");
+  }
+  const body: RecipeCreateBody = {
     name: input.name,
     image_key: resolvedKey,
     tags: input.tags,
     cooking_time: input.cooking_time,
-    text: input.text,
     ingredients: input.ingredients,
+    blocks: input.blocks,
   };
-  if (input.attachments !== undefined) body.attachments = input.attachments;
   return request<RecipeDetailOut>("/api/v1/recipes/", {
     method: "POST",
     body,
@@ -172,13 +194,12 @@ export async function updateRecipe(
     const presign = await uploadImage(file, "recipe_image");
     resolvedKey = presign.object_key;
   }
-  const body: Schemas["RecipeUpdateIn"] = {};
+  const body: Omit<UpdateRecipeInput, "file"> = {};
   if (input.name !== undefined) body.name = input.name;
   if (input.tags !== undefined) body.tags = input.tags;
   if (input.cooking_time !== undefined) body.cooking_time = input.cooking_time;
-  if (input.text !== undefined) body.text = input.text;
   if (input.ingredients !== undefined) body.ingredients = input.ingredients;
-  if (input.attachments !== undefined) body.attachments = input.attachments;
+  if (input.blocks !== undefined) body.blocks = input.blocks;
   if (resolvedKey !== undefined) body.image_key = resolvedKey;
   return request<RecipeDetailOut>(`/api/v1/recipes/${String(recipeId)}/`, {
     method: "PATCH",
@@ -192,10 +213,8 @@ export async function deleteRecipe(recipeId: number): Promise<void> {
   });
 }
 
-export async function addFavorite(
-  recipeId: number,
-): Promise<Schemas["RecipeOut"]> {
-  return request<Schemas["RecipeOut"]>(
+export async function addFavorite(recipeId: number): Promise<RecipeDetailOut> {
+  return request<RecipeDetailOut>(
     `/api/v1/recipes/${String(recipeId)}/favorite/`,
     { method: "POST" },
   );
@@ -209,8 +228,8 @@ export async function removeFavorite(recipeId: number): Promise<void> {
 
 export async function addToShoppingCart(
   recipeId: number,
-): Promise<Schemas["RecipeOut"]> {
-  return request<Schemas["RecipeOut"]>(
+): Promise<RecipeDetailOut> {
+  return request<RecipeDetailOut>(
     `/api/v1/recipes/${String(recipeId)}/shopping_cart/`,
     { method: "POST" },
   );

@@ -1,13 +1,15 @@
 export type Styles = {
-  attachments: string;
+  blocks: string;
   embed: string;
   gallery: string;
-  gallery__item: string;
+  galleryImage: string;
+  image: string;
   linkCard: string;
-  linkCard__cta: string;
-  linkCard__host: string;
-  linkCard__icon: string;
-  linkCard__text: string;
+  linkCardCta: string;
+  linkCardHost: string;
+  linkCardIcon: string;
+  linkCardText: string;
+  text: string;
   video: string;
 };
 

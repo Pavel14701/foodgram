@@ -86,7 +86,7 @@ info:
         avatars/999/... для пользователя 42) → 403 (ErrorModel).
       - Бэкенд делает HeadObject. Если объекта нет в хранилище (HeadObject → 404) —
         400 с ErrorDetail.loc = ["avatar_key"] / ["image_key"] /
-        ["attachments"] (не 404: это ошибка клиента, а не отсутствие ресурса).
+        ["blocks"] (не 404: это ошибка клиента, а не отсутствие ресурса).
         Сценарий: presign → PUT упал молча (сеть/CORS/истёк expires_in/неверный
         Content-Type) → фронт шлёт ключ → 400. Для UX это отдельный класс
         ошибки («перезагрузите файл»), не «поправьте формат ключа».
@@ -94,22 +94,30 @@ info:
         URL сам — только берёт из PresignUploadOut.public_url или RecipeOut.image /
         UserOut.avatar.
 
-    Вложения рецепта (attachments):
-      - POST/PATCH /api/recipes/ принимают attachments:
-        [{kind: image|video, upload_key} | {kind: link, url}].
-        upload_key — object_key из presign (purpose=recipe_attachment,
-        рецепты ≤ 10 MiB на изображение, ≤ 100 MiB на видео); для link
-        обязателен https-url. kind=image|video без upload_key или kind=link
-        без url (или не-https) → 400 (ErrorDetail.loc = ["attachments"]);
-        чужой префикс ключа → 403; объекта нет в storage → 400.
+    Блоки контента рецепта (blocks):
+      - Контент рецепта — упорядоченные БЛОКИ (минимум 1), юзер собирает
+        их сам. POST /api/recipes/ требует blocks; PATCH /api/recipes/{id}/
+        принимает blocks опционально. Элемент массива:
+        {kind: text, text} | {kind: image|video, upload_key} |
+        {kind: video_link, url} | {kind: gallery, items: [upload_key, ...]}.
+        Порядок массива = порядок блоков (order с 0).
+      - upload_key — object_key из presign (purpose=recipe_attachment,
+        изображения ≤ 10 MiB, видео ≤ 100 MiB); для video_link обязателен
+        https-url. kind=text требует непустой markdown-текст.
+        Нарушение kind⇄payload → 400 (ErrorDetail.loc = ["blocks"]);
+        чужой префикс ключа → 403; объекта нет в storage → 400;
+        пустой blocks ([]) → 400.
       - RecipeOut (детальный просмотр GET /api/recipes/{recipe_id}/ и ответы
-        создания/обновления/favorite/shopping_cart) содержит attachments:
-        [{id, kind, url, order}]; url загруженных файлов — публичный URL из
-        storage, для link — сама ссылка. В СПИСКЕ рецептов (listRecipes →
-        RecipeListOut) attachments НЕ отдаются.
-      - PATCH без attachments вложения не меняет; с attachments — заменяет
-        список целиком. DELETE рецепта удаляет строки вложений каскадом
-        (объекты storage не чистятся).
+        создания/обновления/favorite/shopping_cart) содержит blocks:
+        [{id, kind, order, text?|url?|items?}]; items (kind=gallery) —
+        [{id, url, order}], url загруженных файлов — публичный URL из
+        storage. В СПИСКЕ рецептов (listRecipes → RecipeListOut) blocks НЕ
+        отдаются. text в RecipeOut/RecipeListOut — денормализованное
+        превью: конкатенация текстов text-блоков через пустую строку (бэк
+        пересчитывает его при создании/обновлении).
+      - PATCH без blocks блоки не меняет; с blocks — заменяет список
+        целиком (и превью text). DELETE рецепта удаляет блоки (и строки
+        галерей) каскадом (объекты storage не чистятся).
 
     Взаимозаменяемые ингредиенты (группы):
       - ingredients в POST/PATCH /api/recipes/: опциональная group

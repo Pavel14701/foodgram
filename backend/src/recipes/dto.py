@@ -4,8 +4,10 @@
 чистые функции: хранилище передаётся параметром (``ObjectStoragePort``),
 запросы и ошибки не зависят от конкретного сервиса.
 
-RecipeOut (детальный просмотр) содержит attachments; RecipeListOut
-(список рецептов) — нет: вложения отдаются только в детальном просмотре.
+RecipeOut (детальный просмотр) содержит blocks (блоки контента);
+RecipeListOut (список рецептов) — нет: блоки отдаются только в
+детальном просмотре. Поле text в обеих формах — денормализованное
+превью (конкатенация текстов text-блоков, см. recipes.logic).
 Ингредиенты в обеих формах отдаются с alternatives (группы
 взаимозаменяемых строк RecipeIngredient.group).
 """
@@ -16,7 +18,8 @@ from django.db.models import Exists, OuterRef, QuerySet
 
 from api.errors import NotFound
 from api.generated.schemas import (
-    RecipeAttachmentOut,
+    RecipeBlockOut,
+    RecipeGalleryItemOut,
     RecipeIngredientAlternativeOut,
     RecipeIngredientOut,
     RecipeListOut,
@@ -27,7 +30,12 @@ from api.generated.schemas import (
 from cart.models import Favorite, ShoppingCart
 from foodgram.infra.storage import ObjectStoragePort
 from foodgram.models import Subscription
-from recipes.models import Recipe, RecipeAttachment, RecipeIngredient
+from recipes.models import (
+    Recipe,
+    RecipeBlock,
+    RecipeGalleryItem,
+    RecipeIngredient,
+)
 
 if TYPE_CHECKING:
     import uuid
@@ -38,14 +46,14 @@ if TYPE_CHECKING:
 
 
 def recipe_queryset(viewer_id: int | None) -> QuerySet[Recipe]:
-    """Рецепты с автором/тегами/ингредиентами/вложениями и флагами viewer'а.
+    """Рецепты с автором/тегами/ингредиентами/блоками и флагами viewer'а.
 
     ``viewer_id is None`` — анонимный просмотр: флаги не аннотируются.
     """
     queryset = Recipe.objects.select_related("author").prefetch_related(
         "tags",
         "recipe_ingredients__ingredient",
-        "attachments",
+        "blocks__items",
     )
     if viewer_id is None:
         return queryset
@@ -143,37 +151,66 @@ def recipe_ingredient_outs(
     return outs
 
 
-def attachment_out(
-    attachment: RecipeAttachment,
+def gallery_item_out(
+    gallery_item: RecipeGalleryItem,
     storage: ObjectStoragePort,
-) -> RecipeAttachmentOut:
-    """Вложение рецепта: url загруженных файлов — публичный URL storage."""
-    url = (
-        attachment.url
-        if attachment.kind == RecipeAttachment.KIND_LINK
-        else storage.build_public_url(key=attachment.object_key or "")
-    ) or ""
-    return RecipeAttachmentOut(
-        id=attachment.pk,
-        # kind ограничен choices модели — сужаем str до Literal контракта
-        kind=cast(
-            'Literal["image", "video", "link"]',
-            attachment.kind,
-        ),
-        url=url,
-        order=attachment.order,
+) -> RecipeGalleryItemOut:
+    """Изображение галереи: url — публичный URL объекта в storage."""
+    return RecipeGalleryItemOut(
+        id=gallery_item.pk,
+        url=storage.build_public_url(key=str(gallery_item.object_key)),
+        order=gallery_item.order,
     )
 
 
-def attachment_outs(
+def block_out(
+    block: RecipeBlock,
+    storage: ObjectStoragePort,
+) -> RecipeBlockOut:
+    """Блок контента: payload по kind (text/url/items), прочие поля UNSET.
+
+    url загруженных файлов (kind=image|video) — публичный URL storage;
+    kind=video_link — сама ссылка; kind=gallery — items изображений.
+    """
+    kind = cast(
+        'Literal["text", "image", "video", "video_link", "gallery"]',
+        block.kind,
+    )
+    if kind == RecipeBlock.KIND_TEXT:
+        return RecipeBlockOut(
+            id=block.pk,
+            kind=kind,
+            order=block.order,
+            text=block.text,
+        )
+    if kind == RecipeBlock.KIND_GALLERY:
+        return RecipeBlockOut(
+            id=block.pk,
+            kind=kind,
+            order=block.order,
+            items=[
+                gallery_item_out(gallery_item, storage)
+                for gallery_item in block.items.all()
+            ],
+        )
+    if kind == RecipeBlock.KIND_VIDEO_LINK:
+        payload_url = block.url or ""
+    else:
+        payload_url = storage.build_public_url(key=block.object_key or "")
+    return RecipeBlockOut(
+        id=block.pk,
+        kind=kind,
+        order=block.order,
+        url=payload_url,
+    )
+
+
+def block_outs(
     recipe: Recipe,
     storage: ObjectStoragePort,
-) -> list[RecipeAttachmentOut]:
-    """Вложения рецепта в порядке (order, id)."""
-    return [
-        attachment_out(attachment, storage)
-        for attachment in recipe.attachments.all()
-    ]
+) -> list[RecipeBlockOut]:
+    """Блоки контента рецепта в порядке (order, id)."""
+    return [block_out(block, storage) for block in recipe.blocks.all()]
 
 
 def recipe_ingredient_links(
@@ -218,7 +255,7 @@ def recipe_out(
             storage=storage,
         ),
         ingredients=recipe_ingredient_outs(recipe),
-        attachments=attachment_outs(recipe, storage),
+        blocks=block_outs(recipe, storage),
         is_favorited=is_favorited,
         is_in_shopping_cart=is_in_shopping_cart,
     )
@@ -230,7 +267,7 @@ def recipe_list_out(
     viewer_id: int | None,
     storage: ObjectStoragePort,
 ) -> RecipeListOut:
-    """RecipeListOut для списка: как recipe_out, но БЕЗ attachments."""
+    """RecipeListOut для списка: как recipe_out, но БЕЗ blocks."""
     is_favorited = bool(getattr(recipe, "fav", False))
     is_in_shopping_cart = bool(getattr(recipe, "cart", False))
     author_subscribed = bool(getattr(recipe, "subs", False))

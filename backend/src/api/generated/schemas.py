@@ -28,7 +28,15 @@ _PRESIGNUPLOADOUT_OBJECT_KEY_PATTERN: Final = (
     "a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-"
     "f]{12}\\.(png|jpe?g|webp|gif|avif|mp4|webm)$"
 )
-_RECIPEATTACHMENTOUT_ORDER_GE_0: Final = 0
+_RECIPEBLOCKINPUT_ITEMS_ITEM_MAX_LENGTH_200: Final = 200
+_RECIPEBLOCKINPUT_ITEMS_ITEM_MIN_LENGTH_1: Final = 1
+_RECIPEBLOCKINPUT_ITEMS_ITEM_PATTERN: Final = (
+    "^recipes/[1-9][0-9]*/attachments/[0-9a-f]{8}-[0-9a"
+    "-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(png|"
+    "jpe?g|webp|avif|mp4|webm)$"
+)
+_RECIPEBLOCKOUT_ORDER_GE_0: Final = 0
+_RECIPECREATEIN_BLOCKS_MIN_LENGTH_1: Final = 1
 _RECIPECREATEIN_COOKING_TIME_GE_1: Final = 1
 _RECIPECREATEIN_IMAGE_KEY_MAX_LENGTH_100: Final = 100
 _RECIPECREATEIN_IMAGE_KEY_MIN_LENGTH_1: Final = 1
@@ -42,7 +50,7 @@ _RECIPECREATEIN_NAME_MAX_LENGTH_100: Final = 100
 _RECIPECREATEIN_NAME_MIN_LENGTH_1: Final = 1
 _RECIPECREATEIN_TAGS_ITEM_MIN_LENGTH_1: Final = 1
 _RECIPECREATEIN_TAGS_MIN_LENGTH_1: Final = 1
-_RECIPECREATEIN_TEXT_MIN_LENGTH_1: Final = 1
+_RECIPEGALLERYITEMOUT_ORDER_GE_0: Final = 0
 _RECIPEINGREDIENTALTERNATIVEOUT_AMOUNT_GE_1: Final = 1
 _RECIPEINGREDIENTINPUT_AMOUNT_GE_1: Final = 1
 _RECIPEINGREDIENTINPUT_ID_GE_1: Final = 1
@@ -280,39 +288,48 @@ class RecipeIngredientAlternativeOut(
 
 
 @final
-class RecipeAttachmentInput(
+class RecipeBlockInput(
     msgspec.Struct, frozen=True, forbid_unknown_fields=True
 ):
-    """Вложение рецепта в теле запроса (создание/обновление).
+    """Блок контента рецепта в теле запроса (создание/обновление).
 
-    kind=image|video → обязателен upload_key (object_key из POST
-    /api/uploads/presign/, purpose=recipe_attachment); kind=link → обязателен
-    url со схемой https. Нарушение условия → 400 (ErrorDetail.loc =
-    ["attachments"]); чужой префикс upload_key → 403; объекта нет в storage →
-    400.
+    Payload определяется полем kind: - kind=text → обязателен text (markdown,
+    непустой); - kind=image|video → обязателен upload_key (object_key из POST
+    /api/uploads/presign/, purpose=recipe_attachment); - kind=video_link →
+    обязателен url со схемой https; - kind=gallery → обязателен непустой items
+    (upload_key изображений). Нарушение соответствия kind⇄payload → 400
+    (ErrorDetail.loc = ["blocks"]); чужой префикс upload_key → 403; объекта нет
+    в storage → 400. Порядок массива blocks = порядок блоков (order с 0).
     """
 
-    kind: Literal["image", "video", "link"]
+    kind: Literal["text", "image", "video", "video_link", "gallery"]
+    text: str | msgspec.UnsetType = msgspec.UNSET
     upload_key: str | msgspec.UnsetType = msgspec.UNSET
     url: str | msgspec.UnsetType = msgspec.UNSET
+    items: (
+        list[
+            Annotated[
+                str,
+                msgspec.Meta(
+                    min_length=_RECIPEBLOCKINPUT_ITEMS_ITEM_MIN_LENGTH_1,
+                    max_length=_RECIPEBLOCKINPUT_ITEMS_ITEM_MAX_LENGTH_200,
+                    pattern=_RECIPEBLOCKINPUT_ITEMS_ITEM_PATTERN,
+                ),
+            ]
+        ]
+        | msgspec.UnsetType
+    ) = msgspec.UNSET
 
 
 @final
-class RecipeAttachmentOut(
+class RecipeGalleryItemOut(
     msgspec.Struct, frozen=True, forbid_unknown_fields=True
 ):
-    """Вложение рецепта в ответе.
-
-    Отдаётся ТОЛЬКО в детальном просмотре (GET /api/recipes/{recipe_id}/) и в
-    ответах создания/обновления/ favorite/shopping_cart; в списке рецептов
-    вложения НЕ отдаются. url для kind=image|video — публичный URL объекта в
-    storage; для kind=link — сама ссылка.
-    """
+    """Изображение внутри gallery-блока рецепта."""
 
     id: int
-    kind: Literal["image", "video", "link"]
     url: str
-    order: Annotated[int, msgspec.Meta(ge=_RECIPEATTACHMENTOUT_ORDER_GE_0)]
+    order: Annotated[int, msgspec.Meta(ge=_RECIPEGALLERYITEMOUT_ORDER_GE_0)]
 
 
 @final
@@ -415,6 +432,26 @@ class RecipeIngredientOut(
 
 
 @final
+class RecipeBlockOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Блок контента рецепта в ответе.
+
+    Отдаётся ТОЛЬКО в детальном просмотре (GET /api/recipes/{recipe_id}/) и в
+    ответах создания/обновления/ favorite/shopping_cart; в списке рецептов
+    блоки НЕ отдаются. Payload зависит от kind: text → text;
+    image|video|video_link → url (для image|video — публичный URL объекта в
+    storage, для video_link — сама ссылка); gallery → items (изображения
+    блока).
+    """
+
+    id: int
+    kind: Literal["text", "image", "video", "video_link", "gallery"]
+    order: Annotated[int, msgspec.Meta(ge=_RECIPEBLOCKOUT_ORDER_GE_0)]
+    text: str | msgspec.UnsetType = msgspec.UNSET
+    url: str | msgspec.UnsetType = msgspec.UNSET
+    items: list[RecipeGalleryItemOut] | msgspec.UnsetType = msgspec.UNSET
+
+
+@final
 class RecipeCreateIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     """Данные для создания рецепта."""
 
@@ -448,16 +485,14 @@ class RecipeCreateIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     cooking_time: Annotated[
         int, msgspec.Meta(ge=_RECIPECREATEIN_COOKING_TIME_GE_1)
     ]
-    text: Annotated[
-        str, msgspec.Meta(min_length=_RECIPECREATEIN_TEXT_MIN_LENGTH_1)
-    ]
     ingredients: Annotated[
         list[RecipeIngredientInput],
         msgspec.Meta(min_length=_RECIPECREATEIN_INGREDIENTS_MIN_LENGTH_1),
     ]
-    attachments: list[RecipeAttachmentInput] | msgspec.UnsetType = (
-        msgspec.UNSET
-    )
+    blocks: Annotated[
+        list[RecipeBlockInput],
+        msgspec.Meta(min_length=_RECIPECREATEIN_BLOCKS_MIN_LENGTH_1),
+    ]
 
 
 @final
@@ -484,13 +519,10 @@ class RecipeUpdateIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
         | msgspec.UnsetType
     ) = msgspec.UNSET
     cooking_time: int | msgspec.UnsetType = msgspec.UNSET
-    text: str | msgspec.UnsetType = msgspec.UNSET
     ingredients: list[RecipeIngredientInput] | msgspec.UnsetType = (
         msgspec.UNSET
     )
-    attachments: list[RecipeAttachmentInput] | msgspec.UnsetType = (
-        msgspec.UNSET
-    )
+    blocks: list[RecipeBlockInput] | msgspec.UnsetType = msgspec.UNSET
 
 
 @final
@@ -498,7 +530,9 @@ class RecipeOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     """Полное представление рецепта.
 
     Детальный просмотр и ответы создания/обновления/favorite/shopping_cart;
-    содержит attachments, в списке рецептов отдаётся RecipeListOut — без них.
+    содержит blocks (блоки контента), в списке рецептов отдаётся RecipeListOut
+    — без них. text — денормализованное превью: конкатенация текстов
+    text-блоков через пустую строку.
     """
 
     id: int
@@ -509,7 +543,7 @@ class RecipeOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     tags: list[TagOut]
     author: UserPublicOut
     ingredients: list[RecipeIngredientOut]
-    attachments: list[RecipeAttachmentOut]
+    blocks: list[RecipeBlockOut]
     is_favorited: bool
     is_in_shopping_cart: bool
 
@@ -518,8 +552,9 @@ class RecipeOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
 class RecipeListOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     """Рецепт в списке (listRecipes).
 
-    То же, что RecipeOut, но БЕЗ attachments — вложения отдаются только в
-    детальном просмотре (GET /api/recipes/{recipe_id}/).
+    То же, что RecipeOut, но БЕЗ blocks — блоки контента отдаются только в
+    детальном просмотре (GET /api/recipes/{recipe_id}/). text —
+    денормализованное превью.
     """
 
     id: int

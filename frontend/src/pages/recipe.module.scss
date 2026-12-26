@@ -406,13 +406,13 @@
   text-align: left;
 }
 
-// Вложения (фото / видео / ссылки)
-.attachmentsBlock {
+// Блоковый редактор контента (текст / фото / видео / галерея)
+.blocksEditor {
   margin-bottom: 60px;
   text-align: left;
 }
 
-.attachmentsLabel {
+.blocksLabel {
   display: block;
   font-family: t.$font-display;
   font-weight: 600;
@@ -421,21 +421,138 @@
   margin-bottom: 8px;
 }
 
-.attachmentsHint {
+.blocksHint {
   font-size: 14px;
   line-height: 130%;
   color: t.$color-text-secondary;
   margin: 0 0 16px;
 }
 
-.attachmentsControls {
+.blocksAddRow {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-bottom: 16px;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
 }
 
-.attachmentsFileButton {
+.blocksAddButton {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-pill;
+  font-size: 16px;
+  color: t.$color-black;
+  width: fit-content;
+  user-select: none;
+
+  &:hover {
+    border-color: t.$color-accent;
+    color: t.$color-accent;
+  }
+}
+
+.blocksList {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.blockCard {
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-md;
+  padding: 14px 16px;
+  background-color: t.$color-white;
+}
+
+.blockCardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.blockKind {
+  font-family: t.$font-display;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 130%;
+  color: t.$color-accent;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.blockControls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.blockControl {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: none;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-sm;
+
+  &:hover {
+    border-color: t.$color-accent;
+
+    svg path {
+      stroke: t.$color-accent;
+    }
+  }
+}
+
+.blockControlDisabled {
+  cursor: default;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.blockControlRemove {
+  &:hover {
+    border-color: t.$color-error;
+
+    svg path {
+      stroke: t.$color-error;
+    }
+  }
+}
+
+.blockBody {
+  min-width: 0;
+}
+
+.blockTextarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 120px;
+}
+
+.blockHint {
+  font-size: 13px;
+  line-height: 130%;
+  color: t.$color-text-secondary;
+  margin: 8px 0 0;
+}
+
+.blockFileRow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.blockFileButton {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -453,18 +570,71 @@
   }
 }
 
-.attachmentsFileInput {
+.blockFileInput {
   display: none;
 }
 
-.attachmentsLinkRow {
-  display: flex;
-  align-items: flex-end;
-  gap: 16px;
-  flex-wrap: wrap;
+.blockProgress {
+  font-size: 13px;
+  color: t.$color-accent;
+  white-space: nowrap;
 }
 
-.attachmentsLinkInput {
+.blockErrorText {
+  font-size: 13px;
+  color: t.$color-error;
+}
+
+.blockFileTitle {
+  font-size: 14px;
+  color: t.$color-black;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.blockPreviewImage {
+  display: block;
+  margin-top: 12px;
+  max-width: 320px;
+  max-height: 200px;
+  object-fit: cover;
+  border-radius: t.$radius-sm;
+}
+
+// Переключатель «Файл | Ссылка» видео-блока
+.blockVideoToggle {
+  display: inline-flex;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-pill;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.blockVideoOption {
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 8px 20px;
+  font-size: 15px;
+  color: t.$color-text-secondary;
+
+  &:hover {
+    color: t.$color-black;
+  }
+}
+
+.blockVideoOptionActive {
+  background-color: t.$color-accent;
+  color: t.$color-white;
+
+  &:hover {
+    color: t.$color-white;
+  }
+}
+
+.blockLinkInput {
   min-width: 260px;
 
   @media screen and (max-width: t.$bp-form) {
@@ -473,71 +643,184 @@
   }
 }
 
-.attachmentsLinkAdd {
+// Галерея в редакторе: сетка миниатюр
+.galleryEditorGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.galleryEditorThumb {
+  position: relative;
+}
+
+.galleryEditorImage {
+  display: block;
+  width: 100%;
+  height: 80px;
+  object-fit: cover;
+  border-radius: t.$radius-sm;
+}
+
+.galleryEditorBadge {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 2px 8px;
+  border-radius: t.$radius-pill;
+  font-size: 11px;
+  line-height: 130%;
+  color: t.$color-white;
+  background-color: rgba(74, 97, 221, 0.85);
+}
+
+.galleryEditorBadgeError {
+  background-color: rgba(255, 59, 48, 0.9);
+}
+
+.galleryEditorRemove {
+  cursor: pointer;
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: t.$radius-round;
+  background-color: rgba(255, 255, 255, 0.85);
+
+  svg path {
+    stroke: t.$color-black;
+  }
+
+  &:hover svg path {
+    stroke: t.$color-error;
+  }
+}
+
+// Полноэкранный предпросмотр: шапка + блоки (тот же рендерер, что на странице)
+.previewOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background-color: t.$color-white;
+  overflow-y: auto;
+}
+
+.previewInner {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 32px 16px 64px;
+}
+
+.previewTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 32px;
+}
+
+.previewHeading {
+  font-family: t.$font-display;
+  font-weight: 600;
+  font-size: 32px;
+  line-height: 110%;
+  color: t.$color-black;
+  margin: 0;
+}
+
+.previewActions {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.previewReturn {
   cursor: pointer;
   font-size: 16px;
-  font-weight: 600;
-  color: t.$color-accent;
-  margin-bottom: 20px;
-  white-space: nowrap;
+  color: t.$color-text-secondary;
 
   &:hover {
     color: t.$color-black;
   }
 }
 
-.attachmentsList {
-  list-style: none;
+.previewPage {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 0;
-  margin: 0;
+  gap: 30px;
+  text-align: left;
 }
 
-.attachmentsListItem {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 16px;
-  border: 1px solid t.$color-border;
+.previewCover {
+  width: 100%;
+  max-height: 440px;
+  object-fit: cover;
   border-radius: t.$radius-md;
 }
 
-.attachmentsPreview {
-  width: 56px;
-  height: 40px;
-  object-fit: cover;
-  border-radius: t.$radius-sm;
-  flex-shrink: 0;
+.previewHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.attachmentsVideoIcon {
-  flex-shrink: 0;
-}
-
-.attachmentsTitle {
-  font-size: 15px;
+.previewName {
+  font-family: t.$font-display;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 40px;
+  line-height: 110%;
   color: t.$color-black;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  min-width: 0;
+  margin: 0;
+
+  @media screen and (max-width: t.$bp-small) {
+    font-size: 28px;
+  }
 }
 
-.attachmentsProgress {
-  font-size: 13px;
-  color: t.$color-accent;
-  white-space: nowrap;
+.previewMeta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
-.attachmentsErrorText {
-  font-size: 13px;
-  color: t.$color-error;
+.previewTime {
+  font-size: 16px;
+  color: t.$color-black;
+  margin: 0;
 }
 
-.attachmentsRemove {
-  cursor: pointer;
-  margin-left: auto;
-  flex-shrink: 0;
+.previewIngredients {
+  margin-bottom: 8px;
+}
+
+.previewIngredientsTitle {
+  font-family: t.$font-display;
+  font-weight: 600;
+  font-size: 24px;
+  color: t.$color-black;
+  margin: 0 0 16px;
+}
+
+.previewIngredientsList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-left: 18px;
+  margin: 0;
+}
+
+.previewIngredientsRow {
+  font-size: 18px;
+  line-height: 24px;
+  font-family: t.$font-display;
+  color: t.$color-black;
 }

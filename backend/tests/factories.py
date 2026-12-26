@@ -13,6 +13,7 @@ from foodgram.models import User
 from recipes.models import (
     Ingredient,
     Recipe,
+    RecipeBlock,
     Tag,
 )
 
@@ -60,7 +61,7 @@ def IngredientFactory(  # noqa: N802
 def RecipeFactory(  # noqa: N802
     *, author: User, tags: list[Tag] | None = None
 ) -> Recipe:
-    """Создаёт рецепт с image_key по префиксу автора."""
+    """Создаёт рецепт с image_key по префиксу автора (+ text-блок)."""
     seq = next(_recipe_seq)
     recipe = Recipe.objects.create(
         author=author,
@@ -70,6 +71,12 @@ def RecipeFactory(  # noqa: N802
         ),
         text=f"Описание {seq}",
         cooking_time=DEFAULT_COOKING_TIME,
+    )
+    RecipeBlock.objects.create(
+        recipe=recipe,
+        kind=RecipeBlock.KIND_TEXT,
+        text=recipe.text,
+        order=0,
     )
     if tags:
         recipe.tags.set(tags)

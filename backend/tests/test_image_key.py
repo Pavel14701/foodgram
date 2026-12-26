@@ -35,7 +35,7 @@ def test_image_key_foreign_prefix_403(
                 "image_key": image_key,
                 "tags": [tag.slug],
                 "cooking_time": SAMPLE_COOKING_TIME,
-                "text": "Т",
+                "blocks": [{"kind": "text", "text": "Т"}],
                 "ingredients": [
                     {
                         "id": ingredient.pk,
@@ -65,7 +65,7 @@ def test_image_key_missing_400_loc(
                 "image_key": image_key,
                 "tags": [tag.slug],
                 "cooking_time": SAMPLE_COOKING_TIME,
-                "text": "Т",
+                "blocks": [{"kind": "text", "text": "Т"}],
                 "ingredients": [
                     {
                         "id": ingredient.pk,

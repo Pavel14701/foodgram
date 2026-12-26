@@ -296,7 +296,7 @@ def recipes_service() -> RecipesService:
     [
         UpdateRecipeCommand(recipe_id=1, name=""),
         UpdateRecipeCommand(recipe_id=1, name="x" * (MAX_NAME_LEN + 1)),
-        UpdateRecipeCommand(recipe_id=1, text=""),
+        UpdateRecipeCommand(recipe_id=1, blocks=[]),
         UpdateRecipeCommand(recipe_id=1, cooking_time=INVALID_COOKING_TIME),
         UpdateRecipeCommand(recipe_id=1, tags=[]),
         UpdateRecipeCommand(recipe_id=1, ingredients=[]),
@@ -316,7 +316,7 @@ def test_update_recipe_rejects_invalid_patch_fields(
         image_key=command.image_key,
         tags=command.tags,
         cooking_time=command.cooking_time,
-        text=command.text,
+        blocks=command.blocks,
         ingredients=command.ingredients,
     )
 

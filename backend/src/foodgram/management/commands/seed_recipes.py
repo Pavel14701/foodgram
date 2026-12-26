@@ -9,8 +9,10 @@
 - элемент ingredients с "alternatives": [{name, amount}, ...] — строки
   одной группы взаимозаменяемых (uuid4 на группу, RecipeIngredient.group);
 - "attachments": [{"kind": "link", "url": ...} | {"kind": "image",
-  "file": "photos/extra/XXX.jpg"}] — файл резолвится относительно
-  data-dir и загружается в storage под ключом
+  "file": "photos/extra/XXX.jpg"}] — ЛЕГАСИ-формат: конвертируется в
+  блоки контента (RecipeBlock): text → text-блок (order 0), вложения —
+  image/video_link блоки с продолжением нумерации; файл резолвится
+  относительно data-dir и загружается в storage под ключом
   recipes/{author_id}/attachments/{recipe:03d}-{n}-{filename}.
 """
 
@@ -29,7 +31,7 @@ from foodgram.infra.storage import GarageS3Storage
 from recipes.models import (
     Ingredient,
     Recipe,
-    RecipeAttachment,
+    RecipeBlock,
     RecipeIngredient,
     Tag,
 )
@@ -166,14 +168,14 @@ class Command(BaseCommand):
             recipe = Recipe.objects.create(
                 name=recipe_data["name"],
                 author=author,
-                text=recipe_data["text"],
+                text=recipe_data.get("text", ""),
                 cooking_time=recipe_data["cooking_time"],
                 image_key=image_key,
             )
             slugs = recipe_data.get("tags", [])
             recipe.tags.set(Tag.objects.filter(slug__in=slugs))
             self._seed_recipe_ingredients(recipe, recipe_data)
-            self._seed_recipe_attachments(
+            self._seed_recipe_blocks(
                 recipe, recipe_data, data_dir, storage, index
             )
             created += 1
@@ -222,7 +224,7 @@ class Command(BaseCommand):
             self.stdout.write(f"  нет ингредиента {name!r} — пропущен")
         return ingredient
 
-    def _seed_recipe_attachments(  # noqa: PLR0913
+    def _seed_recipe_blocks(  # noqa: PLR0913
         self,
         recipe: Recipe,
         recipe_data: dict[str, Any],
@@ -230,27 +232,41 @@ class Command(BaseCommand):
         storage: GarageS3Storage,
         recipe_index: int,
     ) -> None:
-        """Вложения из recipes.json: kind=link — ссылка; kind=image — файл.
+        """Блоки контента из легаси-формы recipes.json.
 
-        Файл резолвится относительно data-dir и кладётся в storage под
+        "text" (если непустой) → text-блок с order 0; "attachments"
+        ([{kind: link, url} | {kind: image, file}]) → video_link/image
+        блоки, order продолжает нумерацию за text-блоком. Файл резолвится
+        относительно data-dir и кладётся в storage под
         recipes/{author_id}/attachments/{recipe:03d}-{n}-{filename};
         отсутствующий файл — предупреждение, сид продолжается.
         """
         author_id = recipe.author_id
+        next_order = 0
+        text = str(recipe_data.get("text", "") or "")
+        if text:
+            RecipeBlock.objects.create(
+                recipe=recipe,
+                kind=RecipeBlock.KIND_TEXT,
+                text=text,
+                order=next_order,
+            )
+            next_order += 1
         for number, attachment in enumerate(
             recipe_data.get("attachments", []) or [],
             start=1,
         ):
             kind = attachment.get("kind")
-            if kind == RecipeAttachment.KIND_LINK:
-                RecipeAttachment.objects.create(
+            if kind == "link":
+                RecipeBlock.objects.create(
                     recipe=recipe,
-                    kind=RecipeAttachment.KIND_LINK,
+                    kind=RecipeBlock.KIND_VIDEO_LINK,
                     url=attachment["url"],
-                    order=number - 1,
+                    order=next_order,
                 )
+                next_order += 1
                 continue
-            if kind != RecipeAttachment.KIND_IMAGE:
+            if kind != "image":
                 self.stdout.write(
                     f"  неизвестный kind вложения {kind!r} — пропущен"
                 )
@@ -270,9 +286,10 @@ class Command(BaseCommand):
                 body=file_path.read_bytes(),
                 content_type="image/jpeg",
             )
-            RecipeAttachment.objects.create(
+            RecipeBlock.objects.create(
                 recipe=recipe,
-                kind=RecipeAttachment.KIND_IMAGE,
+                kind=RecipeBlock.KIND_IMAGE,
                 object_key=object_key,
-                order=number - 1,
+                order=next_order,
             )
+            next_order += 1

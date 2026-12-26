@@ -9,14 +9,11 @@ import type {
 import { useNavigate } from "react-router";
 import cn from "classnames";
 import { api } from "../../api";
-import type { RecipeAttachmentInput, RecipeAttachmentOut } from "../../api";
 import {
   ATTACHMENT_IMAGE_CONTENT_TYPES,
   ATTACHMENT_VIDEO_CONTENT_TYPES,
   MAX_ATTACHMENT_IMAGE_BYTES,
   MAX_ATTACHMENT_VIDEO_BYTES,
-  isVideoContentType,
-  uploadKeyFromUrl,
 } from "../../api";
 import type { components } from "../../api/generated/types";
 import { getErrorMessage, getRecipeErrorMessage } from "../../configs/errors";
@@ -30,7 +27,24 @@ import {
   ungroupAlternatives,
 } from "../../utils/ingredients";
 import type { IngredientDraft } from "../../utils/ingredients";
-import { parseVideoUrl } from "../../utils/video-links";
+import {
+  BLOCK_KIND_LABELS,
+  blockViewsFromDrafts,
+  blocksDraftsFromRecipe,
+  buildRecipeBlocksPayload,
+  createGalleryBlockDraft,
+  createImageBlockDraft,
+  createTextBlockDraft,
+  createVideoBlockDraft,
+  findFirstIncompleteBlock,
+  isHttpsUrl,
+  moveRecipeBlock,
+  removeRecipeBlock,
+} from "../../utils/recipe-blocks";
+import type {
+  GalleryImageDraft,
+  RecipeBlockDraft,
+} from "../../utils/recipe-blocks";
 import { Button } from "../button";
 import { CheckboxGroup } from "../checkbox-group";
 import { Container } from "../container";
@@ -40,6 +54,8 @@ import { Icons } from "../icons";
 import { IngredientsSearch } from "../ingredients-search";
 import { Input } from "../input";
 import { Main } from "../main";
+import { RecipeBlocks } from "../recipe-blocks";
+import { TagsContainer } from "../tags-container";
 import { Textarea } from "../textarea";
 import { Title } from "../title";
 import styles from "../../pages/recipe.module.scss";
@@ -72,32 +88,46 @@ const FORM_TITLES: Record<RecipeFormMode, string> = {
   edit: "Редактирование рецепта",
 };
 
-const ACCEPTED_ATTACHMENT_TYPES = [
-  ...ATTACHMENT_IMAGE_CONTENT_TYPES,
-  ...ATTACHMENT_VIDEO_CONTENT_TYPES,
-];
+/** Допустимые типы файлов для фото/галереи и видео (по контракту presign). */
+const IMAGE_ACCEPT: readonly string[] = ATTACHMENT_IMAGE_CONTENT_TYPES;
+const VIDEO_ACCEPT: readonly string[] = ATTACHMENT_VIDEO_CONTENT_TYPES;
 
-/** Допустимые к загрузке типы показываем пользователю в подписи. */
-const ACCEPT_LABEL = `${ATTACHMENT_IMAGE_CONTENT_TYPES.join(", ")}, ${ATTACHMENT_VIDEO_CONTENT_TYPES.join(", ")}`;
+/** Новый пустой блок («пустышка») по виду кнопки добавления. */
+function newBlockDraft(
+  kind: "text" | "image" | "video" | "gallery",
+): RecipeBlockDraft {
+  switch (kind) {
+    case "text":
+      return createTextBlockDraft();
+    case "image":
+      return createImageBlockDraft();
+    case "video":
+      return createVideoBlockDraft();
+    case "gallery":
+      return createGalleryBlockDraft();
+  }
+}
 
-/**
- * Черновик вложения в форме. kind="file" — фото/видео файлом (заливается
- * через presign + PUT сразу при выборе), kind="link" — внешняя ссылка на видео.
- */
-interface AttachmentDraft {
-  localId: string;
-  kind: "file" | "link";
-  isVideo: boolean;
-  /** Для link — введённый URL; для файла после загрузки — public_url из presign. */
-  url: string;
-  file: File | null;
-  /** Превью картинки: object URL локального файла или url с сервера. */
-  previewUrl: string | null;
-  title: string;
-  uploadKey: string | null;
-  status: "pending" | "uploading" | "done" | "error";
-  progress: number;
-  errorMessage: string;
+/** Файл блока сейчас заливается в хранилище. */
+function isBlockUploading(block: RecipeBlockDraft): boolean {
+  if (block.kind === "gallery") {
+    return block.entries.some((entry) => entry.status === "uploading");
+  }
+  if (block.kind === "image" || block.kind === "video") {
+    return block.status === "uploading";
+  }
+  return false;
+}
+
+/** В блоке есть файл, загрузка которого не удалась. */
+function isBlockFailed(block: RecipeBlockDraft): boolean {
+  if (block.kind === "gallery") {
+    return block.entries.some((entry) => entry.status === "error");
+  }
+  if (block.kind === "image" || block.kind === "video") {
+    return block.status === "error";
+  }
+  return false;
 }
 
 export interface RecipeFormProps {
@@ -105,46 +135,6 @@ export interface RecipeFormProps {
   /** id рецепта; обязателен для mode="edit". */
   recipeId?: number | undefined;
   onItemDelete?: (() => void) | undefined;
-}
-
-/** Черновик вложения из детального ответа (вложение уже на сервере). */
-function attachmentDraftFromRecipe(
-  attachment: RecipeAttachmentOut,
-): AttachmentDraft {
-  if (attachment.kind === "link") {
-    let host = attachment.url;
-    try {
-      host = new URL(attachment.url).hostname;
-    } catch {
-      // оставляем сырую строку
-    }
-    return {
-      localId: `attachment-${String(attachment.id)}`,
-      kind: "link",
-      isVideo: true,
-      url: attachment.url,
-      file: null,
-      previewUrl: null,
-      uploadKey: null,
-      status: "done",
-      progress: 100,
-      title: host,
-      errorMessage: "",
-    };
-  }
-  return {
-    localId: `attachment-${String(attachment.id)}`,
-    kind: "file",
-    isVideo: attachment.kind === "video",
-    url: attachment.url,
-    file: null,
-    previewUrl: attachment.kind === "image" ? attachment.url : null,
-    uploadKey: uploadKeyFromUrl(attachment.url),
-    status: "done",
-    progress: 100,
-    title: attachment.url.split("/").at(-1) ?? "вложение",
-    errorMessage: "",
-  };
 }
 
 export function RecipeForm({
@@ -164,7 +154,6 @@ export function RecipeForm({
   const [recipeIngredients, setRecipeIngredients] = useState<
     IngredientDraft[]
   >([]);
-  const [recipeText, setRecipeText] = useState("");
   const [recipeTime, setRecipeTime] = useState("");
   const [recipeFile, setRecipeFile] = useState<File | string | null>(null);
 
@@ -181,13 +170,13 @@ export function RecipeForm({
   // Вариации ингредиентов («или то, или то»)
   const [ingredientSelection, setIngredientSelection] = useState<number[]>([]);
 
-  // Вложения (фото / видео файлом / ссылка)
-  const [attachmentDrafts, setAttachmentDrafts] = useState<AttachmentDraft[]>(
-    [],
-  );
-  const [attachmentError, setAttachmentError] = useState("");
-  const [videoLinkValue, setVideoLinkValue] = useState("");
-  const initialAttachmentCountRef = useRef(0);
+  // Блоковый редактор (текст / фото / видео / видео-ссылка / галерея)
+  const [blocks, setBlocks] = useState<RecipeBlockDraft[]>([]);
+  const [blocksError, setBlocksError] = useState("");
+  const [previewOpen, setPreviewOpen] = useState(false);
+
+  // Превью обложки для модалки предпросмотра
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
   const createdPreviewUrlsRef = useRef<Set<string>>(new Set());
 
   // Пользовательские теги
@@ -291,10 +280,8 @@ export function RecipeForm({
           cooking_time,
           name,
           ingredients: fetchedIngredients,
-          text,
-          attachments,
+          blocks: recipeBlocks,
         } = response;
-        setRecipeText(text);
         setRecipeName(name);
         setRecipeTime(String(cooking_time));
         setRecipeFile(image);
@@ -332,8 +319,8 @@ export function RecipeForm({
           }
         }
         setRecipeIngredients(drafts);
-        initialAttachmentCountRef.current = attachments.length;
-        setAttachmentDrafts(attachments.map(attachmentDraftFromRecipe));
+        // Prefill блокового редактора из blocks детального ответа.
+        setBlocks(blocksDraftsFromRecipe(recipeBlocks));
         setTags((prevTags) =>
           prevTags.map((entry) => ({
             ...entry,
@@ -481,42 +468,133 @@ export function RecipeForm({
     createTagMutation.mutate(name);
   };
 
-  // ── Вложения ────────────────────────────────────────────────────────────
+  // ── Блоковый редактор ───────────────────────────────────────────────────
 
-  const patchAttachmentDraft = (
-    localId: string,
-    patch: Partial<AttachmentDraft>,
+  const patchBlock = (
+    blockLocalId: string,
+    patch: Partial<RecipeBlockDraft>,
   ): void => {
-    setAttachmentDrafts((prevDrafts) =>
-      prevDrafts.map((draft) =>
-        draft.localId === localId ? { ...draft, ...patch } : draft,
+    setBlocks((prevBlocks) =>
+      prevBlocks.map((block): RecipeBlockDraft =>
+        block.localId === blockLocalId
+          ? ({ ...block, ...patch } as RecipeBlockDraft)
+          : block,
       ),
     );
   };
 
-  const startAttachmentUpload = (localId: string, file: File): void => {
+  const patchGalleryEntry = (
+    blockLocalId: string,
+    entryLocalId: string,
+    patch: Partial<GalleryImageDraft>,
+  ): void => {
+    setBlocks((prevBlocks) =>
+      prevBlocks.map((block) => {
+        if (block.kind !== "gallery" || block.localId !== blockLocalId) {
+          return block;
+        }
+        return {
+          ...block,
+          entries: block.entries.map((entry) =>
+            entry.localId === entryLocalId ? { ...entry, ...patch } : entry,
+          ),
+        };
+      }),
+    );
+  };
+
+  const handleAddBlock = (
+    kind: "text" | "image" | "video" | "gallery",
+  ): void => {
+    setBlocksError("");
+    setSubmitError({ submitError: "" });
+    setBlocks((prevBlocks) => [...prevBlocks, newBlockDraft(kind)]);
+  };
+
+  const handleMoveBlock = (
+    blockLocalId: string,
+    direction: "up" | "down",
+  ): void => {
+    setBlocks((prevBlocks) =>
+      moveRecipeBlock(prevBlocks, blockLocalId, direction),
+    );
+  };
+
+  const handleRemoveBlock = (blockLocalId: string): void => {
+    setBlocks((prevBlocks) => removeRecipeBlock(prevBlocks, blockLocalId));
+  };
+
+  const startBlockUpload = (blockLocalId: string, file: File): void => {
     void api.uploads
       .uploadAttachment(file, (percent) => {
-        patchAttachmentDraft(localId, { progress: percent });
+        patchBlock(blockLocalId, { progress: percent });
       })
       .then((presign) => {
-        patchAttachmentDraft(localId, {
+        patchBlock(blockLocalId, {
           status: "done",
           progress: 100,
           uploadKey: presign.object_key,
-          url: presign.public_url,
           errorMessage: "",
         });
       })
       .catch((error: unknown) => {
-        patchAttachmentDraft(localId, {
+        patchBlock(blockLocalId, {
           status: "error",
           errorMessage: getErrorMessage(error),
         });
       });
   };
 
-  const handleAttachmentFilesChange = (
+  const validateBlockFile = (file: File, isVideo: boolean): string | null => {
+    const allowed = isVideo ? VIDEO_ACCEPT : IMAGE_ACCEPT;
+    if (!allowed.includes(file.type)) {
+      return `Файл «${file.name}»: поддерживаются ${allowed.join(", ")}`;
+    }
+    const maxBytes = isVideo
+      ? MAX_ATTACHMENT_VIDEO_BYTES
+      : MAX_ATTACHMENT_IMAGE_BYTES;
+    if (file.size > maxBytes) {
+      return `Файл «${file.name}»: не больше ${String(Math.round(maxBytes / (1024 * 1024)))} МБ`;
+    }
+    return null;
+  };
+
+  /** Выбор файла для фото- или видео-блока (видео — source="file"). */
+  const handleBlockFileChange = (
+    blockLocalId: string,
+    isVideo: boolean,
+    event: ChangeEvent<HTMLInputElement>,
+  ): void => {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = "";
+    if (file === null) {
+      return;
+    }
+    const validationMessage = validateBlockFile(file, isVideo);
+    if (validationMessage !== null) {
+      setBlocksError(validationMessage);
+      return;
+    }
+    setBlocksError("");
+    const previewUrl = isVideo ? null : URL.createObjectURL(file);
+    if (previewUrl !== null) {
+      createdPreviewUrlsRef.current.add(previewUrl);
+    }
+    patchBlock(blockLocalId, {
+      file,
+      title: file.name,
+      previewUrl,
+      status: "uploading",
+      progress: 0,
+      errorMessage: "",
+      uploadKey: null,
+    });
+    startBlockUpload(blockLocalId, file);
+  };
+
+  /** Мультивыбор файлов в галерею; загрузка стартует сразу. */
+  const handleGalleryFilesChange = (
+    blockLocalId: string,
     event: ChangeEvent<HTMLInputElement>,
   ): void => {
     const files = Array.from(event.target.files ?? []);
@@ -524,109 +602,86 @@ export function RecipeForm({
     if (files.length === 0) {
       return;
     }
-    setAttachmentError("");
+    setBlocksError("");
+    const prepared: { draft: GalleryImageDraft; file: File }[] = [];
     for (const file of files) {
-      const isVideo = isVideoContentType(file.type);
-      const maxBytes = isVideo
-        ? MAX_ATTACHMENT_VIDEO_BYTES
-        : MAX_ATTACHMENT_IMAGE_BYTES;
-      if (
-        !(ACCEPTED_ATTACHMENT_TYPES as readonly string[]).includes(file.type)
-      ) {
-        setAttachmentError(
-          `Файл «${file.name}»: поддерживаются ${ACCEPT_LABEL}`,
-        );
+      const validationMessage = validateBlockFile(file, false);
+      if (validationMessage !== null) {
+        setBlocksError(validationMessage);
         continue;
       }
-      if (file.size > maxBytes) {
-        setAttachmentError(
-          `Файл «${file.name}»: не больше ${String(Math.round(maxBytes / (1024 * 1024)))} МБ`,
-        );
-        continue;
-      }
-      const localId = crypto.randomUUID();
-      const previewUrl = isVideo ? null : URL.createObjectURL(file);
-      if (previewUrl !== null) {
-        createdPreviewUrlsRef.current.add(previewUrl);
-      }
-      setAttachmentDrafts((prevDrafts) => [
-        ...prevDrafts,
-        {
-          localId,
-          kind: "file",
-          isVideo,
-          url: "",
+      const previewUrl = URL.createObjectURL(file);
+      createdPreviewUrlsRef.current.add(previewUrl);
+      prepared.push({
+        file,
+        draft: {
+          localId: crypto.randomUUID(),
           file,
+          uploadKey: null,
           previewUrl,
           title: file.name,
-          uploadKey: null,
           status: "uploading",
           progress: 0,
           errorMessage: "",
         },
-      ]);
-      startAttachmentUpload(localId, file);
+      });
     }
-  };
-
-  const handleAddVideoLink = (): void => {
-    const candidate = videoLinkValue.trim();
-    let parsed: URL | null = null;
-    try {
-      parsed = new URL(candidate);
-    } catch {
-      parsed = null;
-    }
-    if (parsed?.protocol !== "https:") {
-      setAttachmentError("Ссылка на видео должна начинаться с https://");
+    if (prepared.length === 0) {
       return;
     }
-    const embed = parseVideoUrl(candidate);
-    setAttachmentDrafts((prevDrafts) => [
-      ...prevDrafts,
-      {
-        localId: crypto.randomUUID(),
-        kind: "link",
-        isVideo: true,
-        url: candidate,
-        file: null,
-        previewUrl: null,
-        uploadKey: null,
-        status: "done",
-        progress: 100,
-        title: embed !== null ? embed.provider : parsed.hostname,
-        errorMessage: "",
-      },
-    ]);
-    setVideoLinkValue("");
-    setAttachmentError("");
-  };
-
-  const handleRemoveAttachment = (localId: string): void => {
-    setAttachmentDrafts((prevDrafts) =>
-      prevDrafts.filter((draft) => draft.localId !== localId),
+    setBlocks((prevBlocks) =>
+      prevBlocks.map((block) =>
+        block.kind === "gallery" && block.localId === blockLocalId
+          ? {
+              ...block,
+              entries: [
+                ...block.entries,
+                ...prepared.map((entry) => entry.draft),
+              ],
+            }
+          : block,
+      ),
     );
+    for (const entry of prepared) {
+      const entryLocalId = entry.draft.localId;
+      void api.uploads
+        .uploadAttachment(entry.file, (percent) => {
+          patchGalleryEntry(blockLocalId, entryLocalId, { progress: percent });
+        })
+        .then((presign) => {
+          patchGalleryEntry(blockLocalId, entryLocalId, {
+            status: "done",
+            progress: 100,
+            uploadKey: presign.object_key,
+            errorMessage: "",
+          });
+        })
+        .catch((error: unknown) => {
+          patchGalleryEntry(blockLocalId, entryLocalId, {
+            status: "error",
+            errorMessage: getErrorMessage(error),
+          });
+        });
+    }
   };
 
-  /** payload attachments: только загрузенные файлы и валидные ссылки. */
-  const buildAttachmentsPayload = (): RecipeAttachmentInput[] | undefined => {
-    const payload: RecipeAttachmentInput[] = [];
-    for (const draft of attachmentDrafts) {
-      if (draft.kind === "link") {
-        payload.push({ kind: "link", url: draft.url });
-        continue;
-      }
-      if (draft.uploadKey !== null) {
-        payload.push(
-          draft.isVideo
-            ? { kind: "video", upload_key: draft.uploadKey }
-            : { kind: "image", upload_key: draft.uploadKey },
-        );
-      }
-    }
-    const removedAll =
-      payload.length === 0 && initialAttachmentCountRef.current > 0;
-    return payload.length > 0 || removedAll ? payload : undefined;
+  const handleRemoveGalleryEntry = (
+    blockLocalId: string,
+    entryLocalId: string,
+  ): void => {
+    setBlocks((prevBlocks) =>
+      prevBlocks.map((block) => {
+        if (block.kind !== "gallery" || block.localId !== blockLocalId) {
+          return block;
+        }
+        return {
+          ...block,
+          entries: block.entries.filter(
+            (entry) => entry.localId !== entryLocalId,
+          ),
+        };
+      }),
+    );
   };
 
   // ── Вариации («или то, или то») ─────────────────────────────────────────
@@ -686,31 +741,48 @@ export function RecipeForm({
     return Array.from(buckets.values());
   };
 
-  const checkIfDisabled = (): boolean => {
+  // ── Валидация и публикация ──────────────────────────────────────────────
+
+  /**
+   * Полная валидация перед публикацией: поля формы + блоки
+   * («пустышки» — пустой текст, файл не выбран/не залит — блокировать).
+   */
+  const validateForm = (): string | null => {
     if (
-      recipeText === "" ||
       recipeName === "" ||
       recipeIngredients.length === 0 ||
       recipeTime === "" ||
       recipeFile === "" ||
       recipeFile === null
     ) {
-      setSubmitError({ submitError: "Заполните все поля!" });
-      return true;
+      return "Заполните все поля!";
     }
-
     if (tags.filter((tag) => tag.value).length === 0) {
-      setSubmitError({ submitError: "Выберите хотя бы один тег" });
-      return true;
+      return "Выберите хотя бы один тег";
     }
-    return false;
+    if (blocks.length === 0) {
+      return "Добавьте хотя бы один блок контента";
+    }
+    if (blocks.some(isBlockUploading)) {
+      return "Дождитесь загрузки файлов в блоках";
+    }
+    if (blocks.some(isBlockFailed)) {
+      return "Удалите файл, который не удалось загрузить, или загрузите его заново";
+    }
+    const incomplete = findFirstIncompleteBlock(blocks);
+    if (incomplete !== null) {
+      return `Блок «${BLOCK_KIND_LABELS[incomplete.kind]}» не заполнен: заполните или удалите его`;
+    }
+    return null;
   };
 
   const submitMutation = useMutation({
     mutationFn: (): Promise<void> => {
-      const attachmentsPayload = buildAttachmentsPayload();
+      const blocksPayload = buildRecipeBlocksPayload(blocks);
+      if (blocksPayload === null) {
+        return Promise.reject(new Error("Блоки контента не заполнены"));
+      }
       const payload = {
-        text: recipeText,
         name: recipeName,
         ingredients: buildIngredientsPayload(recipeIngredients),
         tags: tags.filter((tag) => tag.value).map((tag) => tag.slug),
@@ -720,9 +792,7 @@ export function RecipeForm({
         return api.recipes
           .updateRecipe(recipeId, {
             ...payload,
-            ...(attachmentsPayload !== undefined
-              ? { attachments: attachmentsPayload }
-              : {}),
+            blocks: blocksPayload,
             ...(recipeFile instanceof File ? { file: recipeFile } : {}),
           })
           .then((updated) => {
@@ -736,9 +806,7 @@ export function RecipeForm({
       return api.recipes
         .createRecipe({
           ...payload,
-          ...(attachmentsPayload !== undefined
-            ? { attachments: attachmentsPayload }
-            : {}),
+          blocks: blocksPayload,
           file: recipeFile,
         })
         .then((created) => {
@@ -775,25 +843,72 @@ export function RecipeForm({
     },
   });
 
-  const handleFormSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    const busyAttachment = attachmentDrafts.find(
-      (draft) => draft.status !== "done",
-    );
-    if (busyAttachment !== undefined) {
-      setSubmitError({
-        submitError:
-          busyAttachment.status === "error"
-            ? "Удалите вложение, которое не удалось загрузить"
-            : "Дождитесь загрузки вложений",
-      });
-      return;
-    }
-    if (checkIfDisabled()) {
+  /** Единая точка публикации: валидация → мутация. */
+  const runSubmit = (): void => {
+    const validationMessage = validateForm();
+    if (validationMessage !== null) {
+      setSubmitError({ submitError: validationMessage });
       return;
     }
     submitMutation.mutate();
   };
+
+  const handleFormSubmit = (event: SyntheticEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    runSubmit();
+  };
+
+  const handleOpenPreview = (): void => {
+    const validationMessage = validateForm();
+    if (validationMessage !== null) {
+      setSubmitError({ submitError: validationMessage });
+      return;
+    }
+    setSubmitError({ submitError: "" });
+    // Превью обложки: файл → object URL (освобождается при размонтировании
+    // формы), ссылка на уже залитую обложку (edit) → как есть.
+    if (recipeFile instanceof File) {
+      const objectUrl = URL.createObjectURL(recipeFile);
+      createdPreviewUrlsRef.current.add(objectUrl);
+      setCoverPreviewUrl(objectUrl);
+    } else {
+      setCoverPreviewUrl(
+        typeof recipeFile === "string" && recipeFile !== ""
+          ? recipeFile
+          : null,
+      );
+    }
+    setPreviewOpen(true);
+  };
+
+  const handlePublishFromPreview = (): void => {
+    setPreviewOpen(false);
+    runSubmit();
+  };
+
+  // Данные предпросмотра: шапка (обложка/название/теги/время/ингредиенты) + блоки.
+  const selectedTags = tags
+    .filter((tag) => tag.value)
+    .map((tag) => ({ id: tag.id, name: tag.name }));
+  const previewSoloLines = recipeIngredients
+    .filter((draft) => draft.group === undefined)
+    .map(
+      (draft) =>
+        `${draft.name} - ${String(draft.amount)} ${draft.measurement_unit}`,
+    );
+  const previewGroupLines = variationGroups().map((group) =>
+    formatIngredientVariants({
+      name: group[0]?.name ?? "",
+      measurement_unit: group[0]?.measurement_unit ?? "",
+      amount: Number(group[0]?.amount ?? 0),
+      alternatives: group.slice(1).map((member) => ({
+        id: member.id,
+        name: member.name,
+        measurement_unit: member.measurement_unit,
+        amount: Number(member.amount),
+      })),
+    }),
+  );
 
   return (
     <Main>
@@ -1116,15 +1231,6 @@ export function RecipeForm({
             />
             <div className={styles.cookingTimeUnit}>мин.</div>
           </div>
-          <Textarea
-            label="Описание рецепта"
-            onChange={(event: ChangeEvent<HTMLTextAreaElement>) => {
-              const nextValue = event.target.value;
-              setRecipeText(nextValue);
-            }}
-            value={recipeText}
-            placeholder="Опишите действия"
-          />
           <FileInput
             onChange={(file) => {
               setRecipeFile(file);
@@ -1136,135 +1242,470 @@ export function RecipeForm({
             file={recipeFile}
           />
 
-          <div className={styles.attachmentsBlock}>
-            <label className={styles.attachmentsLabel}>Вложения</label>
-            <p className={styles.attachmentsHint}>
-              Фото или видео: {ACCEPT_LABEL}. Картинки до 10 МБ, видео до 100
-              МБ; изображения конвертируются в AVIF.
+          <div className={styles.blocksEditor}>
+            <label className={styles.blocksLabel}>Контент рецепта</label>
+            <p className={styles.blocksHint}>
+              Соберите рецепт из блоков: текст (маркдаун), фото, видео и
+              галереи. Порядок блоков меняется стрелками.
             </p>
-            <div className={styles.attachmentsControls}>
-              <label className={styles.attachmentsFileButton}>
-                Добавить фото/видео файлом
-                <input
-                  type="file"
-                  multiple
-                  accept={ACCEPTED_ATTACHMENT_TYPES.join(",")}
-                  className={styles.attachmentsFileInput}
-                  onChange={handleAttachmentFilesChange}
-                />
-              </label>
-              <div className={styles.attachmentsLinkRow}>
-                <Input
-                  inputClassName={styles.attachmentsLinkInput}
-                  placeholder="https://ссылка на видео"
-                  value={videoLinkValue}
-                  onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                    setAttachmentError("");
-                    setVideoLinkValue(event.target.value);
-                  }}
-                  onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault();
-                      handleAddVideoLink();
-                    }
-                  }}
-                />
-                <div
-                  className={styles.attachmentsLinkAdd}
-                  onClick={() => {
-                    handleAddVideoLink();
-                  }}
-                >
-                  Добавить ссылку
-                </div>
+            <div className={styles.blocksAddRow}>
+              <div
+                className={styles.blocksAddButton}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  handleAddBlock("text");
+                }}
+              >
+                + Текст
+              </div>
+              <div
+                className={styles.blocksAddButton}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  handleAddBlock("image");
+                }}
+              >
+                + Фото
+              </div>
+              <div
+                className={styles.blocksAddButton}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  handleAddBlock("video");
+                }}
+              >
+                + Видео
+              </div>
+              <div
+                className={styles.blocksAddButton}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  handleAddBlock("gallery");
+                }}
+              >
+                + Галерея
               </div>
             </div>
-            {attachmentError && (
-              <p className={styles.error}>{attachmentError}</p>
-            )}
-            {attachmentDrafts.length > 0 && (
-              <ul className={styles.attachmentsList}>
-                {attachmentDrafts.map((draft) => (
-                  <li
-                    className={styles.attachmentsListItem}
-                    key={draft.localId}
-                  >
-                    {draft.previewUrl !== null && (
-                      <img
-                        src={draft.previewUrl}
-                        alt={draft.title}
-                        className={styles.attachmentsPreview}
-                      />
-                    )}
-                    {draft.previewUrl === null && (
-                      <Icons.PlayIcon
-                        className={styles.attachmentsVideoIcon}
-                      />
-                    )}
-                    <span
-                      className={styles.attachmentsTitle}
-                      title={draft.kind === "link" ? draft.url : draft.title}
-                    >
-                      {draft.kind === "link" ? "Ссылка: " : ""}
-                      {draft.title}
+            {blocksError && <p className={styles.error}>{blocksError}</p>}
+            <div className={styles.blocksList}>
+              {blocks.map((block, index) => (
+                <div className={styles.blockCard} key={block.localId}>
+                  <div className={styles.blockCardHeader}>
+                    <span className={styles.blockKind}>
+                      {BLOCK_KIND_LABELS[block.kind]}
+                      {block.kind === "video" && block.source === "link"
+                        ? " (ссылка)"
+                        : ""}
                     </span>
-                    {draft.status === "uploading" && (
-                      <span className={styles.attachmentsProgress}>
-                        загрузка {String(draft.progress)}%
-                      </span>
+                    <div className={styles.blockControls}>
+                      <button
+                        type="button"
+                        title="Переместить вверх"
+                        aria-label="Переместить вверх"
+                        className={cn(styles.blockControl, {
+                          [styles.blockControlDisabled]: index === 0,
+                        })}
+                        disabled={index === 0}
+                        onClick={() => {
+                          handleMoveBlock(block.localId, "up");
+                        }}
+                      >
+                        <Icons.ArrowUp />
+                      </button>
+                      <button
+                        type="button"
+                        title="Переместить вниз"
+                        aria-label="Переместить вниз"
+                        className={cn(styles.blockControl, {
+                          [styles.blockControlDisabled]:
+                            index === blocks.length - 1,
+                        })}
+                        disabled={index === blocks.length - 1}
+                        onClick={() => {
+                          handleMoveBlock(block.localId, "down");
+                        }}
+                      >
+                        <Icons.ArrowDown />
+                      </button>
+                      <button
+                        type="button"
+                        title="Удалить блок"
+                        aria-label="Удалить блок"
+                        className={cn(
+                          styles.blockControl,
+                          styles.blockControlRemove,
+                        )}
+                        onClick={() => {
+                          handleRemoveBlock(block.localId);
+                        }}
+                      >
+                        <Icons.IngredientDelete />
+                      </button>
+                    </div>
+                  </div>
+                  <div className={styles.blockBody}>
+                    {block.kind === "text" && (
+                      <>
+                        <Textarea
+                          textareaClassName={styles.blockTextarea}
+                          placeholder="Текст блока"
+                          value={block.text}
+                          onChange={(
+                            event: ChangeEvent<HTMLTextAreaElement>,
+                          ) => {
+                            patchBlock(block.localId, {
+                              text: event.target.value,
+                            });
+                          }}
+                        />
+                        <p className={styles.blockHint}>
+                          Поддерживается маркдаун: **жирный**, списки,
+                          заголовки
+                        </p>
+                      </>
                     )}
-                    {draft.status === "error" && (
-                      <span className={styles.attachmentsErrorText}>
-                        {draft.errorMessage}
-                      </span>
+                    {block.kind === "image" && (
+                      <>
+                        <div className={styles.blockFileRow}>
+                          <label className={styles.blockFileButton}>
+                            {block.previewUrl !== null
+                              ? "Заменить фото"
+                              : "Прикрепить фото"}
+                            <input
+                              type="file"
+                              accept={IMAGE_ACCEPT.join(",")}
+                              className={styles.blockFileInput}
+                              onChange={(event) => {
+                                handleBlockFileChange(
+                                  block.localId,
+                                  false,
+                                  event,
+                                );
+                              }}
+                            />
+                          </label>
+                          {block.status === "uploading" && (
+                            <span className={styles.blockProgress}>
+                              загрузка {String(block.progress)}%
+                            </span>
+                          )}
+                          {block.status === "error" && (
+                            <span className={styles.blockErrorText}>
+                              {block.errorMessage}
+                            </span>
+                          )}
+                          {block.status === "done" && block.title !== "" && (
+                            <span className={styles.blockFileTitle}>
+                              {block.title}
+                            </span>
+                          )}
+                        </div>
+                        {block.previewUrl !== null && (
+                          <img
+                            src={block.previewUrl}
+                            alt={block.title}
+                            className={styles.blockPreviewImage}
+                          />
+                        )}
+                      </>
                     )}
-                    <span
-                      className={styles.attachmentsRemove}
-                      title="Удалить вложение"
-                      onClick={() => {
-                        handleRemoveAttachment(draft.localId);
-                      }}
-                    >
-                      <Icons.ReceiptDelete />
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+                    {block.kind === "video" && (
+                      <>
+                        <div className={styles.blockVideoToggle}>
+                          <button
+                            type="button"
+                            className={cn(styles.blockVideoOption, {
+                              [styles.blockVideoOptionActive]:
+                                block.source === "file",
+                            })}
+                            onClick={() => {
+                              patchBlock(block.localId, { source: "file" });
+                            }}
+                          >
+                            Файл
+                          </button>
+                          <button
+                            type="button"
+                            className={cn(styles.blockVideoOption, {
+                              [styles.blockVideoOptionActive]:
+                                block.source === "link",
+                            })}
+                            onClick={() => {
+                              patchBlock(block.localId, { source: "link" });
+                            }}
+                          >
+                            Ссылка
+                          </button>
+                        </div>
+                        {block.source === "file" && (
+                          <div className={styles.blockFileRow}>
+                            <label className={styles.blockFileButton}>
+                              {block.file !== null
+                                ? "Заменить видео"
+                                : "Выбрать видео"}
+                              <input
+                                type="file"
+                                accept={VIDEO_ACCEPT.join(",")}
+                                className={styles.blockFileInput}
+                                onChange={(event) => {
+                                  handleBlockFileChange(
+                                    block.localId,
+                                    true,
+                                    event,
+                                  );
+                                }}
+                              />
+                            </label>
+                            {block.status === "uploading" && (
+                              <span className={styles.blockProgress}>
+                                загрузка {String(block.progress)}%
+                              </span>
+                            )}
+                            {block.status === "error" && (
+                              <span className={styles.blockErrorText}>
+                                {block.errorMessage}
+                              </span>
+                            )}
+                            {block.status === "done" && block.title !== "" && (
+                              <span className={styles.blockFileTitle}>
+                                {block.title}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {block.source === "link" && (
+                          <div>
+                            <Input
+                              inputClassName={styles.blockLinkInput}
+                              placeholder="https://ссылка на видео"
+                              value={block.url}
+                              onChange={(
+                                event: ChangeEvent<HTMLInputElement>,
+                              ) => {
+                                patchBlock(block.localId, {
+                                  url: event.target.value,
+                                });
+                              }}
+                            />
+                            {block.url.trim() !== "" &&
+                              !isHttpsUrl(block.url.trim()) && (
+                                <p className={styles.blockErrorText}>
+                                  Ссылка должна начинаться с https://
+                                </p>
+                              )}
+                          </div>
+                        )}
+                      </>
+                    )}
+                    {block.kind === "video_link" && (
+                      <div>
+                        <Input
+                          inputClassName={styles.blockLinkInput}
+                          placeholder="https://ссылка на видео"
+                          value={block.url}
+                          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                            patchBlock(block.localId, {
+                              url: event.target.value,
+                            });
+                          }}
+                        />
+                        {block.url.trim() !== "" &&
+                          !isHttpsUrl(block.url.trim()) && (
+                            <p className={styles.blockErrorText}>
+                              Ссылка должна начинаться с https://
+                            </p>
+                          )}
+                      </div>
+                    )}
+                    {block.kind === "gallery" && (
+                      <>
+                        <label className={styles.blockFileButton}>
+                          {block.entries.length > 0
+                            ? "Добавить фото"
+                            : "Выбрать фото"}
+                          <input
+                            type="file"
+                            multiple
+                            accept={IMAGE_ACCEPT.join(",")}
+                            className={styles.blockFileInput}
+                            onChange={(event) => {
+                              handleGalleryFilesChange(block.localId, event);
+                            }}
+                          />
+                        </label>
+                        {block.entries.length > 0 && (
+                          <div className={styles.galleryEditorGrid}>
+                            {block.entries.map((entry) => (
+                              <div
+                                className={styles.galleryEditorThumb}
+                                key={entry.localId}
+                              >
+                                {entry.previewUrl !== null && (
+                                  <img
+                                    src={entry.previewUrl}
+                                    alt={entry.title}
+                                    className={styles.galleryEditorImage}
+                                  />
+                                )}
+                                {entry.status === "uploading" && (
+                                  <span className={styles.galleryEditorBadge}>
+                                    {String(entry.progress)}%
+                                  </span>
+                                )}
+                                {entry.status === "error" && (
+                                  <span
+                                    className={cn(
+                                      styles.galleryEditorBadge,
+                                      styles.galleryEditorBadgeError,
+                                    )}
+                                    title={entry.errorMessage}
+                                  >
+                                    ошибка
+                                  </span>
+                                )}
+                                <span
+                                  className={styles.galleryEditorRemove}
+                                  title="Удалить фото"
+                                  onClick={() => {
+                                    handleRemoveGalleryEntry(
+                                      block.localId,
+                                      entry.localId,
+                                    );
+                                  }}
+                                >
+                                  <Icons.IngredientDelete />
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
-          {isEdit ? (
-            <div className={styles.actions}>
+          <div className={styles.actions}>
+            <Button
+              modifier="style_light"
+              type="button"
+              clickHandler={handleOpenPreview}
+              className={styles.button}
+            >
+              Предпросмотр
+            </Button>
+            {isEdit ? (
+              <>
+                <Button
+                  modifier="style_dark"
+                  type="submit"
+                  className={styles.button}
+                >
+                  Сохранить
+                </Button>
+                <div
+                  className={styles.deleteRecipe}
+                  onClick={() => {
+                    deleteMutation.mutate();
+                  }}
+                >
+                  Удалить
+                </div>
+              </>
+            ) : (
               <Button
                 modifier="style_dark"
                 type="submit"
                 className={styles.button}
               >
-                Сохранить
+                Опубликовать
               </Button>
-              <div
-                className={styles.deleteRecipe}
-                onClick={() => {
-                  deleteMutation.mutate();
-                }}
-              >
-                Удалить
-              </div>
-            </div>
-          ) : (
-            <Button
-              modifier="style_dark"
-              type="submit"
-              className={styles.button}
-            >
-              Создать рецепт
-            </Button>
-          )}
+            )}
+          </div>
           {submitError.submitError && (
             <p className={styles.error}>{submitError.submitError}</p>
           )}
         </Form>
       </Container>
+      {previewOpen && (
+        <div
+          className={styles.previewOverlay}
+          role="dialog"
+          aria-label="Предпросмотр рецепта"
+        >
+          <div className={styles.previewInner}>
+            <div className={styles.previewTop}>
+              <h2 className={styles.previewHeading}>Предпросмотр</h2>
+              <div className={styles.previewActions}>
+                <Button
+                  modifier="style_dark"
+                  type="button"
+                  clickHandler={handlePublishFromPreview}
+                >
+                  Опубликовать
+                </Button>
+                <div
+                  className={styles.previewReturn}
+                  onClick={() => {
+                    setPreviewOpen(false);
+                  }}
+                >
+                  Вернуться к редактированию
+                </div>
+              </div>
+            </div>
+            <div className={styles.previewPage}>
+              {coverPreviewUrl !== null && (
+                <img
+                  src={coverPreviewUrl}
+                  alt={recipeName}
+                  className={styles.previewCover}
+                />
+              )}
+              <div className={styles.previewHeader}>
+                <h1 className={styles.previewName}>{recipeName}</h1>
+                <div className={styles.previewMeta}>
+                  <TagsContainer tags={selectedTags} />
+                  <p className={styles.previewTime}>{recipeTime} мин.</p>
+                </div>
+              </div>
+              {(previewSoloLines.length > 0 ||
+                previewGroupLines.length > 0) && (
+                <div className={styles.previewIngredients}>
+                  <h3 className={styles.previewIngredientsTitle}>
+                    Ингредиенты:
+                  </h3>
+                  <ul className={styles.previewIngredientsList}>
+                    {previewSoloLines.map((line, position) => (
+                      <li
+                        key={`${String(position)}-${line}`}
+                        className={styles.previewIngredientsRow}
+                      >
+                        {line}
+                      </li>
+                    ))}
+                    {previewGroupLines.map((line, position) => (
+                      <li
+                        key={`group-${String(position)}-${line}`}
+                        className={styles.previewIngredientsRow}
+                      >
+                        {line}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              <RecipeBlocks views={blockViewsFromDrafts(blocks)} />
+            </div>
+          </div>
+        </div>
+      )}
     </Main>
   );
 }

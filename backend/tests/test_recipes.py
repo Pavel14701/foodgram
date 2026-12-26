@@ -110,7 +110,7 @@ def test_create_recipe_ingredient_id_is_ingredient_id(
                 "image_key": image_key,
                 "tags": [tag.slug],
                 "cooking_time": SAMPLE_COOKING_TIME,
-                "text": "Готовить",
+                "blocks": [{"kind": "text", "text": "Готовить"}],
                 "ingredients": [
                     {"id": ingredient.pk, "amount": SAMPLE_AMOUNT},
                 ],
@@ -142,7 +142,7 @@ def test_create_recipe_duplicate_ingredients_400(
                 "image_key": image_key,
                 "tags": [tag.slug],
                 "cooking_time": SAMPLE_COOKING_TIME,
-                "text": "Готовить",
+                "blocks": [{"kind": "text", "text": "Готовить"}],
                 "ingredients": [
                     {"id": ingredient.pk, "amount": SAMPLE_AMOUNT},
                     {
@@ -174,7 +174,7 @@ def test_create_recipe_unknown_tag_400(
                 "image_key": image_key,
                 "tags": ["no-such-tag"],
                 "cooking_time": SAMPLE_COOKING_TIME,
-                "text": "Готовить",
+                "blocks": [{"kind": "text", "text": "Готовить"}],
                 "ingredients": [
                     {"id": ingredient.pk, "amount": MIN_AMOUNT},
                 ],

@@ -1,6 +1,7 @@
 """Модели домена «каталог и рецепты».
 
-Tag, Ingredient, Recipe, RecipeIngredient. FK на автора — по строке
+Tag, Ingredient, Recipe, RecipeIngredient, RecipeBlock,
+RecipeGalleryItem. FK на автора — по строке
 ``settings.AUTH_USER_MODEL`` (Django-идиома для ссылок на пользователя
 из чужого приложения, без импорта моделей users). Таблицы исторически
 именованы ``foodgram_*`` — переименовываются миграцией
@@ -114,49 +115,95 @@ class RecipeIngredient(models.Model):
         ]
 
 
-class RecipeAttachment(models.Model):
-    """Вложение рецепта: фото, видео-файл или ссылка.
+class RecipeBlock(models.Model):
+    """Блок контента рецепта: юзер сам собирает контент из блоков.
 
-    kind=image|video — загруженный в storage файл (object_key из
-    presign, purpose=recipe_attachment); kind=link — внешняя https-ссылка.
-    Удаление рецепта удаляет строки каскадом (объекты storage не чистятся).
+    kind=text — markdown-текст (денормализованное превью Recipe.text
+    собирается из текстов text-блоков через пустую строку); kind=image|video —
+    загруженный в storage файл (object_key из presign,
+    purpose=recipe_attachment); kind=video_link — внешняя https-ссылка;
+    kind=gallery — галерея загруженных изображений (строки
+    RecipeGalleryItem). Порядок блоков — (order, pk); удаление рецепта
+    удаляет блоки каскадом (объекты storage не чистятся).
     """
 
+    KIND_TEXT = "text"
     KIND_IMAGE = "image"
     KIND_VIDEO = "video"
-    KIND_LINK = "link"
+    KIND_VIDEO_LINK = "video_link"
+    KIND_GALLERY = "gallery"
     KIND_CHOICES: ClassVar[tuple[tuple[str, str], ...]] = (
+        (KIND_TEXT, "Текст"),
         (KIND_IMAGE, "Изображение"),
         (KIND_VIDEO, "Видео-файл"),
-        (KIND_LINK, "Ссылка"),
+        (KIND_VIDEO_LINK, "Видео-ссылка"),
+        (KIND_GALLERY, "Галерея"),
     )
 
     recipe = models.ForeignKey(
         Recipe,
         on_delete=models.CASCADE,
-        related_name="attachments",
+        related_name="blocks",
     )
-    kind = models.CharField(max_length=8, choices=KIND_CHOICES)
+    order = models.PositiveSmallIntegerField(default=0)
+    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    text = models.TextField(blank=True, default="")
     object_key = models.CharField(max_length=200, null=True, blank=True)
     url = models.URLField(null=True, blank=True)
-    order = models.PositiveSmallIntegerField(default=0)
 
     class Meta:
         ordering = ("order", "id")
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(kind="link", url__isnull=False)
-                    & models.Q(kind="link", object_key__isnull=True)
+                    models.Q(kind="text", object_key__isnull=True)
+                    & models.Q(kind="text", url__isnull=True)
                 )
                 | (
                     models.Q(kind__in=["image", "video"])
                     & models.Q(object_key__isnull=False)
+                    & models.Q(text="")
+                    & models.Q(url__isnull=True)
+                )
+                | (
+                    models.Q(kind="video_link")
+                    & models.Q(url__isnull=False)
+                    & models.Q(text="")
+                    & models.Q(object_key__isnull=True)
+                )
+                | (
+                    models.Q(kind="gallery")
+                    & models.Q(text="")
+                    & models.Q(object_key__isnull=True)
                     & models.Q(url__isnull=True)
                 ),
-                name="recipe_attachment_kind_payload",
+                name="recipe_block_kind_payload",
             ),
         ]
 
     def __str__(self) -> str:
-        return f"{self.kind}: {self.object_key or self.url}"
+        payload = self.text or self.object_key or self.url
+        return f"{self.order}. {self.kind}: {payload}"
+
+
+class RecipeGalleryItem(models.Model):
+    """Изображение внутри gallery-блока рецепта.
+
+    ``object_key`` — ключ объекта в storage (presign,
+    purpose=recipe_attachment); публичный URL строит storage. Порядок
+    внутри блока — (order, id).
+    """
+
+    block = models.ForeignKey(
+        RecipeBlock,
+        on_delete=models.CASCADE,
+        related_name="items",
+    )
+    object_key = models.CharField(max_length=200)
+    order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ("order", "id")
+
+    def __str__(self) -> str:
+        return f"{self.order}: {self.object_key}"

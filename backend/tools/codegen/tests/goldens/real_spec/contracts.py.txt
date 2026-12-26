@@ -13,7 +13,7 @@ from api.generated.schemas import (
     IngredientOut,
     LinkOut,
     PresignUploadOut,
-    RecipeAttachmentInput,
+    RecipeBlockInput,
     RecipeIngredientInput,
     RecipeListOut,
     RecipeOut,
@@ -210,9 +210,8 @@ class CreateRecipeCommand(msgspec.Struct, frozen=True, gc=False):
         ]
     ]
     cooking_time: int
-    text: str
     ingredients: list[RecipeIngredientInput]
-    attachments: list[RecipeAttachmentInput] | MissingType = MISSING
+    blocks: list[RecipeBlockInput]
 
 
 @final
@@ -242,9 +241,8 @@ class UpdateRecipeCommand(msgspec.Struct, frozen=True, gc=False):
         | MissingType
     ) = MISSING
     cooking_time: int | MissingType = MISSING
-    text: str | MissingType = MISSING
     ingredients: list[RecipeIngredientInput] | MissingType = MISSING
-    attachments: list[RecipeAttachmentInput] | MissingType = MISSING
+    blocks: list[RecipeBlockInput] | MissingType = MISSING
 
 
 @final

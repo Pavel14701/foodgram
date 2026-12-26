@@ -108,12 +108,14 @@ status, body = call(
         "image_key": presign["object_key"],
         "tags": ["lunch", "dinner"],
         "cooking_time": RECIPE_COOKING_TIME,
-        "text": "E2E тест-рецепт",
         "ingredients": [
             {
                 "id": SAMPLE_INGREDIENT_ID,
                 "amount": SAMPLE_INGREDIENT_AMOUNT,
             },
+        ],
+        "blocks": [
+            {"kind": "text", "text": "E2E тест-рецепт"},
         ],
     },
     token=token,

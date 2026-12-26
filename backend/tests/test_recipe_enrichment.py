@@ -1,4 +1,4 @@
-"""Тесты обогащения рецептов: группы альтернатив и вложения."""
+"""Тесты обогащения рецептов: группы альтернатив и блоки контента."""
 
 import json
 from http import HTTPStatus
@@ -13,7 +13,7 @@ from foodgram.models import User
 from recipes.models import (
     Ingredient,
     Recipe,
-    RecipeAttachment,
+    RecipeBlock,
     RecipeIngredient,
     Tag,
 )
@@ -44,7 +44,7 @@ def _recipe_payload(
     user: User,
     tag: Tag,
     ingredients: list[dict[str, object]],
-    attachments: list[dict[str, str]] | None = None,
+    blocks: list[dict[str, object]] | None = None,
 ) -> dict[str, object]:
     """Payload POST /api/v1/recipes/ по умолчанию."""
     payload: dict[str, object] = {
@@ -52,11 +52,11 @@ def _recipe_payload(
         "image_key": _image_key(user),
         "tags": [tag.slug],
         "cooking_time": SAMPLE_COOKING_TIME,
-        "text": "Готовить",
         "ingredients": ingredients,
+        "blocks": [{"kind": "text", "text": "Готовить"}],
     }
-    if attachments is not None:
-        payload["attachments"] = attachments
+    if blocks is not None:
+        payload["blocks"] = blocks
     return payload
 
 
@@ -346,85 +346,25 @@ def test_cart_sums_only_primary_rows(
     assert flour_line.alternatives == ()
 
 
-def test_create_with_attachments(
+def test_patch_without_blocks_keeps_them(
     auth_client: Client,
     storage: InMemoryStorage,
     user: User,
     tag: Tag,
     ingredient: Ingredient,
 ) -> None:
-    """Вложения создаются: объекты — публичный URL, link — сама ссылка."""
-    attachment_key = _attachment_key(user)
-    storage.put(key=attachment_key, content=b"jpg", content_type="image/jpeg")
-    response = _post_recipe(
+    """PATCH без blocks не трогает блоки (и превью text)."""
+    created = _post_recipe(
         auth_client,
         storage,
         _recipe_payload(
             user=user,
             tag=tag,
             ingredients=[{"id": ingredient.pk, "amount": SAMPLE_AMOUNT}],
-            attachments=[
-                {"kind": "image", "upload_key": attachment_key},
-                {"kind": "link", "url": VIDEO_URL},
+            blocks=[
+                {"kind": "text", "text": "Готовить"},
+                {"kind": "video_link", "url": VIDEO_URL},
             ],
-        ),
-    )
-    assert response.status_code == HTTPStatus.CREATED
-    attachments = response.json()["attachments"]
-    assert len(attachments) == ENRICHED_ATTACHMENTS
-    assert attachments[0]["kind"] == "image"
-    assert attachment_key in attachments[0]["url"]
-    assert attachments[0]["order"] == 0
-    assert attachments[1]["kind"] == "link"
-    assert attachments[1]["url"] == VIDEO_URL
-    assert attachments[1]["order"] == 1
-    assert RecipeAttachment.objects.count() == ENRICHED_ATTACHMENTS
-
-
-def test_detail_has_attachments_list_has_not(
-    auth_client: Client,
-    storage: InMemoryStorage,
-    user: User,
-    tag: Tag,
-    ingredient: Ingredient,
-) -> None:
-    """Attachments — только в детальном ответе; в списке ключа нет."""
-    created = _post_recipe(
-        auth_client,
-        storage,
-        _recipe_payload(
-            user=user,
-            tag=tag,
-            ingredients=[{"id": ingredient.pk, "amount": SAMPLE_AMOUNT}],
-            attachments=[{"kind": "link", "url": VIDEO_URL}],
-        ),
-    ).json()
-    attachment_id = created["attachments"][0]["id"]
-    detail = auth_client.get(f"/api/v1/recipes/{created['id']}/").json()
-    assert detail["attachments"] == [
-        {"id": attachment_id, "kind": "link", "url": VIDEO_URL, "order": 0},
-    ]
-    listed = auth_client.get("/api/v1/recipes/").json()
-    card = listed["page"]["object_list"][0]
-    assert "attachments" not in card
-
-
-def test_patch_without_attachments_keeps_them(
-    auth_client: Client,
-    storage: InMemoryStorage,
-    user: User,
-    tag: Tag,
-    ingredient: Ingredient,
-) -> None:
-    """PATCH без attachments не трогает вложения."""
-    created = _post_recipe(
-        auth_client,
-        storage,
-        _recipe_payload(
-            user=user,
-            tag=tag,
-            ingredients=[{"id": ingredient.pk, "amount": SAMPLE_AMOUNT}],
-            attachments=[{"kind": "link", "url": VIDEO_URL}],
         ),
     ).json()
     patched = auth_client.patch(
@@ -433,17 +373,18 @@ def test_patch_without_attachments_keeps_them(
         content_type="application/json",
     )
     assert patched.status_code == HTTPStatus.OK
-    assert len(patched.json()["attachments"]) == 1
+    assert len(patched.json()["blocks"]) == ENRICHED_ATTACHMENTS
+    assert patched.json()["text"] == "Готовить"
 
 
-def test_patch_replaces_attachments(
+def test_patch_replaces_blocks(
     auth_client: Client,
     storage: InMemoryStorage,
     user: User,
     tag: Tag,
     ingredient: Ingredient,
 ) -> None:
-    """PATCH с attachments заменяет список целиком."""
+    """PATCH с blocks заменяет список целиком (старые блоки удаляются)."""
     old_key = _attachment_key(user)
     new_key = _attachment_key(user, ext="mp4")
     storage.put(key=old_key, content=b"x", content_type="image/jpeg")
@@ -455,95 +396,35 @@ def test_patch_replaces_attachments(
             user=user,
             tag=tag,
             ingredients=[{"id": ingredient.pk, "amount": SAMPLE_AMOUNT}],
-            attachments=[{"kind": "image", "upload_key": old_key}],
+            blocks=[
+                {"kind": "text", "text": "Готовить"},
+                {"kind": "image", "upload_key": old_key},
+            ],
         ),
     ).json()
     patched = auth_client.patch(
         f"/api/v1/recipes/{created['id']}/",
         data=json.dumps(
-            {"attachments": [{"kind": "video", "upload_key": new_key}]},
+            {"blocks": [{"kind": "video", "upload_key": new_key}]},
         ),
         content_type="application/json",
     )
     assert patched.status_code == HTTPStatus.OK
-    attachments = patched.json()["attachments"]
-    assert len(attachments) == 1
-    assert attachments[0]["kind"] == "video"
-    assert attachments[0]["url"].endswith(".mp4")
+    blocks = patched.json()["blocks"]
+    assert len(blocks) == 1
+    assert blocks[0]["kind"] == "video"
+    assert blocks[0]["url"].endswith(".mp4")
+    assert RecipeBlock.objects.filter(recipe_id=created["id"]).count() == 1
 
 
-def test_video_attachment_without_upload_key_400(
+def test_foreign_block_prefix_403(
     auth_client: Client,
     storage: InMemoryStorage,
     user: User,
     tag: Tag,
     ingredient: Ingredient,
 ) -> None:
-    """kind=video без upload_key → 400 loc=["attachments"]."""
-    response = _post_recipe(
-        auth_client,
-        storage,
-        _recipe_payload(
-            user=user,
-            tag=tag,
-            ingredients=[{"id": ingredient.pk, "amount": SAMPLE_AMOUNT}],
-            attachments=[{"kind": "video"}],
-        ),
-    )
-    assert response.status_code == HTTPStatus.BAD_REQUEST
-    assert response.json()["detail"][0]["loc"] == ["attachments"]
-
-
-def test_link_attachment_http_url_400(
-    auth_client: Client,
-    storage: InMemoryStorage,
-    user: User,
-    tag: Tag,
-    ingredient: Ingredient,
-) -> None:
-    """kind=link с не-https url → 400."""
-    response = _post_recipe(
-        auth_client,
-        storage,
-        _recipe_payload(
-            user=user,
-            tag=tag,
-            ingredients=[{"id": ingredient.pk, "amount": SAMPLE_AMOUNT}],
-            attachments=[{"kind": "link", "url": "http://example.com/v"}],
-        ),
-    )
-    assert response.status_code == HTTPStatus.BAD_REQUEST
-
-
-def test_link_attachment_without_url_400(
-    auth_client: Client,
-    storage: InMemoryStorage,
-    user: User,
-    tag: Tag,
-    ingredient: Ingredient,
-) -> None:
-    """kind=link без url → 400."""
-    response = _post_recipe(
-        auth_client,
-        storage,
-        _recipe_payload(
-            user=user,
-            tag=tag,
-            ingredients=[{"id": ingredient.pk, "amount": SAMPLE_AMOUNT}],
-            attachments=[{"kind": "link"}],
-        ),
-    )
-    assert response.status_code == HTTPStatus.BAD_REQUEST
-
-
-def test_foreign_attachment_prefix_403(
-    auth_client: Client,
-    storage: InMemoryStorage,
-    user: User,
-    tag: Tag,
-    ingredient: Ingredient,
-) -> None:
-    """upload_key с чужим префиксом → 403."""
+    """upload_key блока с чужим префиксом → 403."""
     foreign_key = f"recipes/{user.pk + 1}/attachments/{ATTACHMENT_KEY_HEX}.jpg"
     storage.put(key=foreign_key, content=b"jpg", content_type="image/jpeg")
     response = _post_recipe(
@@ -553,20 +434,20 @@ def test_foreign_attachment_prefix_403(
             user=user,
             tag=tag,
             ingredients=[{"id": ingredient.pk, "amount": SAMPLE_AMOUNT}],
-            attachments=[{"kind": "image", "upload_key": foreign_key}],
+            blocks=[{"kind": "image", "upload_key": foreign_key}],
         ),
     )
     assert response.status_code == HTTPStatus.FORBIDDEN
 
 
-def test_attachment_missing_object_400(
+def test_block_missing_object_400(
     auth_client: Client,
     storage: InMemoryStorage,
     user: User,
     tag: Tag,
     ingredient: Ingredient,
 ) -> None:
-    """upload_key без объекта в storage → 400 («перезагрузите файл»)."""
+    """upload_key блока без объекта в storage → 400 loc=["blocks"]."""
     response = _post_recipe(
         auth_client,
         storage,
@@ -574,35 +455,78 @@ def test_attachment_missing_object_400(
             user=user,
             tag=tag,
             ingredients=[{"id": ingredient.pk, "amount": SAMPLE_AMOUNT}],
-            attachments=[
+            blocks=[
                 {"kind": "image", "upload_key": _attachment_key(user)},
             ],
         ),
     )
     assert response.status_code == HTTPStatus.BAD_REQUEST
-    assert response.json()["detail"][0]["loc"] == ["attachments"]
+    assert response.json()["detail"][0]["loc"] == ["blocks"]
 
 
-def test_delete_recipe_cascades_attachments(
+def test_video_block_without_upload_key_400(
     auth_client: Client,
     storage: InMemoryStorage,
     user: User,
     tag: Tag,
     ingredient: Ingredient,
 ) -> None:
-    """DELETE рецепта удаляет строки вложений каскадом."""
-    created = _post_recipe(
+    """kind=video без upload_key → 400 loc=["blocks"]."""
+    response = _post_recipe(
         auth_client,
         storage,
         _recipe_payload(
             user=user,
             tag=tag,
             ingredients=[{"id": ingredient.pk, "amount": SAMPLE_AMOUNT}],
-            attachments=[{"kind": "link", "url": VIDEO_URL}],
+            blocks=[{"kind": "video"}],
+        ),
+    )
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+    assert response.json()["detail"][0]["loc"] == ["blocks"]
+
+
+def test_video_link_block_http_url_400(
+    auth_client: Client,
+    storage: InMemoryStorage,
+    user: User,
+    tag: Tag,
+    ingredient: Ingredient,
+) -> None:
+    """kind=video_link с не-https url → 400."""
+    response = _post_recipe(
+        auth_client,
+        storage,
+        _recipe_payload(
+            user=user,
+            tag=tag,
+            ingredients=[{"id": ingredient.pk, "amount": SAMPLE_AMOUNT}],
+            blocks=[{"kind": "video_link", "url": "http://example.com/v"}],
+        ),
+    )
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+
+
+def test_delete_recipe_cascades_blocks(
+    auth_client: Client,
+    storage: InMemoryStorage,
+    user: User,
+    tag: Tag,
+    ingredient: Ingredient,
+) -> None:
+    """DELETE рецепта удаляет блоки (и строки галерей) каскадом."""
+    response = _post_recipe(
+        auth_client,
+        storage,
+        _recipe_payload(
+            user=user,
+            tag=tag,
+            ingredients=[{"id": ingredient.pk, "amount": SAMPLE_AMOUNT}],
+            blocks=[{"kind": "video_link", "url": VIDEO_URL}],
         ),
     ).json()
-    recipe_id = created["id"]
+    recipe_id = response["id"]
     deleted = auth_client.delete(f"/api/v1/recipes/{recipe_id}/")
     assert deleted.status_code == HTTPStatus.NO_CONTENT
-    assert RecipeAttachment.objects.filter(recipe_id=recipe_id).count() == 0
+    assert RecipeBlock.objects.filter(recipe_id=recipe_id).count() == 0
     assert not Recipe.objects.filter(pk=recipe_id).exists()

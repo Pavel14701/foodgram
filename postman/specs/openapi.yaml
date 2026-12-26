@@ -86,7 +86,7 @@ info:
         avatars/999/... для пользователя 42) → 403 (ErrorModel).
       - Бэкенд делает HeadObject. Если объекта нет в хранилище (HeadObject → 404) —
         400 с ErrorDetail.loc = ["avatar_key"] / ["image_key"] /
-        ["attachments"] (не 404: это ошибка клиента, а не отсутствие ресурса).
+        ["blocks"] (не 404: это ошибка клиента, а не отсутствие ресурса).
         Сценарий: presign → PUT упал молча (сеть/CORS/истёк expires_in/неверный
         Content-Type) → фронт шлёт ключ → 400. Для UX это отдельный класс
         ошибки («перезагрузите файл»), не «поправьте формат ключа».
@@ -94,22 +94,30 @@ info:
         URL сам — только берёт из PresignUploadOut.public_url или RecipeOut.image /
         UserOut.avatar.
 
-    Вложения рецепта (attachments):
-      - POST/PATCH /api/recipes/ принимают attachments:
-        [{kind: image|video, upload_key} | {kind: link, url}].
-        upload_key — object_key из presign (purpose=recipe_attachment,
-        рецепты ≤ 10 MiB на изображение, ≤ 100 MiB на видео); для link
-        обязателен https-url. kind=image|video без upload_key или kind=link
-        без url (или не-https) → 400 (ErrorDetail.loc = ["attachments"]);
-        чужой префикс ключа → 403; объекта нет в storage → 400.
+    Блоки контента рецепта (blocks):
+      - Контент рецепта — упорядоченные БЛОКИ (минимум 1), юзер собирает
+        их сам. POST /api/recipes/ требует blocks; PATCH /api/recipes/{id}/
+        принимает blocks опционально. Элемент массива:
+        {kind: text, text} | {kind: image|video, upload_key} |
+        {kind: video_link, url} | {kind: gallery, items: [upload_key, ...]}.
+        Порядок массива = порядок блоков (order с 0).
+      - upload_key — object_key из presign (purpose=recipe_attachment,
+        изображения ≤ 10 MiB, видео ≤ 100 MiB); для video_link обязателен
+        https-url. kind=text требует непустой markdown-текст.
+        Нарушение kind⇄payload → 400 (ErrorDetail.loc = ["blocks"]);
+        чужой префикс ключа → 403; объекта нет в storage → 400;
+        пустой blocks ([]) → 400.
       - RecipeOut (детальный просмотр GET /api/recipes/{recipe_id}/ и ответы
-        создания/обновления/favorite/shopping_cart) содержит attachments:
-        [{id, kind, url, order}]; url загруженных файлов — публичный URL из
-        storage, для link — сама ссылка. В СПИСКЕ рецептов (listRecipes →
-        RecipeListOut) attachments НЕ отдаются.
-      - PATCH без attachments вложения не меняет; с attachments — заменяет
-        список целиком. DELETE рецепта удаляет строки вложений каскадом
-        (объекты storage не чистятся).
+        создания/обновления/favorite/shopping_cart) содержит blocks:
+        [{id, kind, order, text?|url?|items?}]; items (kind=gallery) —
+        [{id, url, order}], url загруженных файлов — публичный URL из
+        storage. В СПИСКЕ рецептов (listRecipes → RecipeListOut) blocks НЕ
+        отдаются. text в RecipeOut/RecipeListOut — денормализованное
+        превью: конкатенация текстов text-блоков через пустую строку (бэк
+        пересчитывает его при создании/обновлении).
+      - PATCH без blocks блоки не меняет; с blocks — заменяет список
+        целиком (и превью text). DELETE рецепта удаляет блоки (и строки
+        галерей) каскадом (объекты storage не чистятся).
 
     Взаимозаменяемые ингредиенты (группы):
       - ingredients в POST/PATCH /api/recipes/: опциональная group
@@ -743,9 +751,10 @@ paths:
         Невалидный токен → 401 (на любом запросе, не только с фильтрами).
         Без токена → 200, is_favorited/is_in_shopping_cart = false.
 
-        Элементы списка — RecipeListOut: как RecipeOut, но БЕЗ attachments
-        (вложения отдаются только в детальном просмотре). Ingredients в
-        списке отдаются с alternatives.
+        Элементы списка — RecipeListOut: как RecipeOut, но БЕЗ blocks
+        (блоки контента отдаются только в детальном просмотре). text —
+        денормализованное превью. Ingredients в списке отдаются с
+        alternatives.
       operationId: listRecipes
       security:
         - {}
@@ -877,14 +886,15 @@ paths:
         строка без group — обычный ингредиент. В ответе у основной строки
         группы alternatives = остальные строки той же группы.
 
-        attachments: optional. {kind: image|video, upload_key} (object_key из
-        presign, purpose=recipe_attachment; чужой префикс → 403, нет объекта →
-        400) или {kind: link, url} (схема https). Нарушение условий → 400,
-        ErrorDetail.loc = ["attachments"].
+        blocks: обязательны, минимум 1. {kind: text, text} | {kind: image|video,
+        upload_key} (object_key из presign, purpose=recipe_attachment; чужой
+        префикс → 403, нет объекта → 400) | {kind: video_link, url} (схема
+        https) | {kind: gallery, items: [upload_key, ...]}. Нарушение
+        kind⇄payload → 400, ErrorDetail.loc = ["blocks"]. Порядок массива =
+        порядок блоков (order с 0); RecipeOut.text — превью из text-блоков.
 
         В ответе is_favorited=false, is_in_shopping_cart=false (никто не мог
-        добавить только что созданный рецепт), attachments — созданные
-        вложения.
+        добавить только что созданный рецепт), blocks — созданные блоки.
       operationId: createRecipe
       security:
         - tokenAuth: []
@@ -902,8 +912,6 @@ paths:
                 - lunch
                 - dinner
               cooking_time: 60
-              text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и
-                майонез, посолите и аккуратно перемешайте.
               ingredients:
                 - id: 101
                   amount: 4
@@ -911,6 +919,12 @@ paths:
                   amount: 2
                 - id: 103
                   amount: 4
+              blocks:
+                - kind: text
+                  text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                    и майонез, посолите и аккуратно перемешайте.
+                - kind: video_link
+                  url: https://www.youtube.com/watch?v=gKQHCU-8Hgw
       responses:
         '201':
           description: Рецепт создан
@@ -952,6 +966,16 @@ paths:
                     name: Яйцо куриное
                     measurement_unit: шт
                     amount: 4
+                blocks:
+                  - id: 1
+                    kind: text
+                    order: 0
+                    text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                      и майонез, посолите и аккуратно перемешайте.
+                  - id: 2
+                    kind: video_link
+                    order: 1
+                    url: https://www.youtube.com/watch?v=gKQHCU-8Hgw
                 is_favorited: false
                 is_in_shopping_cart: false
         '400':
@@ -996,7 +1020,7 @@ paths:
         - Recipes
       summary: Рецепт по id
       description: |
-        Полный рецепт (в отличие от списка — с attachments). Флаги
+        Полный рецепт (в отличие от списка — с blocks). Флаги
         is_favorited и is_in_shopping_cart зависят от viewer'а при валидном
         токене; для анонима оба — false.
       operationId: getRecipe
@@ -1046,6 +1070,22 @@ paths:
                     name: Яйцо куриное
                     measurement_unit: шт
                     amount: 4
+                blocks:
+                  - id: 1
+                    kind: text
+                    order: 0
+                    text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                      и майонез, посолите и аккуратно перемешайте.
+                  - id: 2
+                    kind: gallery
+                    order: 1
+                    items:
+                      - id: 11
+                        url: https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+                        order: 0
+                      - id: 12
+                        url: https://storage.example.com/recipes/42/attachments/2b3c4d5e-6f70-4a1b-8c9d-2e3f4a5b6c7d.webp
+                        order: 1
                 is_favorited: false
                 is_in_shopping_cart: false
         '401':
@@ -1063,17 +1103,18 @@ paths:
         Если передан: проверка префикса recipes/{user_id}/ (чужой → 403) + HeadObject
         (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
 
-        attachments — optional. Если не передан — вложения не меняются; если
-        передан — список заменяется ЦЕЛИКОМ (старые строки удаляются).
+        blocks — optional. Если не передан — блоки не меняются; если
+        передан — список заменяется ЦЕЛИКОМ (старые блоки и строки галерей
+        удаляются), превью text пересчитывается.
         Условия по kind — как в POST /api/recipes/.
 
         ingredients — group как в POST /api/recipes/ (взаимозаменяемые
         альтернативы, ≥ 2 строки в группе).
 
         null-значения в полях запрещены (nullable не указан) — чтобы «очистить»
-        поле, просто не включайте его в JSON. Сбросить tags / ingredients в пустой
-        массив через PATCH нельзя (minItems: 1); для этого пересоздайте рецепт.
-        Пустой PATCH `{}` — no-op, возвращает текущий рецепт.
+        поле, просто не включайте его в JSON. Сбросить tags / ingredients / blocks
+        в пустой массив через PATCH нельзя (minItems: 1); для этого пересоздайте
+        рецепт. Пустой PATCH `{}` — no-op, возвращает текущий рецепт.
       operationId: updateRecipe
       security:
         - tokenAuth: []
@@ -1136,6 +1177,12 @@ paths:
                     name: Яйцо куриное
                     measurement_unit: шт
                     amount: 4
+                blocks:
+                  - id: 1
+                    kind: text
+                    order: 0
+                    text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                      и майонез, посолите и аккуратно перемешайте.
                 is_favorited: false
                 is_in_shopping_cart: false
         '400':
@@ -1154,8 +1201,9 @@ paths:
       summary: Удалить рецепт
       description: |
         Удаляет рецепт; объект в storage удаляется после коммита транзакции.
-        Вложения (строки RecipeAttachment) удаляются каскадом вместе с
-        рецептом; сами объекты storage не чистятся. Только автор → иначе 403.
+        Блоки контента (строки RecipeBlock и их строки галерей) удаляются
+        каскадом вместе с рецептом; сами объекты storage не чистятся.
+        Только автор → иначе 403.
       operationId: deleteRecipe
       security:
         - tokenAuth: []
@@ -1224,6 +1272,12 @@ paths:
                     name: Яйцо куриное
                     measurement_unit: шт
                     amount: 4
+                blocks:
+                  - id: 1
+                    kind: text
+                    order: 0
+                    text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                      и майонез, посолите и аккуратно перемешайте.
                 is_favorited: true
                 is_in_shopping_cart: false
         '400':
@@ -1334,6 +1388,12 @@ paths:
                     name: Яйцо куриное
                     measurement_unit: шт
                     amount: 4
+                blocks:
+                  - id: 1
+                    kind: text
+                    order: 0
+                    text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек
+                      и майонез, посолите и аккуратно перемешайте.
                 is_favorited: false
                 is_in_shopping_cart: true
         '400':
@@ -2654,14 +2714,19 @@ components:
               name: Сметана
               measurement_unit: г
               amount: 100
-    RecipeAttachmentInput:
+    RecipeBlockInput:
       type: object
       description: |
-        Вложение рецепта в теле запроса (создание/обновление). kind=image|video
-        → обязателен upload_key (object_key из POST /api/uploads/presign/,
-        purpose=recipe_attachment); kind=link → обязателен url со схемой https.
-        Нарушение условия → 400 (ErrorDetail.loc = ["attachments"]); чужой
-        префикс upload_key → 403; объекта нет в storage → 400.
+        Блок контента рецепта в теле запроса (создание/обновление). Payload
+        определяется полем kind:
+        - kind=text → обязателен text (markdown, непустой);
+        - kind=image|video → обязателен upload_key (object_key из POST
+          /api/uploads/presign/, purpose=recipe_attachment);
+        - kind=video_link → обязателен url со схемой https;
+        - kind=gallery → обязателен непустой items (upload_key изображений).
+        Нарушение соответствия kind⇄payload → 400 (ErrorDetail.loc =
+        ["blocks"]); чужой префикс upload_key → 403; объекта нет в storage →
+        400. Порядок массива blocks = порядок блоков (order с 0).
       additionalProperties: false
       required:
         - kind
@@ -2669,10 +2734,19 @@ components:
         kind:
           type: string
           enum:
+            - text
             - image
             - video
-            - link
-          example: image
+            - video_link
+            - gallery
+          example: text
+        text:
+          type: string
+          minLength: 1
+          description: |
+            Только для kind=text: markdown-текст блока. Превью рецепта
+            (RecipeOut.text) — конкатенация текстов text-блоков через пустую строку.
+          example: Отварите картофель, морковь и яйца.
         upload_key:
           type: string
           minLength: 1
@@ -2688,26 +2762,75 @@ components:
           type: string
           format: uri
           description: |
-            Только для kind=link: внешняя ссылка (видео и т.п.), схема https.
+            Только для kind=video_link: внешняя ссылка (видео и т.п.), схема
+            https (не-https → 400).
           example: https://www.youtube.com/watch?v=gKQHCU-8Hgw
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            minLength: 1
+            maxLength: 200
+            pattern: ^recipes/[1-9][0-9]*/attachments/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|avif|mp4|webm)$
+          description: |
+            Только для kind=gallery: упорядоченный список upload_key
+            изображений галереи (порядок массива = порядок показа, с 0).
+          example:
+            - recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+            - recipes/42/attachments/2b3c4d5e-6f70-4a1b-8c9d-2e3f4a5b6c7d.webp
       examples:
+        - kind: text
+          text: Отварите картофель, морковь и яйца.
         - kind: image
           upload_key: recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
-        - kind: link
+        - kind: video
+          upload_key: recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.mp4
+        - kind: video_link
           url: https://www.youtube.com/watch?v=gKQHCU-8Hgw
-    RecipeAttachmentOut:
+        - kind: gallery
+          items:
+            - recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+            - recipes/42/attachments/2b3c4d5e-6f70-4a1b-8c9d-2e3f4a5b6c7d.webp
+    RecipeGalleryItemOut:
+      type: object
+      description: Изображение внутри gallery-блока рецепта.
+      additionalProperties: false
+      required:
+        - id
+        - url
+        - order
+      properties:
+        id:
+          type: integer
+          example: 11
+        url:
+          type: string
+          format: uri
+          description: Публичный URL объекта в storage.
+          example: https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+        order:
+          type: integer
+          minimum: 0
+          description: Порядок показа внутри блока (как в items запроса, с 0).
+          example: 0
+      examples:
+        - id: 11
+          url: https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+          order: 0
+    RecipeBlockOut:
       type: object
       description: |
-        Вложение рецепта в ответе. Отдаётся ТОЛЬКО в детальном просмотре
+        Блок контента рецепта в ответе. Отдаётся ТОЛЬКО в детальном просмотре
         (GET /api/recipes/{recipe_id}/) и в ответах создания/обновления/
-        favorite/shopping_cart; в списке рецептов вложения НЕ отдаются.
-        url для kind=image|video — публичный URL объекта в storage; для
-        kind=link — сама ссылка.
+        favorite/shopping_cart; в списке рецептов блоки НЕ отдаются.
+        Payload зависит от kind: text → text; image|video|video_link → url
+        (для image|video — публичный URL объекта в storage, для video_link —
+        сама ссылка); gallery → items (изображения блока).
       additionalProperties: false
       required:
         - id
         - kind
-        - url
         - order
       properties:
         id:
@@ -2716,28 +2839,55 @@ components:
         kind:
           type: string
           enum:
+            - text
             - image
             - video
-            - link
+            - video_link
+            - gallery
           example: image
-        url:
-          type: string
-          format: uri
-          example: https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
         order:
           type: integer
           minimum: 0
-          description: Порядок показа (как в теле запроса создания, с 0).
+          description: Порядок блока (как в массиве blocks запроса, с 0).
           example: 0
+        text:
+          type: string
+          description: Только для kind=text — markdown-текст блока.
+          example: Отварите картофель, морковь и яйца.
+        url:
+          type: string
+          format: uri
+          description: Только для kind=image|video|video_link.
+          example: https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecipeGalleryItemOut'
+          description: Только для kind=gallery — изображения галереи (order, id).
+          example:
+            - id: 11
+              url: https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+              order: 0
       examples:
+        - id: 1
+          kind: text
+          order: 0
+          text: Отварите картофель, морковь и яйца.
         - id: 3
           kind: image
-          url: https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
-          order: 0
-        - id: 4
-          kind: link
-          url: https://www.youtube.com/watch?v=gKQHCU-8Hgw
           order: 1
+          url: https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+        - id: 4
+          kind: video_link
+          order: 2
+          url: https://www.youtube.com/watch?v=gKQHCU-8Hgw
+        - id: 5
+          kind: gallery
+          order: 3
+          items:
+            - id: 11
+              url: https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+              order: 0
     RecipeShortOut:
       type: object
       additionalProperties: false
@@ -2775,8 +2925,10 @@ components:
       type: object
       description: |
         Полное представление рецепта. Детальный просмотр и ответы
-        создания/обновления/favorite/shopping_cart; содержит attachments,
-        в списке рецептов отдаётся RecipeListOut — без них.
+        создания/обновления/favorite/shopping_cart; содержит blocks (блоки
+        контента), в списке рецептов отдаётся RecipeListOut — без них.
+        text — денормализованное превью: конкатенация текстов text-блоков
+        через пустую строку.
       additionalProperties: false
       required:
         - id
@@ -2787,7 +2939,7 @@ components:
         - tags
         - author
         - ingredients
-        - attachments
+        - blocks
         - is_favorited
         - is_in_shopping_cart
       properties:
@@ -2803,6 +2955,7 @@ components:
           example: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
         text:
           type: string
+          description: Денормализованное превью (тексты text-блоков через пустую строку).
           example: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез,
             посолите и аккуратно перемешайте.
         cooking_time:
@@ -2841,16 +2994,22 @@ components:
                   name: Сметана
                   measurement_unit: г
                   amount: 100
-        attachments:
+        blocks:
           type: array
           items:
-            $ref: '#/components/schemas/RecipeAttachmentOut'
-          description: Вложения (фото/видео-файл/ссылка); в списке не отдаются.
+            $ref: '#/components/schemas/RecipeBlockOut'
+          description: |
+            Упорядоченные блоки контента (текст/фото/видео-файл/видео-ссылка/
+            галерея); в списке не отдаются. Порядок = order (с 0).
           example:
-            - id: 3
-              kind: image
-              url: https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+            - id: 1
+              kind: text
               order: 0
+              text: Отварите картофель, морковь и яйца.
+            - id: 3
+              kind: video_link
+              order: 1
+              url: https://www.youtube.com/watch?v=gKQHCU-8Hgw
         is_favorited:
           type: boolean
           description: |
@@ -2865,8 +3024,7 @@ components:
         - id: 7
           name: Оливье классический
           image: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
-          text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез,
-            посолите и аккуратно перемешайте.
+          text: Отварите картофель, морковь и яйца.
           cooking_time: 60
           tags:
             - id: 2
@@ -2888,19 +3046,23 @@ components:
               measurement_unit: шт
               amount: 4
               alternatives: []
-          attachments:
-            - id: 3
-              kind: link
-              url: https://www.youtube.com/watch?v=gKQHCU-8Hgw
+          blocks:
+            - id: 1
+              kind: text
               order: 0
+              text: Отварите картофель, морковь и яйца.
+            - id: 3
+              kind: video_link
+              order: 1
+              url: https://www.youtube.com/watch?v=gKQHCU-8Hgw
           is_favorited: false
           is_in_shopping_cart: false
     RecipeListOut:
       type: object
       description: |
         Рецепт в списке (listRecipes). То же, что RecipeOut, но БЕЗ
-        attachments — вложения отдаются только в детальном просмотре
-        (GET /api/recipes/{recipe_id}/).
+        blocks — блоки контента отдаются только в детальном просмотре
+        (GET /api/recipes/{recipe_id}/). text — денормализованное превью.
       additionalProperties: false
       required:
         - id
@@ -2996,8 +3158,8 @@ components:
         - image_key
         - tags
         - cooking_time
-        - text
         - ingredients
+        - blocks
       properties:
         name:
           type: string
@@ -3032,12 +3194,6 @@ components:
           type: integer
           minimum: 1
           example: 60
-        text:
-          type: string
-          minLength: 1
-          description: Текст рецепта. Верхняя граница длины не задана (TextField в модели).
-          example: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез,
-            посолите и аккуратно перемешайте.
         ingredients:
           type: array
           minItems: 1
@@ -3055,18 +3211,21 @@ components:
               amount: 2
             - id: 103
               amount: 4
-        attachments:
+        blocks:
           type: array
+          minItems: 1
           items:
-            $ref: '#/components/schemas/RecipeAttachmentInput'
+            $ref: '#/components/schemas/RecipeBlockInput'
           description: |
-            Вложения рецепта (фото/видео-файл/ссылка). Optional: без поля
-            рецепт создаётся без вложений. upload_key — object_key из presign
-            (purpose=recipe_attachment).
+            Контент рецепта: упорядоченные блоки (минимум 1 — иначе 400).
+            Порядок массива = порядок блоков (order с 0). Текста text у
+            payload'а больше нет: текст живёт только в text-блоках, а
+            RecipeOut.text — денормализованное превью (конкатенация текстов
+            text-блоков через пустую строку), собираемое бэком автоматически.
           example:
-            - kind: image
-              upload_key: recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
-            - kind: link
+            - kind: text
+              text: Отварите картофель, морковь и яйца.
+            - kind: video_link
               url: https://www.youtube.com/watch?v=gKQHCU-8Hgw
       examples:
         - name: Оливье классический
@@ -3075,8 +3234,6 @@ components:
             - lunch
             - dinner
           cooking_time: 60
-          text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез,
-            посолите и аккуратно перемешайте.
           ingredients:
             - id: 101
               amount: 4
@@ -3084,6 +3241,10 @@ components:
               amount: 2
             - id: 103
               amount: 4
+          blocks:
+            - kind: text
+              text: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и
+                майонез, посолите и аккуратно перемешайте.
     RecipeUpdateIn:
       type: object
       additionalProperties: false
@@ -3118,12 +3279,6 @@ components:
           type: integer
           minimum: 1
           example: 45
-        text:
-          type: string
-          minLength: 1
-          description: Текст рецепта. Если не передан — не меняется.
-          example: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез,
-            посолите и аккуратно перемешайте.
         ingredients:
           type: array
           minItems: 1
@@ -3137,16 +3292,18 @@ components:
               amount: 2
             - id: 103
               amount: 4
-        attachments:
+        blocks:
           type: array
+          minItems: 1
           items:
-            $ref: '#/components/schemas/RecipeAttachmentInput'
+            $ref: '#/components/schemas/RecipeBlockInput'
           description: |
-            Optional. Если не передан — вложения не меняются. Если передан —
-            список вложений заменяется ЦЕЛИКОМ (старые строки удаляются).
+            Optional. Если не передан — блоки не меняются. Если передан —
+            список блоков заменяется ЦЕЛИКОМ (старые блоки и строки галерей
+            удаляются); превью text пересчитывается.
           example:
-            - kind: link
-              url: https://www.youtube.com/watch?v=gKQHCU-8Hgw
+            - kind: text
+              text: Новый текст рецепта.
       examples:
         - name: Оливье классический по-домашнему
           cooking_time: 45

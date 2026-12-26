@@ -578,9 +578,8 @@ class ListRecipesController(Controller[MsgspecSerializer]):
                 image_key=parsed_body.image_key,
                 tags=parsed_body.tags,
                 cooking_time=parsed_body.cooking_time,
-                text=parsed_body.text,
                 ingredients=parsed_body.ingredients,
-                attachments=to_missing(parsed_body.attachments),
+                blocks=parsed_body.blocks,
             ),
         )
 
@@ -656,9 +655,8 @@ class GetRecipeController(Controller[MsgspecSerializer]):
                 image_key=to_missing(parsed_body.image_key),
                 tags=to_missing(parsed_body.tags),
                 cooking_time=to_missing(parsed_body.cooking_time),
-                text=to_missing(parsed_body.text),
                 ingredients=to_missing(parsed_body.ingredients),
-                attachments=to_missing(parsed_body.attachments),
+                blocks=to_missing(parsed_body.blocks),
                 recipe_id=parsed_path.recipe_id,
             ),
         )

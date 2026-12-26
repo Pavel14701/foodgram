@@ -242,10 +242,14 @@ def test_gen_field_unset_shapes(schema: dict[str, Any], name: str) -> None:
         owner="S",
     )
     if annotated.endswith(" | None") or annotated == "None":
+        # nullable: null валиден по спеке — поле кодируется настоящим null
         assert optional == f"{name}: {annotated} = None"
     else:
-        assert optional == f"{name}: {annotated} | None = None"
-    assert "msgspec.UnsetType" not in optional
+        # не-nullable optional: UNSET — msgspec пропускает поле при encode
+        # (None дал бы "field": null, которого нет в спеке); Meta на
+        # union с UnsetType запрещён
+        assert optional == f"{name}: {raw} | msgspec.UnsetType = msgspec.UNSET"
+        assert "msgspec.Meta(" not in optional
 
 
 @PROPERTY

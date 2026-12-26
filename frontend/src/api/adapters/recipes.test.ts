@@ -35,7 +35,7 @@ const recipe: RecipeOut = {
     avatar: null,
   },
   ingredients: [],
-  attachments: [],
+  blocks: [],
   is_favorited: false,
   is_in_shopping_cart: false,
 };
@@ -72,15 +72,15 @@ describe("recipes adapter", () => {
     expect(firstCall[0]).toBe("/api/v1/recipes/");
   });
 
-  it("createRecipe: presign + ключ в теле", async () => {
+  it("createRecipe: presign + ключ и blocks в теле", async () => {
     uploadImageMock.mockResolvedValue({ object_key: "recipes/1/img.jpg" });
     requestMock.mockResolvedValue(recipe);
     await createRecipe({
       name: "Борщ",
-      text: "Варить час",
       cooking_time: 60,
       tags: ["обед"],
       ingredients: [{ id: 5, amount: 2 }],
+      blocks: [{ kind: "text", text: "Варить час" }],
       file: new File([""], "img.jpg"),
     });
     expect(uploadImageMock).toHaveBeenCalledTimes(1);
@@ -97,18 +97,38 @@ describe("recipes adapter", () => {
     expect(options.method).toBe("POST");
     expect(options.body["image_key"]).toBe("recipes/1/img.jpg");
     expect(options.body["ingredients"]).toEqual([{ id: 5, amount: 2 }]);
+    expect(options.body["blocks"]).toEqual([
+      { kind: "text", text: "Варить час" },
+    ]);
+    // Полей text/attachments в payload больше нет.
+    expect(options.body["text"]).toBeUndefined();
+    expect(options.body["attachments"]).toBeUndefined();
   });
 
   it("createRecipe без файла и ключа — отклоняется", async () => {
     await expect(
       createRecipe({
         name: "Борщ",
-        text: "",
         cooking_time: 1,
         tags: [],
         ingredients: [],
+        blocks: [],
       }),
     ).rejects.toThrow("image_key");
+    expect(requestMock).not.toHaveBeenCalled();
+  });
+
+  it("createRecipe без блоков — отклоняется", async () => {
+    await expect(
+      createRecipe({
+        name: "Борщ",
+        cooking_time: 1,
+        tags: [],
+        ingredients: [],
+        image_key: "recipes/1/img.jpg",
+        blocks: [],
+      }),
+    ).rejects.toThrow("блок");
     expect(requestMock).not.toHaveBeenCalled();
   });
 
@@ -124,40 +144,47 @@ describe("recipes adapter", () => {
     expect(options.method).toBe("PATCH");
     expect(options.body["name"]).toBe("Щи");
     expect(options.body["image_key"]).toBe("recipes/1/new.jpg");
+    expect(options.body["text"]).toBeUndefined();
+    expect(options.body["attachments"]).toBeUndefined();
   });
 
-  it("createRecipe и updateRecipe пробрасывают attachments в payload", async () => {
+  it("createRecipe и updateRecipe пробрасывают blocks в payload", async () => {
     requestMock.mockResolvedValue(recipe);
     await createRecipe({
       name: "Борщ",
-      text: "Варить",
       cooking_time: 60,
       tags: [],
       ingredients: [{ id: 5, amount: 2 }],
       image_key: "recipes/1/img.jpg",
-      attachments: [
+      blocks: [
+        { kind: "text", text: "Варить" },
         { kind: "image", upload_key: "recipes/1/a.avif" },
-        { kind: "link", url: "https://youtu.be/dQw4w9WgXcQ" },
+        { kind: "gallery", items: ["recipes/1/g1.avif", "recipes/1/g2.avif"] },
       ],
     });
     const createCall = requestMock.mock.calls[0] as unknown as [
       string,
       { body: Record<string, unknown> },
     ];
-    expect(createCall[1].body["attachments"]).toEqual([
+    expect(createCall[1].body["blocks"]).toEqual([
+      { kind: "text", text: "Варить" },
       { kind: "image", upload_key: "recipes/1/a.avif" },
-      { kind: "link", url: "https://youtu.be/dQw4w9WgXcQ" },
+      { kind: "gallery", items: ["recipes/1/g1.avif", "recipes/1/g2.avif"] },
     ]);
 
     await updateRecipe(1, {
-      attachments: [{ kind: "video", upload_key: "recipes/1/clip.mp4" }],
+      blocks: [
+        { kind: "video", upload_key: "recipes/1/clip.mp4" },
+        { kind: "video_link", url: "https://youtu.be/dQw4w9WgXcQ" },
+      ],
     });
     const updateCall = requestMock.mock.calls[1] as unknown as [
       string,
       { body: Record<string, unknown> },
     ];
-    expect(updateCall[1].body["attachments"]).toEqual([
+    expect(updateCall[1].body["blocks"]).toEqual([
       { kind: "video", upload_key: "recipes/1/clip.mp4" },
+      { kind: "video_link", url: "https://youtu.be/dQw4w9WgXcQ" },
     ]);
   });
 

@@ -16,6 +16,7 @@ from foodgram.models import (
 from recipes.models import (
     Ingredient,
     Recipe,
+    RecipeBlock,
     RecipeIngredient,
     Tag,
 )
@@ -155,7 +156,7 @@ def ingredient(db: None) -> Ingredient:  # noqa: ARG001
 
 @pytest.fixture
 def recipe(user: User, tag: Tag, ingredient: Ingredient) -> Recipe:
-    """Рецепт основного пользователя с тегом и ингредиентом."""
+    """Рецепт основного пользователя с тегом, ингредиентом и text-блоком."""
     image_key = f"recipes/{user.pk}/00000000-0000-0000-0000-000000000001.png"
     recipe_obj = Recipe.objects.create(
         author=user,
@@ -163,6 +164,12 @@ def recipe(user: User, tag: Tag, ingredient: Ingredient) -> Recipe:
         image_key=image_key,
         text="Смешать и жарить",
         cooking_time=DEFAULT_COOKING_TIME,
+    )
+    RecipeBlock.objects.create(
+        recipe=recipe_obj,
+        kind=RecipeBlock.KIND_TEXT,
+        text=recipe_obj.text,
+        order=0,
     )
     recipe_obj.tags.add(tag)
     RecipeIngredient.objects.create(

@@ -54,8 +54,9 @@ from api.generated.schemas import (
     IngredientOut,
     LinkOut,
     PresignUploadOut,
-    RecipeAttachmentInput,
-    RecipeAttachmentOut,
+    RecipeBlockInput,
+    RecipeBlockOut,
+    RecipeGalleryItemOut,
     RecipeIngredientAlternativeOut,
     RecipeIngredientInput,
     RecipeIngredientOut,
@@ -79,7 +80,8 @@ from recipes.cache import (
 from recipes.models import (
     Ingredient,
     Recipe,
-    RecipeAttachment,
+    RecipeBlock,
+    RecipeGalleryItem,
     RecipeIngredient,
     Tag,
 )
@@ -191,6 +193,24 @@ _TAG_SLUG_SUFFIX_LENGTH: Final[int] = 8
 _MIN_GROUP_ROWS: Final[int] = 2
 
 
+class _PreparedBlock:
+    """Несохранённый блок контента (+ строки галереи для kind=gallery).
+
+    Валидация payload'а строит эти пары; сохраняет их _save_blocks
+    (сначала блок — чтобы получить pk, затем строки галереи).
+    """
+
+    __slots__ = ("block", "gallery_items")
+
+    def __init__(
+        self,
+        block: RecipeBlock,
+        gallery_items: list[RecipeGalleryItem],
+    ) -> None:
+        self.block = block
+        self.gallery_items = gallery_items
+
+
 class RecipesService:
     """Рецепты: CRUD, лента с фильтрами, каноническая ссылка."""
 
@@ -272,20 +292,24 @@ class RecipesService:
     def create_recipe(
         self, *, actor: AuthActor, command: CreateRecipeCommand
     ) -> RecipeOut:
-        """Создание: теги по slug, ингредиенты по id, image_key из storage."""
+        """Создание: теги по slug, ингредиенты по id, image_key из storage.
+
+        Контент — блоки blocks (минимум 1; порядок массива = order);
+        Recipe.text — денормализованное превью из text-блоков.
+        """
         user = self._require_user(actor.user_id)
         self._check_image_key(user, command.image_key)
         if self._storage.head_object(key=command.image_key) is None:
             raise ImageKeyNotFound("image_key")
         tags = self._resolve_tags(command.tags)
         ingredients = self._resolve_ingredients(command.ingredients)
-        attachments = self._resolve_attachments(user, command.attachments)
+        blocks = self._resolve_blocks(user, command.blocks)
         with transaction.atomic():
             recipe = Recipe.objects.create(
                 author=user,
                 name=command.name,
                 image_key=command.image_key,
-                text=command.text,
+                text=_preview_text(blocks),
                 cooking_time=command.cooking_time,
             )
             recipe.tags.set(tags)
@@ -300,13 +324,12 @@ class RecipesService:
                     for ingredient, amount, group in ingredients
                 ]
             )
-            self._save_attachments(recipe, attachments)
+            self._save_blocks(recipe, blocks)
             return self._recipe_out_created(
                 recipe,
                 author=user,
                 tags=tags,
                 ingredients=ingredients,
-                attachments=attachments,
             )
 
     def update_recipe(  # noqa: PLR0912, C901
@@ -353,12 +376,16 @@ class RecipesService:
                 command.ingredients
             )
 
-        resolved_attachments: list[RecipeAttachment] | None = None
-        if not isinstance(command.attachments, MissingType):
-            resolved_attachments = self._resolve_attachments(
-                user,
-                command.attachments,
-            )
+        resolved_blocks: list[_PreparedBlock] | None = None
+        if not isinstance(command.blocks, MissingType):
+            if not command.blocks:
+                raise DomainError(
+                    "blocks cannot be empty",
+                    loc=["blocks"],
+                    status=400,
+                )
+            resolved_blocks = self._resolve_blocks(user, command.blocks)
+            updates["text"] = _preview_text(resolved_blocks)
 
         old_image_key = recipe.image_key if "image_key" in updates else None
 
@@ -382,9 +409,9 @@ class RecipesService:
                         for ingredient, amount, group in resolved_ingredients
                     ]
                 )
-            if resolved_attachments is not None:
-                _recipe_attachments(recipe).all().delete()
-                self._save_attachments(recipe, resolved_attachments)
+            if resolved_blocks is not None:
+                _recipe_blocks(recipe).all().delete()
+                self._save_blocks(recipe, resolved_blocks)
             out = self._get_recipe_out(recipe.pk, viewer_id=user.pk)
 
         if old_image_key is not None:
@@ -439,15 +466,6 @@ class RecipesService:
                 )
             updates["name"] = command.name
 
-        if not isinstance(command.text, MissingType):
-            if not command.text:
-                raise DomainError(
-                    "recipe text cannot be empty",
-                    loc=["text"],
-                    status=400,
-                )
-            updates["text"] = command.text
-
         if not isinstance(command.cooking_time, MissingType):
             if command.cooking_time < 1:
                 raise DomainError(
@@ -493,13 +511,13 @@ class RecipesService:
         author: User,
         tags: list[Tag],
         ingredients: list[tuple[Ingredient, int, uuid.UUID | None]],
-        attachments: list[RecipeAttachment],
     ) -> RecipeOut:
         """RecipeOut сразу после создания — без лишних запросов.
 
         Строки состава сгруппированы по group (bulk_create сохранял
         порядок списка): первая строка группы — основная, остальные —
-        alternatives.
+        alternatives. Блоки (уже сохранённые) читаются из БД — там
+        расставлены pk и порядок.
         """
         rows_by_group: dict[uuid.UUID, list[tuple[Ingredient, int]]] = {}
         for ingredient, amount, group in ingredients:
@@ -529,7 +547,7 @@ class RecipesService:
                 if group is None
                 or rows_by_group[group][0][0].pk == ingredient.pk
             ],
-            attachments=self._attachment_outs(attachments),
+            blocks=self._block_outs_from_db(recipe),
             is_favorited=False,
             is_in_shopping_cart=False,
         )
@@ -562,103 +580,190 @@ class RecipesService:
             alternatives=alternatives,
         )
 
-    def _attachment_outs(
-        self,
-        attachments: list[RecipeAttachment],
-    ) -> list[RecipeAttachmentOut]:
-        """Сборка RecipeAttachmentOut для созданных вложений."""
-        return [
-            RecipeAttachmentOut(
-                id=attachment.pk,
-                kind=cast(
-                    'Literal["image", "video", "link"]',
-                    attachment.kind,
-                ),
-                url=(
-                    attachment.url
-                    if attachment.kind == RecipeAttachment.KIND_LINK
-                    else self._image_url(attachment.object_key or "")
-                )
-                or "",
-                order=attachment.order,
+    def _block_outs_from_db(self, recipe: Recipe) -> list[RecipeBlockOut]:
+        """Сборка RecipeBlockOut созданного рецепта — чтение из БД.
+
+        PK блоков и строк галереи расставляет bulk_create/запрос; порядок
+        — Meta.ordering (order, id) и (order, id) у строк галереи.
+        """
+        items_by_block: dict[int, list[RecipeGalleryItem]] = {}
+        gallery_items = RecipeGalleryItem.objects.filter(
+            block__recipe_id=recipe.pk,
+        ).order_by("order", "id")
+        for gallery_item in gallery_items:
+            items_by_block.setdefault(gallery_item.block_id, []).append(
+                gallery_item
             )
-            for attachment in attachments
+        return [
+            self._block_out(block, items_by_block.get(block.pk or 0, []))
+            for block in recipe.blocks.all()
         ]
 
-    def _resolve_attachments(
+    def _block_out(
+        self,
+        block: RecipeBlock,
+        gallery_items: list[RecipeGalleryItem],
+    ) -> RecipeBlockOut:
+        """RecipeBlockOut блока: payload по kind, прочие поля — UNSET."""
+        kind = cast(
+            'Literal["text", "image", "video", "video_link", "gallery"]',
+            block.kind,
+        )
+        if kind == RecipeBlock.KIND_TEXT:
+            return RecipeBlockOut(
+                id=block.pk,
+                kind=kind,
+                order=block.order,
+                text=block.text,
+            )
+        if kind == RecipeBlock.KIND_GALLERY:
+            return RecipeBlockOut(
+                id=block.pk,
+                kind=kind,
+                order=block.order,
+                items=[
+                    RecipeGalleryItemOut(
+                        id=gallery_item.pk,
+                        url=self._image_url(str(gallery_item.object_key)),
+                        order=gallery_item.order,
+                    )
+                    for gallery_item in gallery_items
+                ],
+            )
+        if kind == RecipeBlock.KIND_VIDEO_LINK:
+            payload_url = block.url or ""
+        else:
+            payload_url = self._image_url(block.object_key or "")
+        return RecipeBlockOut(
+            id=block.pk,
+            kind=kind,
+            order=block.order,
+            url=payload_url,
+        )
+
+    def _resolve_blocks(
         self,
         user: User,
-        items: list[RecipeAttachmentInput] | MissingType,
-    ) -> list[RecipeAttachment]:
-        """Валидация вложений → несохранённые строки (order = индекс).
+        block_inputs: list[RecipeBlockInput],
+    ) -> list[_PreparedBlock]:
+        """Валидация блоков → несохранённые строки (order = индекс).
 
         kind=image|video: обязателен upload_key с префиксом
         recipes/{user_id}/attachments/ (чужой → 403), объект должен быть в
-        storage (нет → 400). kind=link: обязателен https-url.
+        storage (нет → 400). kind=video_link: обязателен https-url.
+        kind=gallery: непустой items из таких же upload_key.
+        kind=text: непустой markdown-текст.
         """
-        if isinstance(items, MissingType):
-            return []
-        attachments: list[RecipeAttachment] = []
-        for index, item in enumerate(items):
-            if item.kind == RecipeAttachment.KIND_LINK:
-                url = _unset_to_none(item.url)
-                if url is None or not url.startswith("https://"):
+        blocks: list[_PreparedBlock] = []
+        for index, block_input in enumerate(block_inputs):
+            kind = block_input.kind
+            if kind == RecipeBlock.KIND_TEXT:
+                text = _unset_to_none(block_input.text) or ""
+                if not text:
                     raise DomainError(
-                        "link attachment requires an https url",
-                        loc=["attachments"],
+                        "text block requires text",
+                        loc=["blocks"],
                         status=400,
                     )
-                attachments.append(
-                    RecipeAttachment(
-                        kind=RecipeAttachment.KIND_LINK,
-                        url=url,
-                        order=index,
+                blocks.append(
+                    _PreparedBlock(
+                        RecipeBlock(kind=kind, text=text, order=index),
+                        [],
                     ),
                 )
                 continue
-            upload_key = _unset_to_none(item.upload_key)
-            if upload_key is None:
+            if kind == RecipeBlock.KIND_VIDEO_LINK:
+                url = _unset_to_none(block_input.url)
+                if url is None or not url.startswith("https://"):
+                    raise DomainError(
+                        "video_link block requires an https url",
+                        loc=["blocks"],
+                        status=400,
+                    )
+                blocks.append(
+                    _PreparedBlock(
+                        RecipeBlock(kind=kind, url=url, order=index),
+                        [],
+                    ),
+                )
+                continue
+            if kind == RecipeBlock.KIND_GALLERY:
+                upload_keys = _unset_to_none_list(block_input.items)
+                if not upload_keys:
+                    raise DomainError(
+                        "gallery block requires items",
+                        loc=["blocks"],
+                        status=400,
+                    )
+                for upload_key in upload_keys:
+                    self._check_block_key(user, upload_key)
+                    if self._storage.head_object(key=upload_key) is None:
+                        raise ImageKeyNotFound("blocks")
+                gallery_items = [
+                    RecipeGalleryItem(object_key=upload_key, order=order)
+                    for order, upload_key in enumerate(upload_keys)
+                ]
+                blocks.append(
+                    _PreparedBlock(
+                        RecipeBlock(kind=kind, order=index),
+                        gallery_items,
+                    ),
+                )
+                continue
+            # kind=image|video — загруженный файл
+            block_key = _unset_to_none(block_input.upload_key)
+            if block_key is None:
                 raise DomainError(
-                    f"{item.kind} attachment requires upload_key",
-                    loc=["attachments"],
+                    f"{kind} block requires upload_key",
+                    loc=["blocks"],
                     status=400,
                 )
-            self._check_attachment_key(user, upload_key)
-            if self._storage.head_object(key=upload_key) is None:
-                raise ImageKeyNotFound("attachments")
-            attachments.append(
-                RecipeAttachment(
-                    kind=item.kind,
-                    object_key=upload_key,
-                    order=index,
+            self._check_block_key(user, block_key)
+            if self._storage.head_object(key=block_key) is None:
+                raise ImageKeyNotFound("blocks")
+            blocks.append(
+                _PreparedBlock(
+                    RecipeBlock(kind=kind, object_key=block_key, order=index),
+                    [],
                 ),
             )
-        return attachments
+        return blocks
 
-    def _save_attachments(
+    def _save_blocks(
         self,
         recipe: Recipe,
-        attachments: list[RecipeAttachment],
+        blocks: list[_PreparedBlock],
     ) -> None:
-        """Привязывает вложения к рецепту и сохраняет (bulk_create).
+        """Привязывает блоки к рецепту и сохраняет (bulk_create).
 
         Сохраняет САМИ переданные инстансы (recipe + bulk_create ставит pk
-        на них) — вызывающий сразу собирает RecipeOut с id вложений.
+        на них); строки галереи привязываются к сохранённому блоку.
         """
-        if not attachments:
-            return
-        for attachment in attachments:
-            attachment.recipe = recipe
-        RecipeAttachment.objects.bulk_create(attachments)
+        for prepared in blocks:
+            prepared.block.recipe = recipe
+        RecipeBlock.objects.bulk_create(
+            [prepared.block for prepared in blocks]
+        )
+        gallery_rows = [
+            RecipeGalleryItem(
+                block=prepared.block,
+                object_key=gallery_item.object_key,
+                order=gallery_item.order,
+            )
+            for prepared in blocks
+            for gallery_item in prepared.gallery_items
+        ]
+        if gallery_rows:
+            RecipeGalleryItem.objects.bulk_create(gallery_rows)
 
-    def _check_attachment_key(self, user: User, key: str) -> None:
-        """Чужой префикс → 403; невалидный формат ключа вложения → 400."""
+    def _check_block_key(self, user: User, key: str) -> None:
+        """Чужой префикс → 403; невалидный формат ключа загрузки → 400."""
         if not key.startswith(f"recipes/{user.pk}/attachments/"):
             raise ImageKeyForbidden()
         if _ATTACHMENT_KEY_RE.fullmatch(key) is None:
             raise DomainError(
-                "invalid attachment upload_key format",
-                loc=["attachments"],
+                "invalid block upload_key format",
+                loc=["blocks"],
                 status=400,
             )
 
@@ -833,17 +938,37 @@ def _recipe_ingredient_links(
     return recipe.recipe_ingredients  # pyright: ignore
 
 
-def _recipe_attachments(
-    recipe: Recipe,
-) -> RelatedManager[RecipeAttachment]:
-    """Attachments — reverse-FK менеджер от метакласса Django (см. выше)."""
-    return recipe.attachments  # pyright: ignore
+def _recipe_blocks(recipe: Recipe) -> RelatedManager[RecipeBlock]:
+    """Blocks — reverse-FK менеджер от метакласса Django (см. выше)."""
+    return recipe.blocks  # pyright: ignore
+
+
+def _preview_text(blocks: list[_PreparedBlock]) -> str:
+    """Превью: тексты text-блоков через пустую строку.
+
+    Участвует в поиске/карточках как раньше; пустые тексты (их не бывает:
+    text-блок требует непустой текст) не пропускают лишние разделители.
+    """
+    return "\n\n".join(
+        prepared.block.text
+        for prepared in blocks
+        if prepared.block.kind == RecipeBlock.KIND_TEXT
+    )
 
 
 def _unset_to_none(value: str | msgspec.UnsetType) -> str | None:
-    """Unset-поле вложения (не передано) → None."""
+    """Unset-поле блока (не передано) → None."""
     if isinstance(value, msgspec.UnsetType):
         return None
+    return value
+
+
+def _unset_to_none_list(
+    value: list[str] | msgspec.UnsetType,
+) -> list[str]:
+    """Unset-список items gallery-блока (не передан) → пустой список."""
+    if isinstance(value, msgspec.UnsetType):
+        return []
     return value
 
 

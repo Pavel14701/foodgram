@@ -95,7 +95,14 @@ def gen_field(
         return f"{name}: {raw_type} | msgspec.UnsetType = msgspec.UNSET"
     if raw_type.endswith(" | None") or raw_type == "None":
         return f"{name}: {raw_type} = None"
-    return f"{name}: {raw_type} | None = None"
+    # Optional не-nullable поле Out-структуры: UNSET, а не None — msgspec
+    # пропускает UNSET при encode, поэтому поле отсутствует в JSON
+    # (None дал бы "field": null, которого нет в спеке: additionalProperties
+    # false и nullable не указан). Meta на таком union запрещён msgspec'ом —
+    # берём тип без Meta (констрейнты Out-полей при encode всё равно не
+    # проверяются).
+    plain_type = py_type(spec, schema, where=where, constants=constants)
+    return f"{name}: {plain_type} | msgspec.UnsetType = msgspec.UNSET"
 
 
 def gen_struct(

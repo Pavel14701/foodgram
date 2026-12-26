@@ -1,7 +1,4 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import rehypeSanitize from "rehype-sanitize";
 import { useContext, useEffect, useState } from "react";
 import type { CSSProperties, ReactElement } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -16,7 +13,7 @@ import {
   LinkComponent,
   Main,
   Notification,
-  RecipeAttachments,
+  RecipeBlocks,
   TagsContainer,
 } from "../../components";
 import { AuthContext, UserContext } from "../../contexts";
@@ -34,6 +31,7 @@ import {
 } from "../../di/query-cache";
 import { queryClient } from "../../di/QueryProvider";
 import { formatIngredientVariants } from "../../utils/ingredients";
+import { blockViewsFromOuts } from "../../utils/recipe-blocks";
 import DefaultImage from "../../images/userpic-icon.jpg";
 import styles from "./single-card.module.scss";
 
@@ -66,35 +64,6 @@ function Ingredients({
           );
         })}
       </ul>
-    </div>
-  );
-}
-
-/**
- * Описание рецепта. Текст рецепта — CommonMark (Markdown), поэтому рендерим
- * его через react-markdown + remark-gfm (таблицы, зачёркивания, чек-листы).
- * HTML в исходнике нейтрализуется rehype-sanitize (схема по умолчанию).
- */
-function Description({
-  description,
-}: {
-  description: string;
-}): ReactElement | null {
-  if (description === "") {
-    return null;
-  }
-  return (
-    <div className={styles.description}>
-      <h3 className={styles.description__title}>Описание</h3>
-      {/* react-markdown v10 не принимает className — оборачиваем в .recipeText */}
-      <div className={styles.recipeText}>
-        <ReactMarkdown
-          remarkPlugins={[remarkGfm]}
-          rehypePlugins={[rehypeSanitize]}
-        >
-          {description}
-        </ReactMarkdown>
-      </div>
     </div>
   );
 }
@@ -245,7 +214,6 @@ export function SingleCard({ updateOrders }: SingleCardProps): ReactElement {
     cooking_time,
     name,
     ingredients,
-    text,
     is_favorited,
     is_in_shopping_cart,
   } = recipe;
@@ -394,8 +362,10 @@ export function SingleCard({ updateOrders }: SingleCardProps): ReactElement {
               )}
             </div>
             <Ingredients ingredients={ingredients} />
-            <Description description={text} />
-            <RecipeAttachments attachments={recipe.attachments} />
+            {/* Контент рецепта: юзерские блоки (text/image/video/video_link/gallery)
+                потоком по порядку order; шапка (обложка, название, теги, время,
+                автор, ингредиенты) — фиксированная, блоком не является. */}
+            <RecipeBlocks views={blockViewsFromOuts(recipe.blocks)} />
           </div>
         </div>
         {mutationError !== "" && <ErrorText>{mutationError}</ErrorText>}

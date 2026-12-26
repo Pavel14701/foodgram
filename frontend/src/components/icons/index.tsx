@@ -151,6 +151,48 @@ function ArrowLeftIcon(props: IconProps): ReactElement {
   );
 }
 
+function ArrowUpIcon(props: IconProps): ReactElement {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={14}
+      height={14}
+      fill="none"
+      viewBox="0 0 16 16"
+      {...props}
+    >
+      <path
+        stroke="#A0A0A0"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={1.5}
+        d="M3 10 8 5l5 5"
+      />
+    </svg>
+  );
+}
+
+function ArrowDownIcon(props: IconProps): ReactElement {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={14}
+      height={14}
+      fill="none"
+      viewBox="0 0 16 16"
+      {...props}
+    >
+      <path
+        stroke="#A0A0A0"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={1.5}
+        d="m3 6 5 5 5-5"
+      />
+    </svg>
+  );
+}
+
 function ArrowRightIcon(props: IconProps): ReactElement {
   return (
     <svg
@@ -579,6 +621,8 @@ export const Icons = {
   PaginationArrow: PaginationArrowIcon,
   CheckIcon,
   ArrowLeftIcon,
+  ArrowUp: ArrowUpIcon,
+  ArrowDown: ArrowDownIcon,
   IngredientDelete: IngredientDeleteIcon,
   ArrowRightIcon,
   PlusIcon,

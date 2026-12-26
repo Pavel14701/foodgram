@@ -1,13 +1,10 @@
 export type Styles = {
   btnsBox: string;
-  description: string;
-  description__title: string;
   ingredients: string;
   ingredients__list: string;
   "ingredients__list-item": string;
   ingredients__title: string;
   jpg: string;
-  recipeText: string;
   "single-card": string;
   "single-card__button": string;
   "single-card__button_add-receipt": string;

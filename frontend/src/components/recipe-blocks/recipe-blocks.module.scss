@@ -1,0 +1,235 @@
+@use "../../styles/tokens" as t;
+
+// Единый поток блоков контента (страница рецепта + предпросмотр формы)
+.blocks {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin-bottom: 60px;
+  min-width: 0;
+
+  @media screen and (max-width: t.$bp-small) {
+    margin-bottom: 40px;
+  }
+}
+
+// Текст-блок: markdown (CommonMark + GFM), HTML нейтрализует sanitize.
+.text {
+  font-family: t.$font-display;
+  font-size: 18px;
+  line-height: 26px;
+  color: t.$color-black;
+  min-width: 0;
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: t.$font-display;
+    font-style: normal;
+    font-weight: 600;
+    color: t.$color-black;
+    margin: 24px 0 12px;
+    line-height: 130%;
+  }
+
+  h1 {
+    font-size: 26px;
+  }
+
+  h2 {
+    font-size: 22px;
+  }
+
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-size: 19px;
+  }
+
+  p {
+    margin: 0 0 14px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  ul,
+  ol {
+    margin: 0 0 14px;
+    padding-left: 22px;
+  }
+
+  li {
+    margin-bottom: 6px;
+  }
+
+  a {
+    color: t.$color-accent;
+    text-decoration: underline;
+
+    &:hover {
+      color: t.$color-black;
+    }
+  }
+
+  blockquote {
+    margin: 0 0 14px;
+    padding: 8px 16px;
+    border-left: 3px solid t.$color-accent;
+    color: t.$color-text-secondary;
+  }
+
+  code {
+    font-family: t.$font-mono;
+    font-size: 15px;
+    background-color: rgba(74, 97, 221, 0.08);
+    border-radius: t.$radius-sm;
+    padding: 2px 6px;
+  }
+
+  pre {
+    margin: 0 0 14px;
+    padding: 14px 16px;
+    background-color: rgba(74, 97, 221, 0.08);
+    border-radius: t.$radius-md;
+    overflow-x: auto;
+
+    code {
+      padding: 0;
+      background: none;
+    }
+  }
+
+  img {
+    max-width: 100%;
+    border-radius: t.$radius-md;
+  }
+
+  table {
+    border-collapse: collapse;
+    margin: 0 0 14px;
+
+    th,
+    td {
+      border: 1px solid t.$color-border;
+      padding: 8px 12px;
+      text-align: left;
+    }
+
+    th {
+      font-weight: 600;
+    }
+  }
+
+  hr {
+    border: none;
+    border-top: 1px solid t.$color-border;
+    margin: 20px 0;
+  }
+}
+
+// Фото-блок: адаптивная ширина, не шире контентной области
+.image {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  border-radius: t.$radius-md;
+}
+
+// Видео-блок (файл)
+.video {
+  width: 100%;
+  max-width: 720px;
+  aspect-ratio: 16 / 9;
+  border-radius: t.$radius-md;
+  background-color: t.$color-black;
+}
+
+// video_link → YouTube/Vimeo: приватный iframe-embed
+.embed {
+  position: relative;
+  width: 100%;
+  max-width: 720px;
+  aspect-ratio: 16 / 9;
+  border-radius: t.$radius-md;
+  overflow: hidden;
+  background-color: t.$color-black;
+
+  iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: none;
+  }
+}
+
+// video_link → прочие ссылки: карточка
+.linkCard {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 720px;
+  padding: 16px 20px;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-md;
+  color: t.$color-black;
+  text-decoration: none;
+  transition: border-color 0.2s ease;
+
+  &:hover {
+    border-color: t.$color-accent;
+  }
+}
+
+.linkCardIcon {
+  flex-shrink: 0;
+}
+
+.linkCardText {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.linkCardHost {
+  font-family: t.$font-display;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 130%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.linkCardCta {
+  font-family: t.$font-accent;
+  font-size: 14px;
+  line-height: 130%;
+  color: t.$color-accent;
+}
+
+// Галерея: uniform-сетка — любое количество картинок не ломает вёрстку
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.galleryImage {
+  width: 100%;
+  height: 200px;
+  object-fit: cover;
+  border-radius: t.$radius-md;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    height: 150px;
+  }
+}
