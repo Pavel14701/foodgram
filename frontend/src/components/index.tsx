@@ -31,6 +31,7 @@ export { ProtectedRoute } from "./protected-route";
 export { Purchase } from "./purchase";
 export { PurchaseList } from "./purchase-list";
 export { RecipeForm } from "./recipe-form";
+export { RecipeAttachments } from "./recipe-attachments";
 export { RecipesList } from "./recipes-list";
 export { Subscription } from "./subscription";
 export { SubscriptionList } from "./subscription-list";

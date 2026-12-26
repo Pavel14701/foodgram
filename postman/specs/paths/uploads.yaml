@@ -4,13 +4,23 @@
     - Uploads
     summary: Получить presigned PUT URL
     description: |
-      size_bytes: общий максимум 10 MiB. Per-purpose лимиты: avatar ≤ 2 MiB,
-      recipe_image ≤ 10 MiB. При превышении → 400 (ErrorDetail.loc = ["size_bytes"]).
+      Per-purpose лимиты: avatar ≤ 2 MiB, recipe_image ≤ 10 MiB,
+      recipe_attachment — изображения ≤ 10 MiB, видео ≤ 100 MiB.
+      При превышении → 400 (ErrorDetail.loc = ["size_bytes"]).
 
-      object_key: {prefix}/{user_id}/{uuid}.{ext}, где prefix — "recipes" или
-      "avatars", user_id ≥ 1. Префикс проверяется на бэке при использовании
-      ключа в POST /api/recipes/ / PATCH /api/recipes/{recipe_id} /
-      PUT /api/users/me/avatar/ (чужой → 403).
+      Допустимые content_type per-purpose: recipe_image/avatar —
+      image/png, image/jpeg, image/webp, image/gif, image/avif;
+      recipe_attachment — image/jpeg, image/png, image/webp, image/avif,
+      video/mp4, video/webm. Несоответствие → 400
+      (ErrorDetail.loc = ["content_type"]). Конвертацию в AVIF делает
+      клиент — бэкенд принимает image/avif как есть.
+
+      object_key: {prefix}/{user_id}/[{attachments}/]{uuid}.{ext}, где
+      prefix — "recipes" или "avatars" (для recipe_attachment добавляется
+      сегмент attachments/), user_id ≥ 1. Префикс проверяется на бэке при
+      использовании ключа в POST /api/recipes/ /
+      PATCH /api/recipes/{recipe_id} / PUT /api/users/me/avatar/ /
+      attachments (чужой → 403).
 
       Клиент ОБЯЗАН залить файл на upload_url методом PUT с Content-Type,
       совпадающим с content_type, и БЕЗ Authorization (подпись уже в URL).
@@ -38,6 +48,12 @@
                 purpose: avatar
                 content_type: image/png
                 size_bytes: 524288
+            recipe-attachment-video:
+              summary: Видео-вложение рецепта (≤ 100 MiB)
+              value:
+                purpose: recipe_attachment
+                content_type: video/mp4
+                size_bytes: 20971520
     responses:
       '200':
         description: Подписанная ссылка

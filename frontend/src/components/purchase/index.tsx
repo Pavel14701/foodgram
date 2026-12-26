@@ -4,10 +4,9 @@ import type { ReactElement } from "react";
 import { Icons } from "../icons";
 import { LinkComponent } from "../link";
 import { Popup } from "../popup";
-import type { components } from "../../api/generated/types";
+import type { RecipeIngredientDetailOut } from "../../api";
+import { formatIngredientVariants } from "../../utils/ingredients";
 import styles from "../card.module.scss";
-
-type RecipeIngredientOut = components["schemas"]["RecipeIngredientOut"];
 
 export interface PurchaseProps {
   id: number;
@@ -15,7 +14,7 @@ export interface PurchaseProps {
   name?: string | undefined;
   cooking_time?: number | undefined;
   is_in_shopping_cart?: boolean | undefined;
-  ingredients?: readonly RecipeIngredientOut[] | undefined;
+  ingredients?: readonly RecipeIngredientDetailOut[] | undefined;
   handleRemoveFromCart: (args: {
     id: number;
     toAdd: boolean;
@@ -101,7 +100,15 @@ export function Purchase({
       {expanded && ingredients && ingredients.length > 0 && (
         <ul className={styles.purchaseIngredients}>
           {ingredients.map((ingredient) => {
-            return <li key={ingredient.id}>{ingredient.name}</li>;
+            // Вариации («или то, или то») показываем одной строкой через «или».
+            const hasAlternatives = ingredient.alternatives.length > 0;
+            return (
+              <li key={ingredient.id}>
+                {hasAlternatives
+                  ? formatIngredientVariants(ingredient)
+                  : ingredient.name}
+              </li>
+            );
           })}
         </ul>
       )}

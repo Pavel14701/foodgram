@@ -243,13 +243,23 @@ export interface paths {
     put?: never;
     /**
      * Получить presigned PUT URL
-     * @description size_bytes: общий максимум 10 MiB. Per-purpose лимиты: avatar ≤ 2 MiB,
-     *     recipe_image ≤ 10 MiB. При превышении → 400 (ErrorDetail.loc = ["size_bytes"]).
+     * @description Per-purpose лимиты: avatar ≤ 2 MiB, recipe_image ≤ 10 MiB,
+     *     recipe_attachment — изображения ≤ 10 MiB, видео ≤ 100 MiB.
+     *     При превышении → 400 (ErrorDetail.loc = ["size_bytes"]).
      *
-     *     object_key: {prefix}/{user_id}/{uuid}.{ext}, где prefix — "recipes" или
-     *     "avatars", user_id ≥ 1. Префикс проверяется на бэке при использовании
-     *     ключа в POST /api/recipes/ / PATCH /api/recipes/{recipe_id} /
-     *     PUT /api/users/me/avatar/ (чужой → 403).
+     *     Допустимые content_type per-purpose: recipe_image/avatar —
+     *     image/png, image/jpeg, image/webp, image/gif, image/avif;
+     *     recipe_attachment — image/jpeg, image/png, image/webp, image/avif,
+     *     video/mp4, video/webm. Несоответствие → 400
+     *     (ErrorDetail.loc = ["content_type"]). Конвертацию в AVIF делает
+     *     клиент — бэкенд принимает image/avif как есть.
+     *
+     *     object_key: {prefix}/{user_id}/[{attachments}/]{uuid}.{ext}, где
+     *     prefix — "recipes" или "avatars" (для recipe_attachment добавляется
+     *     сегмент attachments/), user_id ≥ 1. Префикс проверяется на бэке при
+     *     использовании ключа в POST /api/recipes/ /
+     *     PATCH /api/recipes/{recipe_id} / PUT /api/users/me/avatar/ /
+     *     attachments (чужой → 403).
      *
      *     Клиент ОБЯЗАН залить файл на upload_url методом PUT с Content-Type,
      *     совпадающим с content_type, и БЕЗ Authorization (подпись уже в URL).
@@ -277,6 +287,10 @@ export interface paths {
      *     200 {page: {number: 1, object_list: []}}.
      *     Невалидный токен → 401 (на любом запросе, не только с фильтрами).
      *     Без токена → 200, is_favorited/is_in_shopping_cart = false.
+     *
+     *     Элементы списка — RecipeListOut: как RecipeOut, но БЕЗ attachments
+     *     (вложения отдаются только в детальном просмотре). Ingredients в
+     *     списке отдаются с alternatives.
      */
     get: operations["listRecipes"];
     put?: never;
@@ -286,8 +300,19 @@ export interface paths {
      *     проверяет префикс recipes/{user_id}/ (чужой → 403) и делает HeadObject
      *     (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
      *
+     *     ingredients: строки с одинаковой group (uuid-строка) — взаимозаменяемые
+     *     альтернативы («или то, или то»); в одной группе ≥ 2 строки (иначе 400),
+     *     строка без group — обычный ингредиент. В ответе у основной строки
+     *     группы alternatives = остальные строки той же группы.
+     *
+     *     attachments: optional. {kind: image|video, upload_key} (object_key из
+     *     presign, purpose=recipe_attachment; чужой префикс → 403, нет объекта →
+     *     400) или {kind: link, url} (схема https). Нарушение условий → 400,
+     *     ErrorDetail.loc = ["attachments"].
+     *
      *     В ответе is_favorited=false, is_in_shopping_cart=false (никто не мог
-     *     добавить только что созданный рецепт).
+     *     добавить только что созданный рецепт), attachments — созданные
+     *     вложения.
      */
     post: operations["createRecipe"];
     delete?: never;
@@ -327,8 +352,9 @@ export interface paths {
     };
     /**
      * Рецепт по id
-     * @description Полный рецепт. Флаги is_favorited и is_in_shopping_cart зависят от viewer'а
-     *     при валидном токене; для анонима оба — false.
+     * @description Полный рецепт (в отличие от списка — с attachments). Флаги
+     *     is_favorited и is_in_shopping_cart зависят от viewer'а при валидном
+     *     токене; для анонима оба — false.
      */
     get: operations["getRecipe"];
     put?: never;
@@ -336,7 +362,8 @@ export interface paths {
     /**
      * Удалить рецепт
      * @description Удаляет рецепт; объект в storage удаляется после коммита транзакции.
-     *     Только автор → иначе 403.
+     *     Вложения (строки RecipeAttachment) удаляются каскадом вместе с
+     *     рецептом; сами объекты storage не чистятся. Только автор → иначе 403.
      */
     delete: operations["deleteRecipe"];
     options?: never;
@@ -346,6 +373,13 @@ export interface paths {
      * @description image_key — optional. Если не передан — картинка не меняется.
      *     Если передан: проверка префикса recipes/{user_id}/ (чужой → 403) + HeadObject
      *     (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
+     *
+     *     attachments — optional. Если не передан — вложения не меняются; если
+     *     передан — список заменяется ЦЕЛИКОМ (старые строки удаляются).
+     *     Условия по kind — как в POST /api/recipes/.
+     *
+     *     ingredients — group как в POST /api/recipes/ (взаимозаменяемые
+     *     альтернативы, ≥ 2 строки в группе).
      *
      *     null-значения в полях запрещены (nullable не указан) — чтобы «очистить»
      *     поле, просто не включайте его в JSON. Сбросить tags / ingredients в пустой
@@ -441,7 +475,14 @@ export interface paths {
      */
     get: operations["searchIngredients"];
     put?: never;
-    post?: never;
+    /**
+     * Создать ингредиент (get-or-create)
+     * @description Только для авторизованных. Get-or-create: если ингредиент с таким
+     *     именем уже существует (сравнение case-insensitive) — возвращается
+     *     СУЩЕСТВУЮЩИЙ (201), иначе создаётся новый (created_by = автор
+     *     запроса). Инвалидация кэша поиска ингредиентов — на бэке.
+     */
+    post: operations["createIngredient"];
     delete?: never;
     options?: never;
     head?: never;
@@ -461,7 +502,18 @@ export interface paths {
      */
     get: operations["listTags"];
     put?: never;
-    post?: never;
+    /**
+     * Создать тег (get-or-create)
+     * @description Только для авторизованных. Get-or-create: если тег с таким name уже
+     *     существует (сравнение case-insensitive) — возвращается СУЩЕСТВУЮЩИЙ
+     *     (201), иначе создаётся новый. slug генерирует бэкенд: транслит имени
+     *     (латиница, строчные, дефисы вместо пробелов); пустой результат или
+     *     коллизия с существующим slug — суффикс из uuid4.hex[:8]. Фронт
+     *     создаёт тег и подставляет полученный slug в payload рецепта
+     *     (POST/PATCH /api/recipes/, tags: [...slug]) — контракт рецептов не
+     *     меняется.
+     */
+    post: operations["createTag"];
     delete?: never;
     options?: never;
     head?: never;
@@ -771,7 +823,7 @@ export interface components {
          *       }
          *     ]
          */
-        object_list: components["schemas"]["RecipeOut"][];
+        object_list: components["schemas"]["RecipeListOut"][];
       };
     };
     /**
@@ -1273,6 +1325,19 @@ export interface components {
       slug: string;
     };
     /**
+     * @description Данные для создания тега (POST /api/tags/ — только для авторизованных).
+     *     Get-or-create: тег с таким name (case-insensitive) уже есть —
+     *     возвращается существующий (201). slug генерирует бэкенд: транслит
+     *     имени; пустой/занятый slug — суффикс uuid4.hex[:8].
+     * @example {
+     *       "name": "Завтраки на скорую руку"
+     *     }
+     */
+    TagCreateIn: {
+      /** @example Завтраки на скорую руку */
+      name: string;
+    };
+    /**
      * @description Ингредиент справочника.
      * @example {
      *       "id": 101,
@@ -1289,10 +1354,31 @@ export interface components {
       measurement_unit: string;
     };
     /**
-     * @description Ингредиент в теле запроса (id, amount).
+     * @description Создание ингредиента. POST /api/ingredients/ (только авторизованные),
+     *     get-or-create: ингредиент с таким именем (сравнение case-insensitive)
+     *     уже есть — возвращается существующий (201), иначе создаётся новый
+     *     (created_by = автор запроса).
+     * @example {
+     *       "name": "Капуста белокочанная",
+     *       "measurement_unit": "кг"
+     *     }
+     */
+    IngredientCreateIn: {
+      /** @example Капуста белокочанная */
+      name: string;
+      /** @example кг */
+      measurement_unit: string;
+    };
+    /**
+     * @description Ингредиент в теле запроса (id, amount, опционально group).
      * @example {
      *       "id": 101,
      *       "amount": 4
+     *     }
+     * @example {
+     *       "id": 102,
+     *       "amount": 1,
+     *       "group": "5f0d8f6e-1c2b-4a3d-9e8f-0a1b2c3d4e5f"
      *     }
      */
     RecipeIngredientInput: {
@@ -1303,14 +1389,56 @@ export interface components {
       id: number;
       /** @example 4 */
       amount: number;
+      /**
+       * @description Optional uuid-строка группы ВЗАИМОЗАМЕНЯЕМЫХ альтернатив: строки
+       *     ingredients с одинаковой group в одном рецепте — «или то, или то».
+       *     Первая по pk строка группы — основная, остальные отдаются в
+       *     alternatives. В одной группе должно быть ≥ 2 строки (меньше → 400,
+       *     ErrorDetail.loc = ["ingredients"]). Строка без group — обычный
+       *     ингредиент (alternatives: []).
+       * @example 5f0d8f6e-1c2b-4a3d-9e8f-0a1b2c3d4e5f
+       */
+      group?: string;
     };
     /**
-     * @description Ингредиент в ответе (с name и measurement_unit).
+     * @description Взаимозаменяемая альтернатива ингредиента в рецепте.
+     * @example {
+     *       "id": 102,
+     *       "name": "Сметана",
+     *       "measurement_unit": "г",
+     *       "amount": 100
+     *     }
+     */
+    RecipeIngredientAlternativeOut: {
+      /**
+       * @description id ИНГРЕДИЕНТА (не recipe_ingredient).
+       * @example 102
+       */
+      id: number;
+      /** @example Сметана */
+      name: string;
+      /** @example г */
+      measurement_unit: string;
+      /** @example 100 */
+      amount: number;
+    };
+    /**
+     * @description Ингредиент в ответе (с name, measurement_unit и alternatives).
+     *     alternatives — остальные строки той же группы (взаимозаменяемые
+     *     «или то, или то»); пустой список для обычного ингредиента.
      * @example {
      *       "id": 101,
-     *       "name": "Картофель",
-     *       "measurement_unit": "шт",
-     *       "amount": 4
+     *       "name": "Сливки",
+     *       "measurement_unit": "г",
+     *       "amount": 100,
+     *       "alternatives": [
+     *         {
+     *           "id": 102,
+     *           "name": "Сметана",
+     *           "measurement_unit": "г",
+     *           "amount": 100
+     *         }
+     *       ]
      *     }
      */
     RecipeIngredientOut: {
@@ -1319,12 +1447,99 @@ export interface components {
        * @example 101
        */
       id: number;
-      /** @example Картофель */
+      /** @example Сливки */
       name: string;
-      /** @example шт */
+      /** @example г */
       measurement_unit: string;
-      /** @example 4 */
+      /** @example 100 */
       amount: number;
+      /**
+       * @description Остальные строки той же группы (порядок — по pk, основная строка
+       *     не включается). Пустой список, если у ингредиента нет группы.
+       * @example [
+       *       {
+       *         "id": 102,
+       *         "name": "Сметана",
+       *         "measurement_unit": "г",
+       *         "amount": 100
+       *       }
+       *     ]
+       */
+      alternatives: components["schemas"]["RecipeIngredientAlternativeOut"][];
+    };
+    /**
+     * @description Вложение рецепта в теле запроса (создание/обновление). kind=image|video
+     *     → обязателен upload_key (object_key из POST /api/uploads/presign/,
+     *     purpose=recipe_attachment); kind=link → обязателен url со схемой https.
+     *     Нарушение условия → 400 (ErrorDetail.loc = ["attachments"]); чужой
+     *     префикс upload_key → 403; объекта нет в storage → 400.
+     * @example {
+     *       "kind": "image",
+     *       "upload_key": "recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg"
+     *     }
+     * @example {
+     *       "kind": "link",
+     *       "url": "https://www.youtube.com/watch?v=gKQHCU-8Hgw"
+     *     }
+     */
+    RecipeAttachmentInput: {
+      /**
+       * @example image
+       * @enum {string}
+       */
+      kind: "image" | "video" | "link";
+      /**
+       * @description Только для kind=image|video. object_key из presign
+       *     (purpose=recipe_attachment), формат
+       *     recipes/{user_id}/attachments/{uuid}.{ext}. Префикс
+       *     recipes/{user_id}/ проверяется на бэке: чужой → 403.
+       * @example recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.mp4
+       */
+      upload_key?: string;
+      /**
+       * Format: uri
+       * @description Только для kind=link: внешняя ссылка (видео и т.п.), схема https.
+       * @example https://www.youtube.com/watch?v=gKQHCU-8Hgw
+       */
+      url?: string;
+    };
+    /**
+     * @description Вложение рецепта в ответе. Отдаётся ТОЛЬКО в детальном просмотре
+     *     (GET /api/recipes/{recipe_id}/) и в ответах создания/обновления/
+     *     favorite/shopping_cart; в списке рецептов вложения НЕ отдаются.
+     *     url для kind=image|video — публичный URL объекта в storage; для
+     *     kind=link — сама ссылка.
+     * @example {
+     *       "id": 3,
+     *       "kind": "image",
+     *       "url": "https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg",
+     *       "order": 0
+     *     }
+     * @example {
+     *       "id": 4,
+     *       "kind": "link",
+     *       "url": "https://www.youtube.com/watch?v=gKQHCU-8Hgw",
+     *       "order": 1
+     *     }
+     */
+    RecipeAttachmentOut: {
+      /** @example 3 */
+      id: number;
+      /**
+       * @example image
+       * @enum {string}
+       */
+      kind: "image" | "video" | "link";
+      /**
+       * Format: uri
+       * @example https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+       */
+      url: string;
+      /**
+       * @description Порядок показа (как в теле запроса создания, с 0).
+       * @example 0
+       */
+      order: number;
     };
     /**
      * @description Компактная форма рецепта для списков (подписки, recipes_limit).
@@ -1352,7 +1567,9 @@ export interface components {
       cooking_time: number;
     };
     /**
-     * @description Полное представление рецепта.
+     * @description Полное представление рецепта. Детальный просмотр и ответы
+     *     создания/обновления/favorite/shopping_cart; содержит attachments,
+     *     в списке рецептов отдаётся RecipeListOut — без них.
      * @example {
      *       "id": 7,
      *       "name": "Оливье классический",
@@ -1384,19 +1601,16 @@ export interface components {
      *           "id": 101,
      *           "name": "Картофель",
      *           "measurement_unit": "шт",
-     *           "amount": 4
-     *         },
+     *           "amount": 4,
+     *           "alternatives": []
+     *         }
+     *       ],
+     *       "attachments": [
      *         {
-     *           "id": 102,
-     *           "name": "Морковь",
-     *           "measurement_unit": "шт",
-     *           "amount": 2
-     *         },
-     *         {
-     *           "id": 103,
-     *           "name": "Яйцо куриное",
-     *           "measurement_unit": "шт",
-     *           "amount": 4
+     *           "id": 3,
+     *           "kind": "link",
+     *           "url": "https://www.youtube.com/watch?v=gKQHCU-8Hgw",
+     *           "order": 0
      *         }
      *       ],
      *       "is_favorited": false,
@@ -1439,23 +1653,38 @@ export interface components {
        *         "id": 101,
        *         "name": "Картофель",
        *         "measurement_unit": "шт",
-       *         "amount": 4
+       *         "amount": 4,
+       *         "alternatives": []
        *       },
        *       {
-       *         "id": 102,
-       *         "name": "Морковь",
-       *         "measurement_unit": "шт",
-       *         "amount": 2
-       *       },
-       *       {
-       *         "id": 103,
-       *         "name": "Яйцо куриное",
-       *         "measurement_unit": "шт",
-       *         "amount": 4
+       *         "id": 100,
+       *         "name": "Сливки",
+       *         "measurement_unit": "г",
+       *         "amount": 100,
+       *         "alternatives": [
+       *           {
+       *             "id": 102,
+       *             "name": "Сметана",
+       *             "measurement_unit": "г",
+       *             "amount": 100
+       *           }
+       *         ]
        *       }
        *     ]
        */
       ingredients: components["schemas"]["RecipeIngredientOut"][];
+      /**
+       * @description Вложения (фото/видео-файл/ссылка); в списке не отдаются.
+       * @example [
+       *       {
+       *         "id": 3,
+       *         "kind": "image",
+       *         "url": "https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg",
+       *         "order": 0
+       *       }
+       *     ]
+       */
+      attachments: components["schemas"]["RecipeAttachmentOut"][];
       /**
        * @description В ответе addFavorite всегда true (только что добавили).
        * @example false
@@ -1465,6 +1694,91 @@ export interface components {
        * @description В ответе addToShoppingCart всегда true (только что добавили).
        * @example false
        */
+      is_in_shopping_cart: boolean;
+    };
+    /**
+     * @description Рецепт в списке (listRecipes). То же, что RecipeOut, но БЕЗ
+     *     attachments — вложения отдаются только в детальном просмотре
+     *     (GET /api/recipes/{recipe_id}/).
+     * @example {
+     *       "id": 7,
+     *       "name": "Оливье классический",
+     *       "image": "https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg",
+     *       "text": "Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.",
+     *       "cooking_time": 60,
+     *       "tags": [
+     *         {
+     *           "id": 2,
+     *           "name": "Обед",
+     *           "slug": "lunch"
+     *         }
+     *       ],
+     *       "author": {
+     *         "id": 42,
+     *         "username": "anna_smirnova",
+     *         "first_name": "Анна",
+     *         "last_name": "Смирнова",
+     *         "is_subscribed": true,
+     *         "avatar": "https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png"
+     *       },
+     *       "ingredients": [
+     *         {
+     *           "id": 101,
+     *           "name": "Картофель",
+     *           "measurement_unit": "шт",
+     *           "amount": 4,
+     *           "alternatives": []
+     *         }
+     *       ],
+     *       "is_favorited": false,
+     *       "is_in_shopping_cart": false
+     *     }
+     */
+    RecipeListOut: {
+      /** @example 7 */
+      id: number;
+      /** @example Оливье классический */
+      name: string;
+      /**
+       * Format: uri
+       * @example https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+       */
+      image: string;
+      /** @example Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте. */
+      text: string;
+      /** @example 60 */
+      cooking_time: number;
+      /**
+       * @example [
+       *       {
+       *         "id": 2,
+       *         "name": "Обед",
+       *         "slug": "lunch"
+       *       },
+       *       {
+       *         "id": 3,
+       *         "name": "Ужин",
+       *         "slug": "dinner"
+       *       }
+       *     ]
+       */
+      tags: components["schemas"]["TagOut"][];
+      author: components["schemas"]["UserPublicOut"];
+      /**
+       * @example [
+       *       {
+       *         "id": 101,
+       *         "name": "Картофель",
+       *         "measurement_unit": "шт",
+       *         "amount": 4,
+       *         "alternatives": []
+       *       }
+       *     ]
+       */
+      ingredients: components["schemas"]["RecipeIngredientOut"][];
+      /** @example false */
+      is_favorited: boolean;
+      /** @example false */
       is_in_shopping_cart: boolean;
     };
     /**
@@ -1522,7 +1836,9 @@ export interface components {
       text: string;
       /**
        * @description Дубликаты id в ingredients → 400 (уникальность пары
-       *     (recipe, ingredient) в модели). Проверяется на бэке.
+       *     (recipe, ingredient) в модели). Проверяется на бэке. Строки с
+       *     одинаковой group — взаимозаменяемые альтернативы (≥ 2 строки в
+       *     группе, иначе 400).
        * @example [
        *       {
        *         "id": 101,
@@ -1539,6 +1855,22 @@ export interface components {
        *     ]
        */
       ingredients: components["schemas"]["RecipeIngredientInput"][];
+      /**
+       * @description Вложения рецепта (фото/видео-файл/ссылка). Optional: без поля
+       *     рецепт создаётся без вложений. upload_key — object_key из presign
+       *     (purpose=recipe_attachment).
+       * @example [
+       *       {
+       *         "kind": "image",
+       *         "upload_key": "recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg"
+       *       },
+       *       {
+       *         "kind": "link",
+       *         "url": "https://www.youtube.com/watch?v=gKQHCU-8Hgw"
+       *       }
+       *     ]
+       */
+      attachments?: components["schemas"]["RecipeAttachmentInput"][];
     };
     /**
      * @description PATCH: только переданные поля. null-значения запрещены (nullable не
@@ -1591,6 +1923,17 @@ export interface components {
        *     ]
        */
       ingredients?: components["schemas"]["RecipeIngredientInput"][];
+      /**
+       * @description Optional. Если не передан — вложения не меняются. Если передан —
+       *     список вложений заменяется ЦЕЛИКОМ (старые строки удаляются).
+       * @example [
+       *       {
+       *         "kind": "link",
+       *         "url": "https://www.youtube.com/watch?v=gKQHCU-8Hgw"
+       *       }
+       *     ]
+       */
+      attachments?: components["schemas"]["RecipeAttachmentInput"][];
     };
     /**
      * @description Запрос presigned PUT URL для загрузки файла.
@@ -1605,18 +1948,36 @@ export interface components {
        * @example recipe_image
        * @enum {string}
        */
-      purpose: "recipe_image" | "avatar";
+      purpose: "recipe_image" | "avatar" | "recipe_attachment";
       /**
        * @description Значение используется как Content-Type при PUT на upload_url (шаг 2
-       *     presigned-флоу) — должно совпадать, иначе SigV4-подпись не сойдётся.
+       *     presigned-флоу) — должно совпадать, иначе SigV4-подпись не сойдётся
+       *     (подпись = точный content_type).
+       *
+       *     Допустимые наборы per-purpose (несоответствие → 400,
+       *     ErrorDetail.loc = ["content_type"]):
+       *     - recipe_image, avatar: image/png, image/jpeg, image/webp,
+       *       image/gif, image/avif;
+       *     - recipe_attachment: image/jpeg, image/png, image/webp,
+       *       image/avif, video/mp4, video/webm.
+       *
+       *     Конвертацию в AVIF делает КЛИЕНТ (фронт): бэкенд просто принимает
+       *     image/avif как есть.
        * @example image/jpeg
        * @enum {string}
        */
-      content_type: "image/png" | "image/jpeg" | "image/webp" | "image/gif";
+      content_type:
+        | "image/png"
+        | "image/jpeg"
+        | "image/webp"
+        | "image/gif"
+        | "image/avif"
+        | "video/mp4"
+        | "video/webm";
       /**
-       * @description Общий максимум 10 MiB. Per-purpose лимиты: avatar ≤ 2 MiB,
-       *     recipe_image ≤ 10 MiB. При превышении → 400
-       *     (ErrorDetail.loc = ["size_bytes"]).
+       * @description Per-purpose лимиты: avatar ≤ 2 MiB, recipe_image ≤ 10 MiB,
+       *     recipe_attachment — изображения ≤ 10 MiB, видео ≤ 100 MiB.
+       *     При превышении → 400 (ErrorDetail.loc = ["size_bytes"]).
        * @example 245760
        */
       size_bytes: number;
@@ -1645,8 +2006,10 @@ export interface components {
        */
       upload_url: string;
       /**
-       * @description {prefix}/{user_id}/{uuid}.{ext}, prefix ∈ {recipes, avatars},
-       *     user_id ≥ 1. Передаётся в API как image_key / avatar_key.
+       * @description {prefix}/{user_id}/[{attachments}/]{uuid}.{ext}, prefix ∈
+       *     {recipes, avatars}, user_id ≥ 1. Сегмент attachments/ добавляется
+       *     для purpose=recipe_attachment. Передаётся в API как image_key /
+       *     avatar_key / upload_key (вложения рецепта).
        * @example recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
        */
       object_key: string;
@@ -1919,6 +2282,7 @@ export interface operations {
       };
       400: components["responses"]["BadRequest"];
       422: components["responses"]["UnprocessableEntity"];
+      429: components["responses"]["TooManyRequests"];
     };
   };
   getCurrentUser: {
@@ -3012,6 +3376,50 @@ export interface operations {
       422: components["responses"]["UnprocessableEntity"];
     };
   };
+  createIngredient: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Тело запроса для создания ингредиента. */
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "name": "Капуста белокочанная",
+         *       "measurement_unit": "кг"
+         *     }
+         */
+        "application/json": components["schemas"]["IngredientCreateIn"];
+      };
+    };
+    responses: {
+      /**
+       * @description Ингредиент создан (или уже существовал — get-or-create, тело
+       *     то же).
+       */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "id": 104,
+           *       "name": "Капуста белокочанная",
+           *       "measurement_unit": "кг"
+           *     }
+           */
+          "application/json": components["schemas"]["IngredientOut"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
+      422: components["responses"]["UnprocessableEntity"];
+    };
+  };
   listTags: {
     parameters: {
       query?: never;
@@ -3049,6 +3457,46 @@ export interface operations {
           "application/json": components["schemas"]["TagOut"][];
         };
       };
+      422: components["responses"]["UnprocessableEntity"];
+    };
+  };
+  createTag: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Тело запроса для создания тега. */
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "name": "Завтраки на скорую руку"
+         *     }
+         */
+        "application/json": components["schemas"]["TagCreateIn"];
+      };
+    };
+    responses: {
+      /** @description Тег создан (или уже существовал — get-or-create, тело то же). */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "id": 6,
+           *       "name": "Завтраки на скорую руку",
+           *       "slug": "zavtraki-na-skoruyu-ruku"
+           *     }
+           */
+          "application/json": components["schemas"]["TagOut"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
+      401: components["responses"]["Unauthorized"];
       422: components["responses"]["UnprocessableEntity"];
     };
   };

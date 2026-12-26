@@ -16,6 +16,7 @@ from foodgram.infra.di import resolve_storage
 from recipes.models import (
     Ingredient,
     Recipe,
+    RecipeAttachment,
     RecipeIngredient,
     Tag,
 )
@@ -33,6 +34,15 @@ class RecipeIngredientInline(
     autocomplete_fields = ("ingredient",)
 
 
+class RecipeAttachmentInline(
+    admin.TabularInline[RecipeAttachment, Recipe],
+):
+    """Вложения рецепта: фото/видео-файл (object_key) или ссылка."""
+
+    model = RecipeAttachment
+    extra = 0
+
+
 @admin.register(Recipe)
 class RecipeAdmin(OperatorAdminMixin, admin.ModelAdmin[Recipe]):
     """Рецепты: поддержка-правки поверх сервисного слоя ."""
@@ -42,7 +52,7 @@ class RecipeAdmin(OperatorAdminMixin, admin.ModelAdmin[Recipe]):
     search_fields = ("name", "author__username")
     autocomplete_fields = ("author", "tags")
     ordering = ("-created_at",)
-    inlines = (RecipeIngredientInline,)
+    inlines = (RecipeIngredientInline, RecipeAttachmentInline)
     readonly_fields = ("created_at", "presigned_image_url")
 
     @admin.display(description="Изображение (presigned GET)")

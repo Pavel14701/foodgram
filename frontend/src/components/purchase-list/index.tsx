@@ -3,10 +3,11 @@ import { Purchase } from "../purchase";
 import type { components } from "../../api/generated/types";
 import styles from "../card.module.scss";
 
-type RecipeOut = components["schemas"]["RecipeOut"];
+/** Строки корзины приходят списковым сериалером (RecipeListOut). */
+type RecipeListOut = components["schemas"]["RecipeListOut"];
 
 export interface PurchaseListProps {
-  orders?: readonly RecipeOut[] | undefined;
+  orders?: readonly RecipeListOut[] | undefined;
   updateOrders: (add: boolean) => void;
   handleRemoveFromCart: (args: {
     id: number;

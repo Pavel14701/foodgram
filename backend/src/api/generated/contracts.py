@@ -13,7 +13,9 @@ from api.generated.schemas import (
     IngredientOut,
     LinkOut,
     PresignUploadOut,
+    RecipeAttachmentInput,
     RecipeIngredientInput,
+    RecipeListOut,
     RecipeOut,
     TagOut,
     TokenLoginOut,
@@ -165,8 +167,16 @@ class UnsubscribeCommand(msgspec.Struct, frozen=True, gc=False):
 class CreatePresignedUploadCommand(msgspec.Struct, frozen=True, gc=False):
     """Команда сервисного слоя для createPresignedUpload."""
 
-    purpose: Literal["recipe_image", "avatar"]
-    content_type: Literal["image/png", "image/jpeg", "image/webp", "image/gif"]
+    purpose: Literal["recipe_image", "avatar", "recipe_attachment"]
+    content_type: Literal[
+        "image/png",
+        "image/jpeg",
+        "image/webp",
+        "image/gif",
+        "image/avif",
+        "video/mp4",
+        "video/webm",
+    ]
     size_bytes: int
 
 
@@ -202,6 +212,7 @@ class CreateRecipeCommand(msgspec.Struct, frozen=True, gc=False):
     cooking_time: int
     text: str
     ingredients: list[RecipeIngredientInput]
+    attachments: list[RecipeAttachmentInput] | MissingType = MISSING
 
 
 @final
@@ -233,6 +244,7 @@ class UpdateRecipeCommand(msgspec.Struct, frozen=True, gc=False):
     cooking_time: int | MissingType = MISSING
     text: str | MissingType = MISSING
     ingredients: list[RecipeIngredientInput] | MissingType = MISSING
+    attachments: list[RecipeAttachmentInput] | MissingType = MISSING
 
 
 @final
@@ -284,6 +296,21 @@ class SearchIngredientsCommand(msgspec.Struct, frozen=True, gc=False):
     page: int = _DEFAULT_SEARCHINGREDIENTS_PAGE
     limit: int = _DEFAULT_SEARCHINGREDIENTS_LIMIT
     name: str | MissingType = MISSING
+
+
+@final
+class CreateIngredientCommand(msgspec.Struct, frozen=True, gc=False):
+    """Команда сервисного слоя для createIngredient."""
+
+    name: str
+    measurement_unit: str
+
+
+@final
+class CreateTagCommand(msgspec.Struct, frozen=True, gc=False):
+    """Команда сервисного слоя для createTag."""
+
+    name: str
 
 
 class AuthUsersServicePort(Protocol):
@@ -365,7 +392,15 @@ class CatalogServicePort(Protocol):
         self, *, command: SearchIngredientsCommand
     ) -> Paginated[IngredientOut]: ...
 
+    def create_ingredient(
+        self, *, actor: AuthActor, command: CreateIngredientCommand
+    ) -> IngredientOut: ...
+
     def list_tags(self) -> list[TagOut]: ...
+
+    def create_tag(
+        self, *, actor: AuthActor, command: CreateTagCommand
+    ) -> TagOut: ...
 
 
 class RecipesServicePort(Protocol):
@@ -373,7 +408,7 @@ class RecipesServicePort(Protocol):
 
     def list_recipes(
         self, *, actor: AnonActor, command: ListRecipesCommand
-    ) -> Paginated[RecipeOut]: ...
+    ) -> Paginated[RecipeListOut]: ...
 
     def create_recipe(
         self, *, actor: AuthActor, command: CreateRecipeCommand

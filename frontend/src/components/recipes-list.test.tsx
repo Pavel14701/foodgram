@@ -47,7 +47,16 @@ const recipe: RecipeOut = {
     is_subscribed: false,
     avatar: null,
   },
-  ingredients: [{ id: 1, name: "Свёкла", measurement_unit: "г", amount: 200 }],
+  ingredients: [
+    {
+      id: 1,
+      name: "Свёкла",
+      measurement_unit: "г",
+      amount: 200,
+      alternatives: [],
+    },
+  ],
+  attachments: [],
   is_favorited: false,
   is_in_shopping_cart: false,
 };

@@ -3,18 +3,36 @@
 Читает /data/recipes.json (маунтится из data/), фото — data/photos/NNN.jpg,
 ингредиенты и единицы — data/ingredients.csv. Идемпотентно: существующее
 пропускается. Запуск: python manage.py seed_recipes
+
+Опциональные поля обогащения (обратно совместимо — старый recipes.json
+без них работает как раньше):
+- элемент ingredients с "alternatives": [{name, amount}, ...] — строки
+  одной группы взаимозаменяемых (uuid4 на группу, RecipeIngredient.group);
+- "attachments": [{"kind": "link", "url": ...} | {"kind": "image",
+  "file": "photos/extra/XXX.jpg"}] — файл резолвится относительно
+  data-dir и загружается в storage под ключом
+  recipes/{author_id}/attachments/{recipe:03d}-{n}-{filename}.
 """
+
 import argparse
 import csv
 import json
+import uuid
 from pathlib import Path
+from typing import Any
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
 from foodgram.infra.storage import GarageS3Storage
-from recipes.models import Ingredient, Recipe, RecipeIngredient, Tag
+from recipes.models import (
+    Ingredient,
+    Recipe,
+    RecipeAttachment,
+    RecipeIngredient,
+    Tag,
+)
 
 DEFAULT_TAGS: tuple[tuple[str, str], ...] = (
     ("Завтрак", "breakfast"),
@@ -154,20 +172,107 @@ class Command(BaseCommand):
             )
             slugs = recipe_data.get("tags", [])
             recipe.tags.set(Tag.objects.filter(slug__in=slugs))
-            for ing in recipe_data.get("ingredients", []):
-                ingredient = Ingredient.objects.filter(
-                    name__iexact=ing["name"],
-                ).first()
-                if ingredient is None:
+            self._seed_recipe_ingredients(recipe, recipe_data)
+            self._seed_recipe_attachments(
+                recipe, recipe_data, data_dir, storage, index
+            )
+            created += 1
+            self.stdout.write(f"рецепт: {recipe.name}")
+        return created
+
+    def _seed_recipe_ingredients(
+        self,
+        recipe: Recipe,
+        recipe_data: dict[str, Any],
+    ) -> None:
+        """Состав рецепта; alternatives — строки одной группы (uuid4)."""
+        for ing in recipe_data.get("ingredients", []):
+            ingredient = self._ingredient_by_name(ing["name"])
+            if ingredient is None:
+                continue
+            alternatives = ing.get("alternatives") or []
+            group = uuid.uuid4() if alternatives else None
+            RecipeIngredient.objects.create(
+                recipe=recipe,
+                ingredient=ingredient,
+                amount=ing["amount"],
+                group=group,
+            )
+            for alternative in alternatives:
+                alternative_ingredient = self._ingredient_by_name(
+                    alternative["name"],
+                )
+                if alternative_ingredient is None:
                     self.stdout.write(
-                        f"  нет ингредиента {ing['name']!r} — пропущен"
+                        f"  нет ингредиента {alternative['name']!r}"
+                        " (alternative) — пропущен"
                     )
                     continue
                 RecipeIngredient.objects.create(
                     recipe=recipe,
-                    ingredient=ingredient,
-                    amount=ing["amount"],
+                    ingredient=alternative_ingredient,
+                    amount=alternative["amount"],
+                    group=group,
                 )
-            created += 1
-            self.stdout.write(f"рецепт: {recipe.name}")
-        return created
+
+    def _ingredient_by_name(self, name: str) -> Ingredient | None:
+        """Ингредиент по имени (case-insensitive); None — предупреждение."""
+        ingredient = Ingredient.objects.filter(name__iexact=name).first()
+        if ingredient is None:
+            self.stdout.write(f"  нет ингредиента {name!r} — пропущен")
+        return ingredient
+
+    def _seed_recipe_attachments(  # noqa: PLR0913
+        self,
+        recipe: Recipe,
+        recipe_data: dict[str, Any],
+        data_dir: Path,
+        storage: GarageS3Storage,
+        recipe_index: int,
+    ) -> None:
+        """Вложения из recipes.json: kind=link — ссылка; kind=image — файл.
+
+        Файл резолвится относительно data-dir и кладётся в storage под
+        recipes/{author_id}/attachments/{recipe:03d}-{n}-{filename};
+        отсутствующий файл — предупреждение, сид продолжается.
+        """
+        author_id = recipe.author_id
+        for number, attachment in enumerate(
+            recipe_data.get("attachments", []) or [],
+            start=1,
+        ):
+            kind = attachment.get("kind")
+            if kind == RecipeAttachment.KIND_LINK:
+                RecipeAttachment.objects.create(
+                    recipe=recipe,
+                    kind=RecipeAttachment.KIND_LINK,
+                    url=attachment["url"],
+                    order=number - 1,
+                )
+                continue
+            if kind != RecipeAttachment.KIND_IMAGE:
+                self.stdout.write(
+                    f"  неизвестный kind вложения {kind!r} — пропущен"
+                )
+                continue
+            file_path = data_dir / attachment["file"]
+            if not file_path.exists():
+                self.stdout.write(
+                    f"  нет файла вложения {file_path} — пропущен"
+                )
+                continue
+            object_key = (
+                f"recipes/{author_id}/attachments/"
+                f"{recipe_index:03d}-{number}-{file_path.name}"
+            )
+            storage.put_object(
+                key=object_key,
+                body=file_path.read_bytes(),
+                content_type="image/jpeg",
+            )
+            RecipeAttachment.objects.create(
+                recipe=recipe,
+                kind=RecipeAttachment.KIND_IMAGE,
+                object_key=object_key,
+                order=number - 1,
+            )

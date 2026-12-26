@@ -17,19 +17,20 @@ per-user флагов RecipeOut (штатный кросс-аппный импо
 
 import re
 import uuid
-from typing import TYPE_CHECKING, Final
+from typing import TYPE_CHECKING, Final, Literal, cast
 
 import msgspec
 import structlog
 from django.core.cache import cache
 from django.core.paginator import Paginator
-from django.db import transaction
-from django.db.models import Exists, OuterRef
+from django.db import IntegrityError, models, transaction
+from django.db.models import Exists, OuterRef, QuerySet
 from dmr.pagination import Page, Paginated
 from msgspec.json import decode as msgspec_decode
 from msgspec.json import encode as msgspec_encode
 
 from api.errors import (
+    AlreadyExists,
     DomainError,
     ImageKeyForbidden,
     ImageKeyNotFound,
@@ -37,8 +38,10 @@ from api.errors import (
 )
 from api.generated.actor import AnonActor, AuthActor
 from api.generated.contracts import (
+    CreateIngredientCommand,
     CreatePresignedUploadCommand,
     CreateRecipeCommand,
+    CreateTagCommand,
     DeleteRecipeCommand,
     GetRecipeCommand,
     GetRecipeLinkCommand,
@@ -51,8 +54,12 @@ from api.generated.schemas import (
     IngredientOut,
     LinkOut,
     PresignUploadOut,
+    RecipeAttachmentInput,
+    RecipeAttachmentOut,
+    RecipeIngredientAlternativeOut,
     RecipeIngredientInput,
     RecipeIngredientOut,
+    RecipeListOut,
     RecipeOut,
     TagOut,
     UserPublicOut,
@@ -69,7 +76,13 @@ from recipes.cache import (
     TAGS_CACHE_KEY,
     TAGS_TTL_SECONDS,
 )
-from recipes.models import Ingredient, Recipe, RecipeIngredient, Tag
+from recipes.models import (
+    Ingredient,
+    Recipe,
+    RecipeAttachment,
+    RecipeIngredient,
+    Tag,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -77,12 +90,22 @@ if TYPE_CHECKING:
     from django.db.models.fields.related_descriptors import RelatedManager
 
 _MAX_RECIPE_NAME_LENGTH: Final[int] = 100
+_UUID_RE: Final[re.Pattern[str]] = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+)
 _IMAGE_KEY_RE: Final[re.Pattern[str]] = re.compile(
     r"^recipes/(?P<user_id>\d+)/"
     r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
     r"\.(?:png|jpe?g|webp|gif)$",
 )
+_ATTACHMENT_KEY_RE: Final[re.Pattern[str]] = re.compile(
+    r"^recipes/(?P<user_id>\d+)/attachments/"
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    r"\.(?:png|jpe?g|webp|avif|mp4|webm)$",
+)
 
+#: Лимиты presign (per-purpose); для recipe_attachment лимит зависит от
+#: content_type (см. _ATTACHMENT_CONTENT_TYPE_LIMITS).
 PURPOSE_LIMITS: dict[str, int] = {
     "recipe_image": 10 * 1024 * 1024,
     "avatar": 2 * 1024 * 1024,
@@ -90,13 +113,82 @@ PURPOSE_LIMITS: dict[str, int] = {
 PURPOSE_PREFIXES: dict[str, str] = {
     "recipe_image": "recipes",
     "avatar": "avatars",
+    "recipe_attachment": "recipes",
 }
+_ATTACHMENT_CONTENT_TYPE_LIMITS: Final[dict[str, int]] = {
+    "image/jpeg": 10 * 1024 * 1024,
+    "image/png": 10 * 1024 * 1024,
+    "image/webp": 10 * 1024 * 1024,
+    "image/avif": 10 * 1024 * 1024,
+    "video/mp4": 100 * 1024 * 1024,
+    "video/webm": 100 * 1024 * 1024,
+}
+#: «Картиночные» purpose: recipe_image и avatar (AVIF конвертирует клиент).
+_IMAGE_CONTENT_TYPES: Final[frozenset[str]] = frozenset(
+    {"image/png", "image/jpeg", "image/webp", "image/gif", "image/avif"},
+)
+#: Допустимые content_type вложений рецепта (изображения + видео).
+_ATTACHMENT_CONTENT_TYPES: Final[frozenset[str]] = frozenset(
+    {
+        "image/jpeg",
+        "image/png",
+        "image/webp",
+        "image/avif",
+        "video/mp4",
+        "video/webm",
+    },
+)
 CONTENT_TYPE_EXT: dict[str, str] = {
     "image/png": "png",
     "image/jpeg": "jpg",
     "image/webp": "webp",
     "image/gif": "gif",
+    "image/avif": "avif",
+    "video/mp4": "mp4",
+    "video/webm": "webm",
 }
+
+#: Транслит кириллицы для генерации slug тегов (простая таблица,
+#: стилистика — как в широко используемых транслит-схемах).
+_CYRILLIC_TRANSLIT: Final[dict[str, str]] = {
+    "а": "a",
+    "б": "b",
+    "в": "v",
+    "г": "g",
+    "д": "d",
+    "е": "e",
+    "ё": "e",
+    "ж": "zh",
+    "з": "z",
+    "и": "i",
+    "й": "i",
+    "к": "k",
+    "л": "l",
+    "м": "m",
+    "н": "n",
+    "о": "o",
+    "п": "p",
+    "р": "r",
+    "с": "s",
+    "т": "t",
+    "у": "u",
+    "ф": "f",
+    "х": "kh",
+    "ц": "ts",
+    "ч": "ch",
+    "ш": "sh",
+    "щ": "shch",
+    "ъ": "",
+    "ы": "y",
+    "ь": "",
+    "э": "e",
+    "ю": "yu",
+    "я": "ya",
+}
+_TAG_SLUG_MAX_LENGTH: Final[int] = 64
+_TAG_SLUG_SUFFIX_LENGTH: Final[int] = 8
+#: Минимум строк в группе взаимозаменяемых альтернатив.
+_MIN_GROUP_ROWS: Final[int] = 2
 
 
 class RecipesService:
@@ -109,7 +201,7 @@ class RecipesService:
 
     def list_recipes(  # noqa: WPS211, PLR0912
         self, *, actor: AnonActor, command: ListRecipesCommand
-    ) -> Paginated[RecipeOut]:
+    ) -> Paginated[RecipeListOut]:
         """Список с фильтрами; AND по slug; per-user флаги через Exists."""
         viewer_id = actor.viewer_id
         queryset = Recipe.objects.select_related("author").prefetch_related(
@@ -158,7 +250,8 @@ class RecipesService:
         paginator = Paginator(queryset, command.limit)
         page_obj = paginator.get_page(command.page)
         items = [
-            self._recipe_out(item, viewer_id) for item in page_obj.object_list
+            self._recipe_list_out(item, viewer_id)
+            for item in page_obj.object_list
         ]
         return Paginated(
             count=paginator.count,
@@ -186,6 +279,7 @@ class RecipesService:
             raise ImageKeyNotFound("image_key")
         tags = self._resolve_tags(command.tags)
         ingredients = self._resolve_ingredients(command.ingredients)
+        attachments = self._resolve_attachments(user, command.attachments)
         with transaction.atomic():
             recipe = Recipe.objects.create(
                 author=user,
@@ -201,15 +295,18 @@ class RecipesService:
                         recipe=recipe,
                         ingredient=ingredient,
                         amount=amount,
+                        group=group,
                     )
-                    for ingredient, amount in ingredients
+                    for ingredient, amount, group in ingredients
                 ]
             )
+            self._save_attachments(recipe, attachments)
             return self._recipe_out_created(
                 recipe,
                 author=user,
                 tags=tags,
                 ingredients=ingredients,
+                attachments=attachments,
             )
 
     def update_recipe(  # noqa: PLR0912, C901
@@ -242,7 +339,9 @@ class RecipesService:
                 )
             resolved_tags = self._resolve_tags(command.tags)
 
-        resolved_ingredients: list[tuple[Ingredient, int]] | None = None
+        resolved_ingredients: (
+            list[tuple[Ingredient, int, uuid.UUID | None]] | None
+        ) = None
         if not isinstance(command.ingredients, MissingType):
             if not command.ingredients:
                 raise DomainError(
@@ -252,6 +351,13 @@ class RecipesService:
                 )
             resolved_ingredients = self._resolve_ingredients(
                 command.ingredients
+            )
+
+        resolved_attachments: list[RecipeAttachment] | None = None
+        if not isinstance(command.attachments, MissingType):
+            resolved_attachments = self._resolve_attachments(
+                user,
+                command.attachments,
             )
 
         old_image_key = recipe.image_key if "image_key" in updates else None
@@ -271,10 +377,14 @@ class RecipesService:
                             recipe=recipe,
                             ingredient=ingredient,
                             amount=amount,
+                            group=group,
                         )
-                        for ingredient, amount in resolved_ingredients
+                        for ingredient, amount, group in resolved_ingredients
                     ]
                 )
+            if resolved_attachments is not None:
+                _recipe_attachments(recipe).all().delete()
+                self._save_attachments(recipe, resolved_attachments)
             out = self._get_recipe_out(recipe.pk, viewer_id=user.pk)
 
         if old_image_key is not None:
@@ -382,9 +492,21 @@ class RecipesService:
         *,
         author: User,
         tags: list[Tag],
-        ingredients: list[tuple[Ingredient, int]],
+        ingredients: list[tuple[Ingredient, int, uuid.UUID | None]],
+        attachments: list[RecipeAttachment],
     ) -> RecipeOut:
-        """RecipeOut сразу после создания — без лишних запросов."""
+        """RecipeOut сразу после создания — без лишних запросов.
+
+        Строки состава сгруппированы по group (bulk_create сохранял
+        порядок списка): первая строка группы — основная, остальные —
+        alternatives.
+        """
+        rows_by_group: dict[uuid.UUID, list[tuple[Ingredient, int]]] = {}
+        for ingredient, amount, group in ingredients:
+            if group is not None:
+                rows_by_group.setdefault(group, []).append(
+                    (ingredient, amount)
+                )
         return RecipeOut(
             id=recipe.pk,
             name=recipe.name,
@@ -396,19 +518,148 @@ class RecipesService:
             ],
             author=self._user_public(author, is_subscribed=False),
             ingredients=[
-                RecipeIngredientOut(
-                    id=ingredient.pk,
-                    name=ingredient.name,
-                    measurement_unit=ingredient.measurement_unit,
-                    amount=amount,
+                self._recipe_ingredient_created(
+                    ingredient,
+                    amount,
+                    group,
+                    rows_by_group,
                 )
-                for ingredient, amount in ingredients
+                for ingredient, amount, group in ingredients
             ],
+            attachments=self._attachment_outs(attachments),
             is_favorited=False,
             is_in_shopping_cart=False,
         )
 
-    def _empty_page(self, limit: int) -> Paginated[RecipeOut]:
+    def _recipe_ingredient_created(
+        self,
+        ingredient: Ingredient,
+        amount: int,
+        group: uuid.UUID | None,
+        rows_by_group: dict[uuid.UUID, list[tuple[Ingredient, int]]],
+    ) -> RecipeIngredientOut:
+        """Строка состава созданного рецепта с alternatives своей группы."""
+        alternatives = [
+            RecipeIngredientAlternativeOut(
+                id=row_ingredient.pk,
+                name=row_ingredient.name,
+                measurement_unit=row_ingredient.measurement_unit,
+                amount=row_amount,
+            )
+            for row_ingredient, row_amount in (
+                rows_by_group.get(group, []) if group is not None else []
+            )
+            if row_ingredient.pk != ingredient.pk
+        ]
+        return RecipeIngredientOut(
+            id=ingredient.pk,
+            name=ingredient.name,
+            measurement_unit=ingredient.measurement_unit,
+            amount=amount,
+            alternatives=alternatives,
+        )
+
+    def _attachment_outs(
+        self,
+        attachments: list[RecipeAttachment],
+    ) -> list[RecipeAttachmentOut]:
+        """Сборка RecipeAttachmentOut для созданных вложений."""
+        return [
+            RecipeAttachmentOut(
+                id=attachment.pk,
+                kind=cast(
+                    'Literal["image", "video", "link"]',
+                    attachment.kind,
+                ),
+                url=(
+                    attachment.url
+                    if attachment.kind == RecipeAttachment.KIND_LINK
+                    else self._image_url(attachment.object_key or "")
+                )
+                or "",
+                order=attachment.order,
+            )
+            for attachment in attachments
+        ]
+
+    def _resolve_attachments(
+        self,
+        user: User,
+        items: list[RecipeAttachmentInput] | MissingType,
+    ) -> list[RecipeAttachment]:
+        """Валидация вложений → несохранённые строки (order = индекс).
+
+        kind=image|video: обязателен upload_key с префиксом
+        recipes/{user_id}/attachments/ (чужой → 403), объект должен быть в
+        storage (нет → 400). kind=link: обязателен https-url.
+        """
+        if isinstance(items, MissingType):
+            return []
+        attachments: list[RecipeAttachment] = []
+        for index, item in enumerate(items):
+            if item.kind == RecipeAttachment.KIND_LINK:
+                url = _unset_to_none(item.url)
+                if url is None or not url.startswith("https://"):
+                    raise DomainError(
+                        "link attachment requires an https url",
+                        loc=["attachments"],
+                        status=400,
+                    )
+                attachments.append(
+                    RecipeAttachment(
+                        kind=RecipeAttachment.KIND_LINK,
+                        url=url,
+                        order=index,
+                    ),
+                )
+                continue
+            upload_key = _unset_to_none(item.upload_key)
+            if upload_key is None:
+                raise DomainError(
+                    f"{item.kind} attachment requires upload_key",
+                    loc=["attachments"],
+                    status=400,
+                )
+            self._check_attachment_key(user, upload_key)
+            if self._storage.head_object(key=upload_key) is None:
+                raise ImageKeyNotFound("attachments")
+            attachments.append(
+                RecipeAttachment(
+                    kind=item.kind,
+                    object_key=upload_key,
+                    order=index,
+                ),
+            )
+        return attachments
+
+    def _save_attachments(
+        self,
+        recipe: Recipe,
+        attachments: list[RecipeAttachment],
+    ) -> None:
+        """Привязывает вложения к рецепту и сохраняет (bulk_create).
+
+        Сохраняет САМИ переданные инстансы (recipe + bulk_create ставит pk
+        на них) — вызывающий сразу собирает RecipeOut с id вложений.
+        """
+        if not attachments:
+            return
+        for attachment in attachments:
+            attachment.recipe = recipe
+        RecipeAttachment.objects.bulk_create(attachments)
+
+    def _check_attachment_key(self, user: User, key: str) -> None:
+        """Чужой префикс → 403; невалидный формат ключа вложения → 400."""
+        if not key.startswith(f"recipes/{user.pk}/attachments/"):
+            raise ImageKeyForbidden()
+        if _ATTACHMENT_KEY_RE.fullmatch(key) is None:
+            raise DomainError(
+                "invalid attachment upload_key format",
+                loc=["attachments"],
+                status=400,
+            )
+
+    def _empty_page(self, limit: int) -> Paginated[RecipeListOut]:
         """Пустой page для is_favorited/is_in_shopping_cart без viewer."""
         return Paginated(
             count=0,
@@ -431,9 +682,15 @@ class RecipesService:
     def _resolve_ingredients(
         self,
         items: list[RecipeIngredientInput],
-    ) -> list[tuple[Ingredient, int]]:
-        """Резолв id → (ingredient, amount); дубликаты/несущ. → 400."""
+    ) -> list[tuple[Ingredient, int, uuid.UUID | None]]:
+        """Резолв id → (ingredient, amount, group); дубликаты/несущ. → 400.
+
+        group — валидная uuid-строка или отсутствует; в одной группе должно
+        быть ≥ 2 строки (иначе 400, loc=["ingredients"]).
+        """
         seen: set[int] = set()
+        groups: dict[uuid.UUID, int] = {}
+        parsed_groups: list[uuid.UUID | None] = []
         for item in items:
             if item.id in seen:
                 raise DomainError(
@@ -442,6 +699,21 @@ class RecipesService:
                     status=400,
                 )
             seen.add(item.id)
+            group = _parse_group_uuid(item)
+            parsed_groups.append(group)
+            if group is not None:
+                groups[group] = groups.get(group, 0) + 1
+        undersized = sorted(
+            str(key)
+            for key, count in groups.items()
+            if count < _MIN_GROUP_ROWS
+        )
+        if undersized:
+            raise DomainError(
+                "ingredient group needs at least 2 ingredients",
+                loc=["ingredients"],
+                status=400,
+            )
         found: dict[int, Ingredient] = {
             ingredient.pk: ingredient
             for ingredient in Ingredient.objects.filter(id__in=seen)
@@ -452,7 +724,10 @@ class RecipesService:
                 loc=["ingredients"],
                 status=400,
             )
-        return [(found[item.id], item.amount) for item in items]
+        return [
+            (found[item.id], item.amount, group)
+            for item, group in zip(items, parsed_groups, strict=True)
+        ]
 
     def _check_image_key(self, user: User, key: str) -> None:
         """Чужой префикс → 403; невалидный формат ключа → 400."""
@@ -488,13 +763,13 @@ class RecipesService:
             storage=self._storage,
         )
 
-    def _recipe_out(
+    def _recipe_list_out(
         self,
         recipe: Recipe,
         viewer_id: int | None,
-    ) -> RecipeOut:
-        """Единая сборка RecipeOut — recipes/dto.py."""
-        return dto.recipe_out(
+    ) -> RecipeListOut:
+        """Сборка RecipeListOut для списка (без attachments) — dto.py."""
+        return dto.recipe_list_out(
             recipe,
             viewer_id=viewer_id,
             storage=self._storage,
@@ -511,6 +786,38 @@ def _recipe_author_id(recipe: Recipe) -> int:
     return recipe.author_id  # pyright: ignore
 
 
+def _require_active_user(user_id: int) -> User:
+    """Загружает активного пользователя; 401 если нет (общий хелпер)."""
+    user = User.objects.filter(id=user_id).first()
+    if user is None or not user.is_active:
+        raise DomainError("user is not active", status=401)
+    return user
+
+
+def _find_name_insensitive[ModelT: models.Model](
+    queryset: QuerySet[ModelT],
+    name: str,
+) -> ModelT | None:
+    """Строка с именем, совпадающим case-insensitive (casefold).
+
+    Python-side сравнение, а не ``iexact``: SQLite (тесты/локально)
+    сворачивает регистр только ASCII, кириллица требует casefold;
+    на PostgreSQL поведение то же самое.
+    """
+    folded = name.casefold()
+    matched_name = next(
+        (
+            str(existing)
+            for existing in queryset.values_list("name", flat=True)
+            if str(existing).casefold() == folded
+        ),
+        None,
+    )
+    if matched_name is None:
+        return None
+    return queryset.filter(name=matched_name).first()
+
+
 def _recipe_ingredient_links(
     recipe: Recipe,
 ) -> RelatedManager[RecipeIngredient]:
@@ -523,11 +830,123 @@ def _recipe_ingredient_links(
     return recipe.recipe_ingredients  # pyright: ignore
 
 
+def _recipe_attachments(
+    recipe: Recipe,
+) -> RelatedManager[RecipeAttachment]:
+    """Attachments — reverse-FK менеджер от метакласса Django (см. выше)."""
+    return recipe.attachments  # pyright: ignore
+
+
+def _unset_to_none(value: str | msgspec.UnsetType) -> str | None:
+    """Unset-поле вложения (не передано) → None."""
+    if isinstance(value, msgspec.UnsetType):
+        return None
+    return value
+
+
+def _parse_group_uuid(item: RecipeIngredientInput) -> uuid.UUID | None:
+    """Group строки состава: отсутствует → None; не uuid-строка → 400."""
+    raw_group = item.group
+    if isinstance(raw_group, msgspec.UnsetType):
+        return None
+    if _UUID_RE.fullmatch(raw_group) is None:
+        raise DomainError(
+            "invalid ingredient group uuid",
+            loc=["ingredients"],
+            status=400,
+        )
+    return uuid.UUID(raw_group)
+
+
+def _transliterate(name: str) -> str:
+    """Кириллица → латиница (строчные); прочие символы без изменений."""
+    return "".join(_CYRILLIC_TRANSLIT.get(char, char) for char in name.lower())
+
+
+def _generate_tag_slug(name: str) -> str:
+    """Slug тега: транслит имени; пустой/занятый → суффикс uuid4.hex[:8]."""
+    raw = _transliterate(name)
+    slug = re.sub(r"[^a-z0-9]+", "-", raw).strip("-")
+    if slug and not Tag.objects.filter(slug=slug).exists():
+        return slug[:_TAG_SLUG_MAX_LENGTH]
+    suffix = uuid.uuid4().hex[:_TAG_SLUG_SUFFIX_LENGTH]
+    base = slug[: _TAG_SLUG_MAX_LENGTH - _TAG_SLUG_SUFFIX_LENGTH - 1]
+    return f"{base}-{suffix}" if base else suffix
+
+
 class CatalogService:
     """Теги/ингредиенты (кэшируются) и presign-загрузки."""
 
     def __init__(self, storage: ObjectStoragePort) -> None:
         self._storage = storage
+
+    def create_tag(
+        self,
+        *,
+        actor: AuthActor,
+        command: CreateTagCommand,
+    ) -> TagOut:
+        """Get-or-create тега: дубликат name (casefold) → существующий.
+
+        slug генерируется из транслита имени; пустой/занятый — с суффиксом
+        uuid4.hex[:8]. Кэш списка тегов сбрасывает сигнал post_save.
+        """
+        _require_active_user(actor.user_id)
+        existing = _find_name_insensitive(Tag.objects.all(), command.name)
+        if existing is not None:
+            return TagOut(
+                id=existing.pk, name=existing.name, slug=existing.slug
+            )
+        try:
+            tag = Tag.objects.create(
+                name=command.name,
+                slug=_generate_tag_slug(command.name),
+            )
+        except IntegrityError as err:
+            # Гонка создания: имя мог занять параллельный запрос
+            re_fetched = _find_name_insensitive(
+                Tag.objects.all(), command.name
+            )
+            if re_fetched is None:
+                raise AlreadyExists(
+                    "tag already exists", loc=["name"]
+                ) from err
+            return TagOut(
+                id=re_fetched.pk, name=re_fetched.name, slug=re_fetched.slug
+            )
+        return TagOut(id=tag.pk, name=tag.name, slug=tag.slug)
+
+    def create_ingredient(
+        self,
+        *,
+        actor: AuthActor,
+        command: CreateIngredientCommand,
+    ) -> IngredientOut:
+        """Get-or-create ингредиента: дубликат name (casefold) → существующий.
+
+        Новый ингредиент получает created_by = автор запроса (кастомные
+        ингредиенты пользователей). Кэш поиска сбрасывает сигнал post_save.
+        """
+        _require_active_user(actor.user_id)
+        existing = _find_name_insensitive(
+            Ingredient.objects.all(), command.name
+        )
+        if existing is not None:
+            return IngredientOut(
+                id=existing.pk,
+                name=existing.name,
+                measurement_unit=existing.measurement_unit,
+            )
+        ingredient = Ingredient.objects.create(
+            name=command.name,
+            measurement_unit=command.measurement_unit,
+            created_by_id=actor.user_id,
+        )
+        return IngredientOut(
+            id=ingredient.pk,
+            name=ingredient.name,
+            measurement_unit=ingredient.measurement_unit,
+        )
 
     def list_tags(self) -> list[TagOut]:
         """Теги из кэша Redis; источник — БД."""
@@ -598,17 +1017,45 @@ class CatalogService:
     def create_presigned_upload(
         self, *, actor: AuthActor, command: CreatePresignedUploadCommand
     ) -> PresignUploadOut:
-        """Presign: лимит per-purpose, ключ {prefix}/{uid}/{uuid}.{ext}."""
-        limit = PURPOSE_LIMITS[command.purpose]
+        """Presign: лимит per-purpose, ключ {prefix}/{uid}/{uuid}.{ext}.
+
+        Лимит recipe_attachment зависит от content_type: изображения
+        ≤ 10 MiB, видео ≤ 100 MiB. Подпись = точный content_type
+        (SigV4), поэтому content_type должен входить в допустимый набор
+        purpose'а. AVIF-конвертацию делает клиент — image/avif
+        принимается как есть.
+        """
+        if command.purpose == "recipe_attachment":
+            allowed = _ATTACHMENT_CONTENT_TYPES
+            if command.content_type not in allowed:
+                raise DomainError(
+                    "content_type is not allowed for recipe_attachment",
+                    loc=["content_type"],
+                    status=400,
+                )
+            limit = _ATTACHMENT_CONTENT_TYPE_LIMITS[command.content_type]
+        else:
+            if command.content_type not in _IMAGE_CONTENT_TYPES:
+                raise DomainError(
+                    f"content_type is not allowed for {command.purpose}",
+                    loc=["content_type"],
+                    status=400,
+                )
+            limit = PURPOSE_LIMITS[command.purpose]
         if command.size_bytes > limit:
             raise DomainError(
                 "size_bytes exceeds the per-purpose limit",
                 loc=["size_bytes"],
                 status=400,
             )
-        prefix = PURPOSE_PREFIXES[command.purpose]
         ext = CONTENT_TYPE_EXT[command.content_type]
-        object_key = f"{prefix}/{actor.user_id}/{uuid.uuid4()}.{ext}"
+        if command.purpose == "recipe_attachment":
+            object_key = (
+                f"recipes/{actor.user_id}/attachments/{uuid.uuid4()}.{ext}"
+            )
+        else:
+            prefix = PURPOSE_PREFIXES[command.purpose]
+            object_key = f"{prefix}/{actor.user_id}/{uuid.uuid4()}.{ext}"
         upload_url = self._storage.presign_put(
             key=object_key,
             content_type=command.content_type,

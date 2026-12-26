@@ -67,24 +67,73 @@ info:
         listUsers, listSubscriptions, subscribe. UserPrivateOut (с email) — только
         в /api/users/me/, registerUser, updateAvatar.
 
-    Presigned-загрузка (object_key → avatar_key / image_key):
+    Presigned-загрузка (object_key → avatar_key / image_key / upload_key):
       - Клиент получает object_key из POST /api/uploads/presign/ и заливает файл
         на upload_url (шаг 2 выше — PUT без Authorization, Content-Type = content_type).
-      - object_key имеет формат {prefix}/{user_id}/{uuid}.{ext}, где prefix —
-        "recipes" (purpose=recipe_image) или "avatars" (purpose=avatar).
-        user_id — положительное целое (≥ 1).
+      - object_key имеет формат {prefix}/{user_id}/[{attachments}/]{uuid}.{ext},
+        где prefix — "recipes" (purpose=recipe_image и recipe_attachment) или
+        "avatars" (purpose=avatar). Для purpose=recipe_attachment добавляется
+        сегмент attachments/. user_id — положительное целое (≥ 1).
+      - Допустимые content_type per-purpose: recipe_image, avatar —
+        image/png, image/jpeg, image/webp, image/gif, image/avif;
+        recipe_attachment — image/jpeg, image/png, image/webp, image/avif,
+        video/mp4, video/webm. Несоответствие → 400
+        (ErrorDetail.loc = ["content_type"]).
+      - Конвертацию в AVIF делает КЛИЕНТ: бэкенд просто принимает
+        image/avif (подпись presign = точный content_type).
       - Бэкенд ПРОВЕРЯЕТ, что префикс {prefix}/{user_id}/ принадлежит текущему
         пользователю (user_id из Authorization). Чужой префикс (например,
         avatars/999/... для пользователя 42) → 403 (ErrorModel).
       - Бэкенд делает HeadObject. Если объекта нет в хранилище (HeadObject → 404) —
-        400 с ErrorDetail.loc = ["avatar_key"] или ["image_key"] (не 404: это
-        ошибка клиента, а не отсутствие ресурса). Сценарий: presign → PUT упал
-        молча (сеть/CORS/истёк expires_in/неверный Content-Type) → фронт шлёт
-        ключ → 400. Для UX это отдельный класс ошибки («перезагрузите файл»),
-        не «поправьте формат ключа».
+        400 с ErrorDetail.loc = ["avatar_key"] / ["image_key"] /
+        ["attachments"] (не 404: это ошибка клиента, а не отсутствие ресурса).
+        Сценарий: presign → PUT упал молча (сеть/CORS/истёк expires_in/неверный
+        Content-Type) → фронт шлёт ключ → 400. Для UX это отдельный класс
+        ошибки («перезагрузите файл»), не «поправьте формат ключа».
       - public_url = {storage_public_host}/{object_key}. Клиент не конструирует
         URL сам — только берёт из PresignUploadOut.public_url или RecipeOut.image /
         UserOut.avatar.
+
+    Вложения рецепта (attachments):
+      - POST/PATCH /api/recipes/ принимают attachments:
+        [{kind: image|video, upload_key} | {kind: link, url}].
+        upload_key — object_key из presign (purpose=recipe_attachment,
+        рецепты ≤ 10 MiB на изображение, ≤ 100 MiB на видео); для link
+        обязателен https-url. kind=image|video без upload_key или kind=link
+        без url (или не-https) → 400 (ErrorDetail.loc = ["attachments"]);
+        чужой префикс ключа → 403; объекта нет в storage → 400.
+      - RecipeOut (детальный просмотр GET /api/recipes/{recipe_id}/ и ответы
+        создания/обновления/favorite/shopping_cart) содержит attachments:
+        [{id, kind, url, order}]; url загруженных файлов — публичный URL из
+        storage, для link — сама ссылка. В СПИСКЕ рецептов (listRecipes →
+        RecipeListOut) attachments НЕ отдаются.
+      - PATCH без attachments вложения не меняет; с attachments — заменяет
+        список целиком. DELETE рецепта удаляет строки вложений каскадом
+        (объекты storage не чистятся).
+
+    Взаимозаменяемые ингредиенты (группы):
+      - ingredients в POST/PATCH /api/recipes/: опциональная group
+        (uuid-строка) объединяет строки в группу «или то, или то».
+        В одной группе ≥ 2 строки (меньше → 400, loc=["ingredients"]);
+        строка без group — обычный ингредиент.
+      - В ответе каждая строка ингредиента несёт alternatives — остальные
+        строки той же группы (первая по pk — основная). Пустой список для
+        обычных ингредиентов.
+      - Список покупок (download_shopping_cart) суммирует ТОЛЬКО основные
+        строки — alternatives в агрегацию не попадают.
+
+    Кастомные ингредиенты:
+      - POST /api/ingredients/ (только авторизованные) — get-or-create:
+        ингредиент с таким именем (case-insensitive) существует → 201 с
+        существующим; иначе создаётся (created_by = автор запроса).
+
+    Кастомные теги:
+      - POST /api/tags/ (только авторизованные) — get-or-create: тег с
+        таким name (case-insensitive) существует → 201 с существующим;
+        иначе создаётся. slug генерирует бэкенд (транслит имени; пустой /
+        занятый slug — суффикс uuid4.hex[:8]). Payload рецепта
+        (tags: [...slug]) не меняется: фронт создаёт тег и подставляет
+        полученный slug в рецепт.
 
     Идемпотентность действий:
       - POST   /api/users/{user_id}/subscribe/       повторный → 400; на себя → 400
@@ -126,8 +175,9 @@ info:
         пересоздайте рецепт. Пустой PATCH `{}` — no-op, возвращает текущий рецепт.
       - RecipeCreateIn.name / RecipeUpdateIn.name — maxLength 100. text —
         minLength 1, без верхней границы (TextField в модели).
-      - PresignUploadIn.size_bytes — общий максимум 10 MiB. Per-purpose лимиты:
-        avatar ≤ 2 MiB, recipe_image ≤ 10 MiB. При превышении → 400 (ErrorModel,
+      - PresignUploadIn.size_bytes — per-purpose лимиты: avatar ≤ 2 MiB,
+        recipe_image ≤ 10 MiB, recipe_attachment — изображения ≤ 10 MiB,
+        видео ≤ 100 MiB. При превышении → 400 (ErrorModel,
         ErrorDetail.loc = ["size_bytes"]).
 tags:
 - name: Auth

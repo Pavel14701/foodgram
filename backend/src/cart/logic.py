@@ -12,10 +12,11 @@ foodgram.Subscription) импортируются штатно — на чтен
 per-user флагов. Общие model-level хелперы остаются в своём домене.
 """
 
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from django.db import IntegrityError, transaction
-from django.db.models import Sum
 
 from api.errors import (
     AlreadyExists,
@@ -34,7 +35,13 @@ from api.generated.schemas import (
     UserPublicOut,
 )
 from cart.models import Favorite, ShoppingCart
-from foodgram.infra.ports import ShoppingListPdfRendererPort
+from foodgram.infra.ports import (
+    IngredientAmount,
+    ShoppingListDocument,
+    ShoppingListIngredient,
+    ShoppingListPdfRendererPort,
+    ShoppingListRecipe,
+)
 from foodgram.infra.storage import ObjectStoragePort
 from foodgram.models import User
 from recipes import dto
@@ -42,6 +49,155 @@ from recipes.models import Recipe, RecipeIngredient
 
 if TYPE_CHECKING:
     pass
+
+
+# --- сборка документа «Список покупок» -----------------------------------
+
+
+def _ingredient_key(row: RecipeIngredient) -> tuple[str, str]:
+    """Ключ агрегации ингредиента: (название, единица измерения)."""
+    return (
+        str(row.ingredient.name),
+        str(row.ingredient.measurement_unit),
+    )
+
+
+def _ingredient_amount(row: RecipeIngredient) -> IngredientAmount:
+    """Ингредиент с количеством — элемент состава рецепта."""
+    name, unit = _ingredient_key(row)
+    return IngredientAmount(name=name, unit=unit, amount=int(row.amount))
+
+
+def _sorted_amounts(
+    bucket: dict[tuple[str, str], int],
+) -> tuple[IngredientAmount, ...]:
+    """Альтернативы строки: сортировка по алфавиту."""
+    return tuple(
+        IngredientAmount(
+            name=alt_name,
+            unit=alt_unit,
+            amount=alt_amount,
+        )
+        for (alt_name, alt_unit), alt_amount in sorted(
+            bucket.items(),
+            key=lambda item: item[0][0].casefold(),
+        )
+    )
+
+
+def _summarize_ingredients(
+    rows: Iterable[RecipeIngredient],
+) -> tuple[ShoppingListIngredient, ...]:
+    """Сводка корзины: суммирование и алфавитный порядок.
+
+    Одинаковые ингредиенты суммируются, список сортируется по
+    алфавиту. Взаимозаменяемые ингредиенты (строки одного рецепта с
+    общим group-UUID; основная — с меньшим pk) отдельной строкой не
+    выделяются: их количество прилипает к основной строке группы и
+    показывается в PDF после «или» серым курсивом.
+    """
+    primary_by_group: dict[tuple[int, UUID], RecipeIngredient] = {}
+    for row in rows:
+        if row.group is not None:
+            primary_by_group.setdefault((row.recipe_id, row.group), row)
+    totals: dict[tuple[str, str], int] = {}
+    alternatives: dict[tuple[str, str], dict[tuple[str, str], int]] = {}
+    for row in rows:
+        key = _ingredient_key(row)
+        group = row.group
+        if group is not None:
+            primary = primary_by_group[(row.recipe_id, group)]
+            if primary.pk != row.pk:
+                primary_key = _ingredient_key(primary)
+                bucket = alternatives.setdefault(primary_key, {})
+                bucket[key] = bucket.get(key, 0) + int(row.amount)
+                continue
+        totals[key] = totals.get(key, 0) + int(row.amount)
+    return tuple(
+        ShoppingListIngredient(
+            name=name,
+            unit=unit,
+            amount=amount,
+            alternatives=_sorted_amounts(
+                alternatives.get((name, unit), {}),
+            ),
+        )
+        for (name, unit), amount in sorted(
+            totals.items(),
+            key=lambda item: item[0][0].casefold(),
+        )
+    )
+
+
+def _recipe_ingredients(
+    rows: Iterable[RecipeIngredient],
+) -> tuple[IngredientAmount, ...]:
+    """Состав рецепта в исходном порядке строк.
+
+    Альтернативы группы (общий group-UUID) прилипают к основной
+    строке (меньший pk) и показываются в PDF после «или»; строки
+    без альтернатив остаются простым IngredientAmount.
+    """
+    primary_by_group: dict[UUID, RecipeIngredient] = {}
+    for row in rows:
+        if row.group is not None:
+            primary_by_group.setdefault(row.group, row)
+    alternatives: dict[int, list[IngredientAmount]] = {}
+    lines_by_pk: dict[int, IngredientAmount] = {}
+    order: list[int] = []
+    for row in rows:
+        if row.group is not None:
+            primary = primary_by_group[row.group]
+            if primary.pk != row.pk:
+                alternatives.setdefault(primary.pk, []).append(
+                    _ingredient_amount(row)
+                )
+                continue
+        lines_by_pk[row.pk] = _ingredient_amount(row)
+        order.append(row.pk)
+    lines: list[IngredientAmount] = []
+    for pk in order:
+        group_alternatives = tuple(alternatives.get(pk, ()))
+        if group_alternatives:
+            base = lines_by_pk[pk]
+            lines.append(
+                ShoppingListIngredient(
+                    name=base.name,
+                    unit=base.unit,
+                    amount=base.amount,
+                    alternatives=group_alternatives,
+                )
+            )
+        else:
+            lines.append(lines_by_pk[pk])
+    return tuple(lines)
+
+
+def _cart_recipes(
+    rows: Iterable[RecipeIngredient],
+) -> tuple[ShoppingListRecipe, ...]:
+    """Рецепты корзины (по pk): название, автор, время и состав."""
+    rows_by_recipe: dict[int, list[RecipeIngredient]] = {}
+    for row in rows:
+        rows_by_recipe.setdefault(row.recipe_id, []).append(row)
+    recipes = (
+        Recipe.objects.filter(
+            id__in=rows_by_recipe,
+        )
+        .select_related("author")
+        .order_by("pk")
+    )
+    return tuple(
+        ShoppingListRecipe(
+            name=recipe.name,
+            author=recipe.author.username,
+            cooking_time=int(recipe.cooking_time),
+            ingredients=_recipe_ingredients(
+                rows_by_recipe.get(recipe.pk, ()),
+            ),
+        )
+        for recipe in recipes
+    )
 
 
 class CartService:
@@ -88,23 +244,30 @@ class CartService:
     # --- cart download -------------------------------------------------------
     def download_shopping_cart(self, *, actor: AuthActor) -> bytes:
         """PDF-список покупок; пустая корзина → валидный пустой PDF."""
-        rows = (
-            RecipeIngredient.objects.filter(
-                recipe__in_carts__user_id=actor.user_id,
+        user = self._require_user(actor.user_id)
+        recipe_ids = list(
+            Recipe.objects.filter(
+                in_carts__user_id=actor.user_id,
             )
-            .values("ingredient__name", "ingredient__measurement_unit")
-            .annotate(total=Sum("amount"))
-            .order_by("ingredient__name")
+            .order_by("pk")
+            .values_list("pk", flat=True)
         )
-        items = [
-            (
-                str(row["ingredient__name"]),
-                str(row["ingredient__measurement_unit"]),
-                int(row["total"]),
+        rows: list[RecipeIngredient] = []
+        if recipe_ids:
+            rows = list(
+                RecipeIngredient.objects.filter(
+                    recipe_id__in=recipe_ids,
+                )
+                .select_related("ingredient")
+                .order_by("pk")
             )
-            for row in rows
-        ]
-        return self._pdf_renderer.render(items)
+        document = ShoppingListDocument(
+            owner_username=user.username,
+            owner_email=user.email,
+            ingredients=_summarize_ingredients(rows),
+            recipes=_cart_recipes(rows),
+        )
+        return self._pdf_renderer.render(document)
 
     # --- internals -----------------------------------------------------------
 

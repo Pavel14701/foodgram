@@ -1,0 +1,132 @@
+{
+  "uzbek-pilaf": {
+    "file": "photos/extra/uzbek-pilaf-2.jpg",
+    "bytes": 224931,
+    "size": [
+      960,
+      723
+    ],
+    "commons_title": "File:Plov with lamb and carrots in ceramic bowl.jpg",
+    "diff_vs_cover": 0.54
+  },
+  "shashlik": {
+    "file": "photos/extra/shashlik-2.jpg",
+    "bytes": 164252,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Shashlik steak, Shashlik Restaurant, Singapore.jpg",
+    "diff_vs_cover": 0.55
+  },
+  "syrniki": {
+    "file": "photos/extra/syrniki-2.jpg",
+    "bytes": 203873,
+    "size": [
+      960,
+      799
+    ],
+    "commons_title": "File:Syrniki with fruits.jpg",
+    "diff_vs_cover": 0.56
+  },
+  "caesar-salad": {
+    "file": "photos/extra/caesar-salad-2.jpg",
+    "bytes": 209032,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Caesar Salad - Purezza 2023-11-22.jpg",
+    "diff_vs_cover": 0.55
+  },
+  "chocolate-fondant": {
+    "file": "photos/extra/chocolate-fondant-2.jpg",
+    "bytes": 107566,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Chocolate lava cake.jpg",
+    "diff_vs_cover": 0.49
+  },
+  "gazpacho": {
+    "file": "photos/extra/gazpacho-2.jpg",
+    "bytes": 190076,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Gazpacho Cazuela Barro.jpg",
+    "diff_vs_cover": 0.33
+  },
+  "borscht": {
+    "file": "photos/extra/borscht-2.jpg",
+    "bytes": 116473,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Borscht.jpg",
+    "diff_vs_cover": 0.59
+  },
+  "olivier-salad": {
+    "file": "photos/extra/olivier-salad-2.jpg",
+    "bytes": 193523,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Mayonnaise salad.jpg",
+    "diff_vs_cover": 0.15
+  },
+  "blini": {
+    "file": "photos/extra/blini-2.jpg",
+    "bytes": 195577,
+    "size": [
+      800,
+      600
+    ],
+    "commons_title": "File:03.03.2008-094.jpg",
+    "diff_vs_cover": 0.45
+  },
+  "pelmeni": {
+    "file": "photos/extra/pelmeni-2.jpg",
+    "bytes": 185709,
+    "size": [
+      960,
+      835
+    ],
+    "commons_title": "File:Pelmeni.jpg",
+    "diff_vs_cover": 0.52
+  },
+  "pizza-margherita": {
+    "file": "photos/extra/pizza-margherita-2.jpg",
+    "bytes": 154951,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Eq it-na pizza-margherita sep2005 sml.jpg",
+    "diff_vs_cover": 0.58
+  },
+  "tiramisu": {
+    "file": "photos/extra/tiramisu-2.jpg",
+    "bytes": 105767,
+    "size": [
+      960,
+      638
+    ],
+    "commons_title": "File:Amiata2009Mauro124.jpg",
+    "diff_vs_cover": 0.61
+  },
+  "vareniki": {
+    "file": "photos/extra/vareniki-2.jpg",
+    "bytes": 222700,
+    "size": [
+      780,
+      494
+    ],
+    "commons_title": "File:Вареники с вишней.jpg",
+    "diff_vs_cover": 0.61
+  }
+}

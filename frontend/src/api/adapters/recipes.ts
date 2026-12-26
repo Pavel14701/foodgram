@@ -4,6 +4,45 @@ import { uploadImage } from "./uploads";
 
 type Schemas = components["schemas"];
 
+/**
+ * Вложение в payload создания/обновления рецепта:
+ * {kind: "image"|"video", upload_key} | {kind: "link", url}.
+ */
+export type RecipeAttachmentInput = Schemas["RecipeAttachmentInput"];
+
+/** Вложение в детальном ответе рецепта; `url` готов для показа. */
+export type RecipeAttachmentOut = Schemas["RecipeAttachmentOut"];
+
+/** Альтернатива в ответе (вариация ингредиента «или то, или то»). */
+export type IngredientAlternativeOut =
+  Schemas["RecipeIngredientAlternativeOut"];
+
+/** Ингредиент в payload: одинаковая `group` (uuid) у 2+ позиций = вариация. */
+export type RecipeIngredientPayload = Schemas["RecipeIngredientInput"];
+
+/** Ингредиент детального ответа (с `alternatives` для вариаций). */
+export type RecipeIngredientDetailOut = Schemas["RecipeIngredientOut"];
+
+/** RecipeOut детального ответа (включая attachments и alternatives). */
+export type RecipeDetailOut = Schemas["RecipeOut"];
+
+/**
+ * object_key из публичного URL хранилища. Контракт хранилища:
+ * public_url = {storage_public_host}/{object_key}, поэтому pathname
+ * (без ведущего слэша) совпадает с object_key — {prefix}/{user_id}/{uuid}.{ext}.
+ * Нужен, чтобы при PATCH отправить неизменённые файловые вложения
+ * повторно через upload_key. URL не распарсился → null.
+ */
+export function uploadKeyFromUrl(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const key = decodeURIComponent(parsed.pathname).replace(/^\/+/, "");
+    return key === "" ? null : key;
+  } catch {
+    return null;
+  }
+}
+
 export interface ListRecipesParams {
   page?: number;
   limit?: number;
@@ -49,7 +88,7 @@ const MAX_PAGE_LIMIT = 100;
 export async function listRecipesAll(
   params: ListRecipesParams = {},
 ): Promise<Schemas["PaginatedRecipeOut"]> {
-  const collected: Schemas["RecipeOut"][] = [];
+  const collected: Schemas["RecipeListOut"][] = [];
 
   // Первая страница — по ней узнаём общий count.
   const first = await listRecipes({
@@ -76,10 +115,8 @@ export async function listRecipesAll(
   };
 }
 
-export async function getRecipe(
-  recipeId: number,
-): Promise<Schemas["RecipeOut"]> {
-  return request<Schemas["RecipeOut"]>(`/api/v1/recipes/${String(recipeId)}/`);
+export async function getRecipe(recipeId: number): Promise<RecipeDetailOut> {
+  return request<RecipeDetailOut>(`/api/v1/recipes/${String(recipeId)}/`);
 }
 
 export type CreateRecipeInput = Omit<
@@ -92,7 +129,7 @@ export type CreateRecipeInput = Omit<
 
 export async function createRecipe(
   input: CreateRecipeInput,
-): Promise<Schemas["RecipeOut"]> {
+): Promise<RecipeDetailOut> {
   const { file, image_key } = input;
   let resolvedKey = image_key;
   if (file !== undefined && resolvedKey === undefined) {
@@ -110,7 +147,8 @@ export async function createRecipe(
     text: input.text,
     ingredients: input.ingredients,
   };
-  return request<Schemas["RecipeOut"]>("/api/v1/recipes/", {
+  if (input.attachments !== undefined) body.attachments = input.attachments;
+  return request<RecipeDetailOut>("/api/v1/recipes/", {
     method: "POST",
     body,
   });
@@ -127,7 +165,7 @@ export type UpdateRecipeInput = Omit<
 export async function updateRecipe(
   recipeId: number,
   input: UpdateRecipeInput,
-): Promise<Schemas["RecipeOut"]> {
+): Promise<RecipeDetailOut> {
   const { file, image_key } = input;
   let resolvedKey = image_key;
   if (file !== undefined) {
@@ -140,14 +178,12 @@ export async function updateRecipe(
   if (input.cooking_time !== undefined) body.cooking_time = input.cooking_time;
   if (input.text !== undefined) body.text = input.text;
   if (input.ingredients !== undefined) body.ingredients = input.ingredients;
+  if (input.attachments !== undefined) body.attachments = input.attachments;
   if (resolvedKey !== undefined) body.image_key = resolvedKey;
-  return request<Schemas["RecipeOut"]>(
-    `/api/v1/recipes/${String(recipeId)}/`,
-    {
-      method: "PATCH",
-      body,
-    },
-  );
+  return request<RecipeDetailOut>(`/api/v1/recipes/${String(recipeId)}/`, {
+    method: "PATCH",
+    body,
+  });
 }
 
 export async function deleteRecipe(recipeId: number): Promise<void> {

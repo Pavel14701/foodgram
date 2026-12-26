@@ -151,7 +151,7 @@ PaginatedRecipeOut:
         object_list:
           type: array
           items:
-            $ref: ./recipes.yaml#/RecipeOut
+            $ref: ./recipes.yaml#/RecipeListOut
           example:
           - id: 7
             name: Оливье классический

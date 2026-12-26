@@ -12,6 +12,7 @@ PresignUploadIn:
       enum:
       - recipe_image
       - avatar
+      - recipe_attachment
       example: recipe_image
     content_type:
       type: string
@@ -20,18 +21,32 @@ PresignUploadIn:
       - image/jpeg
       - image/webp
       - image/gif
+      - image/avif
+      - video/mp4
+      - video/webm
       description: |
         Значение используется как Content-Type при PUT на upload_url (шаг 2
-        presigned-флоу) — должно совпадать, иначе SigV4-подпись не сойдётся.
+        presigned-флоу) — должно совпадать, иначе SigV4-подпись не сойдётся
+        (подпись = точный content_type).
+
+        Допустимые наборы per-purpose (несоответствие → 400,
+        ErrorDetail.loc = ["content_type"]):
+        - recipe_image, avatar: image/png, image/jpeg, image/webp,
+          image/gif, image/avif;
+        - recipe_attachment: image/jpeg, image/png, image/webp,
+          image/avif, video/mp4, video/webm.
+
+        Конвертацию в AVIF делает КЛИЕНТ (фронт): бэкенд просто принимает
+        image/avif как есть.
       example: image/jpeg
     size_bytes:
       type: integer
       minimum: 1
-      maximum: 10485760
+      maximum: 104857600
       description: |
-        Общий максимум 10 MiB. Per-purpose лимиты: avatar ≤ 2 MiB,
-        recipe_image ≤ 10 MiB. При превышении → 400
-        (ErrorDetail.loc = ["size_bytes"]).
+        Per-purpose лимиты: avatar ≤ 2 MiB, recipe_image ≤ 10 MiB,
+        recipe_attachment — изображения ≤ 10 MiB, видео ≤ 100 MiB.
+        При превышении → 400 (ErrorDetail.loc = ["size_bytes"]).
       example: 245760
   examples:
   - purpose: recipe_image
@@ -63,10 +78,12 @@ PresignUploadOut:
     object_key:
       type: string
       minLength: 1
-      pattern: ^(recipes|avatars)/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif)$
+      pattern: ^(recipes|avatars)/[1-9][0-9]*/(attachments/)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif|avif|mp4|webm)$
       description: |
-        {prefix}/{user_id}/{uuid}.{ext}, prefix ∈ {recipes, avatars},
-        user_id ≥ 1. Передаётся в API как image_key / avatar_key.
+        {prefix}/{user_id}/[{attachments}/]{uuid}.{ext}, prefix ∈
+        {recipes, avatars}, user_id ≥ 1. Сегмент attachments/ добавляется
+        для purpose=recipe_attachment. Передаётся в API как image_key /
+        avatar_key / upload_key (вложения рецепта).
       example: recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
     public_url:
       type: string

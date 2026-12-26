@@ -10,6 +10,10 @@
       200 {page: {number: 1, object_list: []}}.
       Невалидный токен → 401 (на любом запросе, не только с фильтрами).
       Без токена → 200, is_favorited/is_in_shopping_cart = false.
+
+      Элементы списка — RecipeListOut: как RecipeOut, но БЕЗ attachments
+      (вложения отдаются только в детальном просмотре). Ingredients в
+      списке отдаются с alternatives.
     operationId: listRecipes
     security:
     - {}
@@ -135,8 +139,19 @@
       проверяет префикс recipes/{user_id}/ (чужой → 403) и делает HeadObject
       (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
 
+      ingredients: строки с одинаковой group (uuid-строка) — взаимозаменяемые
+      альтернативы («или то, или то»); в одной группе ≥ 2 строки (иначе 400),
+      строка без group — обычный ингредиент. В ответе у основной строки
+      группы alternatives = остальные строки той же группы.
+
+      attachments: optional. {kind: image|video, upload_key} (object_key из
+      presign, purpose=recipe_attachment; чужой префикс → 403, нет объекта →
+      400) или {kind: link, url} (схема https). Нарушение условий → 400,
+      ErrorDetail.loc = ["attachments"].
+
       В ответе is_favorited=false, is_in_shopping_cart=false (никто не мог
-      добавить только что созданный рецепт).
+      добавить только что созданный рецепт), attachments — созданные
+      вложения.
     operationId: createRecipe
     security:
     - tokenAuth: []
@@ -246,8 +261,9 @@
     - Recipes
     summary: Рецепт по id
     description: |
-      Полный рецепт. Флаги is_favorited и is_in_shopping_cart зависят от viewer'а
-      при валидном токене; для анонима оба — false.
+      Полный рецепт (в отличие от списка — с attachments). Флаги
+      is_favorited и is_in_shopping_cart зависят от viewer'а при валидном
+      токене; для анонима оба — false.
     operationId: getRecipe
     parameters:
     - $ref: ../parameters.yaml#/RecipeId
@@ -310,6 +326,13 @@
       image_key — optional. Если не передан — картинка не меняется.
       Если передан: проверка префикса recipes/{user_id}/ (чужой → 403) + HeadObject
       (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
+
+      attachments — optional. Если не передан — вложения не меняются; если
+      передан — список заменяется ЦЕЛИКОМ (старые строки удаляются).
+      Условия по kind — как в POST /api/recipes/.
+
+      ingredients — group как в POST /api/recipes/ (взаимозаменяемые
+      альтернативы, ≥ 2 строки в группе).
 
       null-значения в полях запрещены (nullable не указан) — чтобы «очистить»
       поле, просто не включайте его в JSON. Сбросить tags / ingredients в пустой
@@ -394,7 +417,8 @@
     summary: Удалить рецепт
     description: |
       Удаляет рецепт; объект в storage удаляется после коммита транзакции.
-      Только автор → иначе 403.
+      Вложения (строки RecipeAttachment) удаляются каскадом вместе с
+      рецептом; сами объекты storage не чистятся. Только автор → иначе 403.
     operationId: deleteRecipe
     security:
     - tokenAuth: []

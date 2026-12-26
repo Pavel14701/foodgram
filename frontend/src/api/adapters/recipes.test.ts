@@ -35,6 +35,7 @@ const recipe: RecipeOut = {
     avatar: null,
   },
   ingredients: [],
+  attachments: [],
   is_favorited: false,
   is_in_shopping_cart: false,
 };
@@ -123,6 +124,41 @@ describe("recipes adapter", () => {
     expect(options.method).toBe("PATCH");
     expect(options.body["name"]).toBe("Щи");
     expect(options.body["image_key"]).toBe("recipes/1/new.jpg");
+  });
+
+  it("createRecipe и updateRecipe пробрасывают attachments в payload", async () => {
+    requestMock.mockResolvedValue(recipe);
+    await createRecipe({
+      name: "Борщ",
+      text: "Варить",
+      cooking_time: 60,
+      tags: [],
+      ingredients: [{ id: 5, amount: 2 }],
+      image_key: "recipes/1/img.jpg",
+      attachments: [
+        { kind: "image", upload_key: "recipes/1/a.avif" },
+        { kind: "link", url: "https://youtu.be/dQw4w9WgXcQ" },
+      ],
+    });
+    const createCall = requestMock.mock.calls[0] as unknown as [
+      string,
+      { body: Record<string, unknown> },
+    ];
+    expect(createCall[1].body["attachments"]).toEqual([
+      { kind: "image", upload_key: "recipes/1/a.avif" },
+      { kind: "link", url: "https://youtu.be/dQw4w9WgXcQ" },
+    ]);
+
+    await updateRecipe(1, {
+      attachments: [{ kind: "video", upload_key: "recipes/1/clip.mp4" }],
+    });
+    const updateCall = requestMock.mock.calls[1] as unknown as [
+      string,
+      { body: Record<string, unknown> },
+    ];
+    expect(updateCall[1].body["attachments"]).toEqual([
+      { kind: "video", upload_key: "recipes/1/clip.mp4" },
+    ]);
   });
 
   it("downloadShoppingCart возвращает blob и имя файла", async () => {

@@ -164,6 +164,10 @@ class InMemoryStorage:  # noqa: PLR0904
         """Кладёт объект напрямую (имитация PUT по presigned URL)."""
         self._objects[key] = (content, content_type)
 
+    def put_object(self, *, key: str, content_type: str, body: bytes) -> None:
+        """Серверная загрузка (как GarageS3Storage.put_object) — для сидов."""
+        self.put(key=key, content=body, content_type=content_type)
+
     def head_object(self, *, key: str) -> ObjectMeta | None:
         if key not in self._objects:
             return None

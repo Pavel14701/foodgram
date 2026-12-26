@@ -87,3 +87,169 @@ def test_presign_bad_content_type_422_or_400(auth_client: Client) -> None:
         HTTPStatus.BAD_REQUEST,
         HTTPStatus.UNPROCESSABLE_ENTITY,
     )
+
+
+def test_presign_avif_recipe_image_200(
+    auth_client: Client, user: User
+) -> None:
+    """image/avif для recipe_image принимается (конвертация на клиенте)."""
+    response = auth_client.post(
+        "/api/v1/uploads/presign/",
+        data=json.dumps(
+            {
+                "purpose": "recipe_image",
+                "content_type": "image/avif",
+                "size_bytes": SAMPLE_IMAGE_BYTES,
+            },
+        ),
+        content_type="application/json",
+    )
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()["object_key"].endswith(".avif")
+
+
+def test_presign_avif_avatar_200(auth_client: Client, user: User) -> None:
+    """image/avif для avatar принимается."""
+    response = auth_client.post(
+        "/api/v1/uploads/presign/",
+        data=json.dumps(
+            {
+                "purpose": "avatar",
+                "content_type": "image/avif",
+                "size_bytes": SAMPLE_IMAGE_BYTES,
+            },
+        ),
+        content_type="application/json",
+    )
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()["object_key"].startswith(f"avatars/{user.pk}/")
+
+
+def test_presign_attachment_image_200(
+    auth_client: Client,
+    user: User,
+) -> None:
+    """purpose=recipe_attachment (изображение) → ключ с attachments/."""
+    response = auth_client.post(
+        "/api/v1/uploads/presign/",
+        data=json.dumps(
+            {
+                "purpose": "recipe_attachment",
+                "content_type": "image/webp",
+                "size_bytes": SAMPLE_IMAGE_BYTES,
+            },
+        ),
+        content_type="application/json",
+    )
+    assert response.status_code == HTTPStatus.OK
+    body = response.json()
+    assert body["object_key"].startswith(
+        f"recipes/{user.pk}/attachments/",
+    )
+    assert body["object_key"].endswith(".webp")
+    assert body["object_key"] in body["public_url"]
+
+
+def test_presign_attachment_video_100mib_200(
+    auth_client: Client,
+) -> None:
+    """Видео-вложение ровно 100 MiB → 200."""
+    response = auth_client.post(
+        "/api/v1/uploads/presign/",
+        data=json.dumps(
+            {
+                "purpose": "recipe_attachment",
+                "content_type": "video/mp4",
+                "size_bytes": 100 * MIB,
+            },
+        ),
+        content_type="application/json",
+    )
+    assert response.status_code == HTTPStatus.OK
+
+
+def test_presign_attachment_video_over_100mib_400(
+    auth_client: Client,
+) -> None:
+    """Видео-вложение больше 100 MiB → 400 (констрейнт size_bytes)."""
+    response = auth_client.post(
+        "/api/v1/uploads/presign/",
+        data=json.dumps(
+            {
+                "purpose": "recipe_attachment",
+                "content_type": "video/mp4",
+                "size_bytes": 100 * MIB + 1,
+            },
+        ),
+        content_type="application/json",
+    )
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+
+
+def test_presign_attachment_image_over_10mib_400(
+    auth_client: Client,
+) -> None:
+    """Изображение-вложение больше 10 MiB → 400."""
+    response = auth_client.post(
+        "/api/v1/uploads/presign/",
+        data=json.dumps(
+            {
+                "purpose": "recipe_attachment",
+                "content_type": "image/avif",
+                "size_bytes": RECIPE_OVER_LIMIT_BYTES,
+            },
+        ),
+        content_type="application/json",
+    )
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+
+
+def test_presign_attachment_gif_400(auth_client: Client) -> None:
+    """image/gif недопустим для recipe_attachment → 400."""
+    response = auth_client.post(
+        "/api/v1/uploads/presign/",
+        data=json.dumps(
+            {
+                "purpose": "recipe_attachment",
+                "content_type": "image/gif",
+                "size_bytes": SMALL_PAYLOAD_BYTES,
+            },
+        ),
+        content_type="application/json",
+    )
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+    assert response.json()["detail"][0]["loc"] == ["content_type"]
+
+
+def test_presign_video_for_recipe_image_400(auth_client: Client) -> None:
+    """video/mp4 недопустим для recipe_image → 400."""
+    response = auth_client.post(
+        "/api/v1/uploads/presign/",
+        data=json.dumps(
+            {
+                "purpose": "recipe_image",
+                "content_type": "video/mp4",
+                "size_bytes": SMALL_PAYLOAD_BYTES,
+            },
+        ),
+        content_type="application/json",
+    )
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+    assert response.json()["detail"][0]["loc"] == ["content_type"]
+
+
+def test_presign_video_for_avatar_400(auth_client: Client) -> None:
+    """video/webm недопустим для avatar → 400."""
+    response = auth_client.post(
+        "/api/v1/uploads/presign/",
+        data=json.dumps(
+            {
+                "purpose": "avatar",
+                "content_type": "video/webm",
+                "size_bytes": SMALL_PAYLOAD_BYTES,
+            },
+        ),
+        content_type="application/json",
+    )
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+    assert response.json()["detail"][0]["loc"] == ["content_type"]

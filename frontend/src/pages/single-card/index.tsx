@@ -1,4 +1,7 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import rehypeSanitize from "rehype-sanitize";
 import { useContext, useEffect, useState } from "react";
 import type { CSSProperties, ReactElement } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -13,10 +16,12 @@ import {
   LinkComponent,
   Main,
   Notification,
+  RecipeAttachments,
   TagsContainer,
 } from "../../components";
 import { AuthContext, UserContext } from "../../contexts";
 import { api } from "../../api";
+import type { RecipeIngredientDetailOut } from "../../api";
 import type { components } from "../../api/generated/types";
 import { NotFoundError } from "../../api";
 import { getErrorMessage } from "../../configs/errors";
@@ -28,17 +33,17 @@ import {
   STALE,
 } from "../../di/query-cache";
 import { queryClient } from "../../di/QueryProvider";
+import { formatIngredientVariants } from "../../utils/ingredients";
 import DefaultImage from "../../images/userpic-icon.jpg";
 import styles from "./single-card.module.scss";
 
-type RecipeIngredientOut = components["schemas"]["RecipeIngredientOut"];
 /** add* возвращают RecipeOut, remove* — 204 без тела. */
 type RecipeOutLike = components["schemas"]["RecipeOut"] | undefined;
 
 function Ingredients({
   ingredients,
 }: {
-  ingredients: RecipeIngredientOut[];
+  ingredients: RecipeIngredientDetailOut[];
 }): ReactElement | null {
   if (ingredients.length === 0) {
     return null;
@@ -47,19 +52,29 @@ function Ingredients({
     <div className={styles.ingredients}>
       <h3 className={styles.ingredients__title}>Ингредиенты:</h3>
       <ul className={styles.ingredients__list}>
-        {ingredients.map(({ name, amount, measurement_unit }) => (
-          <li
-            key={`${name}${String(amount)}${measurement_unit}`}
-            className={styles["ingredients__list-item"]}
-          >
-            {name} - {amount} {measurement_unit}
-          </li>
-        ))}
+        {ingredients.map((ingredient) => {
+          const hasAlternatives = ingredient.alternatives.length > 0;
+          return (
+            <li
+              key={`${String(ingredient.id)}${String(ingredient.amount)}${ingredient.measurement_unit}`}
+              className={styles["ingredients__list-item"]}
+            >
+              {hasAlternatives
+                ? formatIngredientVariants(ingredient)
+                : `${ingredient.name} - ${String(ingredient.amount)} ${ingredient.measurement_unit}`}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
 }
 
+/**
+ * Описание рецепта. Текст рецепта — CommonMark (Markdown), поэтому рендерим
+ * его через react-markdown + remark-gfm (таблицы, зачёркивания, чек-листы).
+ * HTML в исходнике нейтрализуется rehype-sanitize (схема по умолчанию).
+ */
 function Description({
   description,
 }: {
@@ -71,7 +86,15 @@ function Description({
   return (
     <div className={styles.description}>
       <h3 className={styles.description__title}>Описание</h3>
-      <div className={styles.description__content}>{description}</div>
+      {/* react-markdown v10 не принимает className — оборачиваем в .recipeText */}
+      <div className={styles.recipeText}>
+        <ReactMarkdown
+          remarkPlugins={[remarkGfm]}
+          rehypePlugins={[rehypeSanitize]}
+        >
+          {description}
+        </ReactMarkdown>
+      </div>
     </div>
   );
 }
@@ -372,6 +395,7 @@ export function SingleCard({ updateOrders }: SingleCardProps): ReactElement {
             </div>
             <Ingredients ingredients={ingredients} />
             <Description description={text} />
+            <RecipeAttachments attachments={recipe.attachments} />
           </div>
         </div>
         {mutationError !== "" && <ErrorText>{mutationError}</ErrorText>}

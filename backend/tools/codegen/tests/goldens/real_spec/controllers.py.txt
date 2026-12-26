@@ -21,8 +21,10 @@ from api.generated.contracts import (
     CartServicePort,
     CatalogServicePort,
     ChangePasswordCommand,
+    CreateIngredientCommand,
     CreatePresignedUploadCommand,
     CreateRecipeCommand,
+    CreateTagCommand,
     DeleteRecipeCommand,
     GetRecipeCommand,
     GetRecipeLinkCommand,
@@ -46,6 +48,7 @@ from api.generated.contracts import (
 from api.generated.runtime import RUNTIME
 from api.generated.schemas import (
     AvatarIn,
+    IngredientCreateIn,
     IngredientOut,
     LinkOut,
     LoginIn,
@@ -53,9 +56,11 @@ from api.generated.schemas import (
     PresignUploadIn,
     PresignUploadOut,
     RecipeCreateIn,
+    RecipeListOut,
     RecipeOut,
     RecipeUpdateIn,
     ResetPasswordIn,
+    TagCreateIn,
     TagOut,
     TokenLoginOut,
     UserCreateIn,
@@ -541,7 +546,7 @@ class ListRecipesController(Controller[MsgspecSerializer]):
     )
     def get(
         self, parsed_query: Query[ListRecipesQuery]
-    ) -> Paginated[RecipeOut]:
+    ) -> Paginated[RecipeListOut]:
         return RUNTIME.resolve(RecipesServicePort).list_recipes(
             actor=RUNTIME.build_anon_actor(self.request),
             command=ListRecipesCommand(
@@ -575,6 +580,7 @@ class ListRecipesController(Controller[MsgspecSerializer]):
                 cooking_time=parsed_body.cooking_time,
                 text=parsed_body.text,
                 ingredients=parsed_body.ingredients,
+                attachments=to_missing(parsed_body.attachments),
             ),
         )
 
@@ -652,6 +658,7 @@ class GetRecipeController(Controller[MsgspecSerializer]):
                 cooking_time=to_missing(parsed_body.cooking_time),
                 text=to_missing(parsed_body.text),
                 ingredients=to_missing(parsed_body.ingredients),
+                attachments=to_missing(parsed_body.attachments),
                 recipe_id=parsed_path.recipe_id,
             ),
         )
@@ -786,7 +793,7 @@ class AddToShoppingCartController(Controller[MsgspecSerializer]):
 
 @final
 class SearchIngredientsController(Controller[MsgspecSerializer]):
-    """Операции: "searchIngredients"."""
+    """Операции: "searchIngredients", "createIngredient"."""
 
     @modify(
         operation_id="searchIngredients",
@@ -809,10 +816,29 @@ class SearchIngredientsController(Controller[MsgspecSerializer]):
             ),
         )
 
+    @modify(
+        operation_id="createIngredient",
+        tags=["Ingredients"],
+        auth=[token_auth_required],
+        status_code=HTTPStatus.CREATED,
+        extra_responses=[
+            ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
+            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+        ],
+    )
+    def post(self, parsed_body: Body[IngredientCreateIn]) -> IngredientOut:
+        return RUNTIME.resolve(CatalogServicePort).create_ingredient(
+            actor=RUNTIME.build_auth_actor(self.request),
+            command=CreateIngredientCommand(
+                name=parsed_body.name,
+                measurement_unit=parsed_body.measurement_unit,
+            ),
+        )
+
 
 @final
 class ListTagsController(Controller[MsgspecSerializer]):
-    """Операции: "listTags"."""
+    """Операции: "listTags", "createTag"."""
 
     @modify(
         operation_id="listTags",
@@ -823,3 +849,21 @@ class ListTagsController(Controller[MsgspecSerializer]):
     )
     def get(self) -> list[TagOut]:
         return RUNTIME.resolve(CatalogServicePort).list_tags()
+
+    @modify(
+        operation_id="createTag",
+        tags=["Tags"],
+        auth=[token_auth_required],
+        status_code=HTTPStatus.CREATED,
+        extra_responses=[
+            ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
+            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+        ],
+    )
+    def post(self, parsed_body: Body[TagCreateIn]) -> TagOut:
+        return RUNTIME.resolve(CatalogServicePort).create_tag(
+            actor=RUNTIME.build_auth_actor(self.request),
+            command=CreateTagCommand(
+                name=parsed_body.name,
+            ),
+        )

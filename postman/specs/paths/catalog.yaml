@@ -42,6 +42,47 @@
         $ref: ../responses.yaml#/BadRequest
       '422':
         $ref: ../responses.yaml#/UnprocessableEntity
+  post:
+    tags:
+    - Ingredients
+    summary: Создать ингредиент (get-or-create)
+    description: |
+      Только для авторизованных. Get-or-create: если ингредиент с таким
+      именем уже существует (сравнение case-insensitive) — возвращается
+      СУЩЕСТВУЮЩИЙ (201), иначе создаётся новый (created_by = автор
+      запроса). Инвалидация кэша поиска ингредиентов — на бэке.
+    operationId: createIngredient
+    security:
+    - tokenAuth: []
+    requestBody:
+      description: Тело запроса для создания ингредиента.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/recipes.yaml#/IngredientCreateIn
+          example:
+            name: Капуста белокочанная
+            measurement_unit: кг
+    responses:
+      '201':
+        description: |
+          Ингредиент создан (или уже существовал — get-or-create, тело
+          то же).
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/recipes.yaml#/IngredientOut
+            example:
+              id: 104
+              name: Капуста белокочанная
+              measurement_unit: кг
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
 /api/v1/tags/:
   get:
     tags:
@@ -70,5 +111,48 @@
             - id: 3
               name: Ужин
               slug: dinner
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+  post:
+    tags:
+    - Tags
+    summary: Создать тег (get-or-create)
+    description: |
+      Только для авторизованных. Get-or-create: если тег с таким name уже
+      существует (сравнение case-insensitive) — возвращается СУЩЕСТВУЮЩИЙ
+      (201), иначе создаётся новый. slug генерирует бэкенд: транслит имени
+      (латиница, строчные, дефисы вместо пробелов); пустой результат или
+      коллизия с существующим slug — суффикс из uuid4.hex[:8]. Фронт
+      создаёт тег и подставляет полученный slug в payload рецепта
+      (POST/PATCH /api/recipes/, tags: [...slug]) — контракт рецептов не
+      меняется.
+    operationId: createTag
+    security:
+    - tokenAuth: []
+    requestBody:
+      description: Тело запроса для создания тега.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/recipes.yaml#/TagCreateIn
+          example:
+            name: Завтраки на скорую руку
+    responses:
+      '201':
+        description: |
+          Тег создан (или уже существовал — get-or-create, тело то же).
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/recipes.yaml#/TagOut
+            example:
+              id: 6
+              name: Завтраки на скорую руку
+              slug: zavtraki-na-skoruyu-ruku
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
       '422':
         $ref: ../responses.yaml#/UnprocessableEntity

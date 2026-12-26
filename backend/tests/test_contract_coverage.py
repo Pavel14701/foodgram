@@ -7,6 +7,12 @@ from unittest.mock import patch
 from django.test import Client
 
 from foodgram.infra.pdf import FpdfShoppingListRenderer
+from foodgram.infra.ports import (
+    IngredientAmount,
+    ShoppingListDocument,
+    ShoppingListIngredient,
+    ShoppingListRecipe,
+)
 from foodgram.infra.storage import InMemoryStorage
 from foodgram.models import User
 from recipes.models import (
@@ -21,6 +27,8 @@ UPDATED_COOKING_TIME = 45
 SUBSCRIPTIONS_TOTAL_AUTHORS = 2
 SUBSCRIPTIONS_PAGE_LIMIT = 1
 SUBSCRIPTIONS_RECIPES_LIMIT = 1
+RECIPE_COOKING_TIME = 20
+RECIPE_INGREDIENT_AMOUNT = 200
 SECOND_RECIPE_COOKING_TIME = 30
 SECOND_RECIPE_FLOUR_AMOUNT = 150
 EXPECTED_TOTAL_FLOUR_AMOUNT = 350
@@ -208,5 +216,41 @@ def test_download_shopping_cart_sums_duplicate_ingredients(
     assert response["Content-Type"] == "application/pdf"
     assert response.content.startswith(b"%PDF-")
     render_spy.assert_called_once()
-    rendered_items = render_spy.call_args.args[1]
-    assert rendered_items == [("Мука", "г", EXPECTED_TOTAL_FLOUR_AMOUNT)]
+    rendered_document = render_spy.call_args.args[1]
+    assert rendered_document == ShoppingListDocument(
+        owner_username="u",
+        owner_email="u@example.com",
+        ingredients=(
+            ShoppingListIngredient(
+                name="Мука",
+                unit="г",
+                amount=EXPECTED_TOTAL_FLOUR_AMOUNT,
+            ),
+        ),
+        recipes=(
+            ShoppingListRecipe(
+                name="Блины",
+                author="u",
+                cooking_time=RECIPE_COOKING_TIME,
+                ingredients=(
+                    IngredientAmount(
+                        name="Мука",
+                        unit="г",
+                        amount=RECIPE_INGREDIENT_AMOUNT,
+                    ),
+                ),
+            ),
+            ShoppingListRecipe(
+                name="Оладьи",
+                author="u",
+                cooking_time=SECOND_RECIPE_COOKING_TIME,
+                ingredients=(
+                    IngredientAmount(
+                        name="Мука",
+                        unit="г",
+                        amount=SECOND_RECIPE_FLOUR_AMOUNT,
+                    ),
+                ),
+            ),
+        ),
+    )
