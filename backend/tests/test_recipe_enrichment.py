@@ -85,7 +85,7 @@ def test_create_with_group_returns_alternatives(
     user: User,
     tag: Tag,
 ) -> None:
-    """Группа из 2 строк: у обеих Alternatives — остальные строки группы."""
+    """Группа отдаётся одной строкой: primary с alternatives в ней."""
     milk = Ingredient.objects.create(name="Молоко", measurement_unit="мл")
     kefir = Ingredient.objects.create(name="Кефир", measurement_unit="мл")
     flour = Ingredient.objects.create(name="Мука", measurement_unit="г")
@@ -112,6 +112,11 @@ def test_create_with_group_returns_alternatives(
     )
     assert response.status_code == HTTPStatus.CREATED
     rows = response.json()["ingredients"]
+    rows_total = 2  # мука и primary группы (молоко)
+    # кефир — только в alternatives молока, отдельной строкой НЕ отдаётся
+    # в alternatives молока, отдельной строкой НЕ отдаётся
+    assert len(rows) == rows_total
+    assert rows[0]["id"] == flour.pk
     assert rows[0]["alternatives"] == []
     assert rows[1]["id"] == milk.pk
     assert rows[1]["alternatives"] == [
@@ -120,14 +125,6 @@ def test_create_with_group_returns_alternatives(
             "name": "Кефир",
             "measurement_unit": "мл",
             "amount": ALTERNATIVE_AMOUNT,
-        },
-    ]
-    assert rows[2]["alternatives"] == [
-        {
-            "id": milk.pk,
-            "name": "Молоко",
-            "measurement_unit": "мл",
-            "amount": SAMPLE_AMOUNT,
         },
     ]
 

@@ -109,9 +109,8 @@ def recipe_ingredient_outs(
 ) -> list[RecipeIngredientOut]:
     """Строки состава с alternatives (группы RecipeIngredient.group).
 
-    Основная/альтернативные строки различаются порядком по pk: первая
-    строка группы — основная, остальные отдаются в alternatives у КАЖДОЙ
-    строки группы. Строки без group — обычные (alternatives: []).
+    Группа отдаётся ОДНОЙ строкой: первая по pk — основная, остальные —
+    в её alternatives. Строки без group — обычные (alternatives: []).
     """
     links = sorted(
         recipe_ingredient_links(recipe).all(), key=lambda link: link.pk
@@ -125,6 +124,10 @@ def recipe_ingredient_outs(
         group_rows = (
             rows_by_group.get(link.group, []) if link.group is not None else []
         )
+        if group_rows and group_rows[0].pk != link.pk:
+            # не первичная строка группы — уже показана в alternatives
+            continue
+        alternatives = group_rows[1:] if group_rows else []
         outs.append(
             RecipeIngredientOut(
                 id=link.ingredient.pk,
@@ -133,8 +136,7 @@ def recipe_ingredient_outs(
                 amount=link.amount,
                 alternatives=[
                     recipe_ingredient_alternative_out(row)
-                    for row in group_rows
-                    if row.pk != link.pk
+                    for row in alternatives
                 ],
             ),
         )

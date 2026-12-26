@@ -525,6 +525,9 @@ class RecipesService:
                     rows_by_group,
                 )
                 for ingredient, amount, group in ingredients
+                # группу отдаём одной строкой — только первичную по pk
+                if group is None
+                or rows_by_group[group][0][0].pk == ingredient.pk
             ],
             attachments=self._attachment_outs(attachments),
             is_favorited=False,
