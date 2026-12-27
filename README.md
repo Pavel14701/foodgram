@@ -176,7 +176,9 @@ frontend/    SPA: pages, components, слой данных di, API-адапте�
 infra/       прод-стек: nginx + SPA, gunicorn, PostgreSQL, Redis, Garage,
              storage-proxy, celery-worker (AVIF), mail-worker (письма)
 docs/        документация проекта (архитектура, бэкенд, фронтенд, CI, тесты)
-data/        демо-справочник ингредиентов для seed_demo
+data/        демо-данные: справочник ингредиентов для seed_demo, рецепты
+             лонгридов и их фотографии для seed_recipes (папка photos/
+             не входит в архив GitHub, см. .gitattributes)
 ```
 
 ## Быстрый старт (прод-стек)
