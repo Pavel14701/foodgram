@@ -1,30 +1,39 @@
-import { screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { components } from "../../api/generated/types";
+import { AuthContext } from "../../contexts";
+import { queryKeys } from "../../di/query-cache";
+import { queryClient } from "../../di/QueryProvider";
 import { renderWithQuery } from "../../test/query-test";
 
 const getRecipeMock = vi.fn();
 
 // Страница импортирует barrel components, который тянет тяжёлый
-// RecipeForm — тесту страницы он не нужен, стабим точку экспорта.
+// RecipeForm: тесту страницы он не нужен, стабим точку экспорта.
 vi.mock("../../components/recipe-form", () => ({
   RecipeForm: () => null,
 }));
 
 vi.mock("../../api", () => ({
-  // configs/errors делает instanceof ApiError — стаб нужен в моке
+  // configs/errors делает instanceof ApiError: стаб нужен в моке
   ApiError: class ApiError extends Error {},
   NotFoundError: class NotFoundError extends Error {},
   api: {
     recipes: {
       getRecipe: (...args: unknown[]) => getRecipeMock(...args),
       getRecipeLink: vi.fn().mockResolvedValue({ link: "https://x.y/r" }),
+      addFavorite: vi.fn().mockResolvedValue(undefined),
+      removeFavorite: vi.fn().mockResolvedValue(undefined),
+      addToShoppingCart: vi.fn().mockResolvedValue(undefined),
+      removeFromShoppingCart: vi.fn().mockResolvedValue(undefined),
     },
   },
 }));
 
 const { SingleCard } = await import("./index");
+const { SingleCardView } = await import("./single-card-view");
 
 type RecipeOut = components["schemas"]["RecipeOut"];
 
@@ -65,17 +74,19 @@ const recipe: RecipeOut = {
   is_in_shopping_cart: false,
 };
 
-/** Роут с реальным :id — страница читает его через useParams. */
-function renderCard(): void {
+/** Роут с реальным :id: страница читает его через useParams. */
+function renderCard(authContext: boolean | null = null): void {
   renderWithQuery(
     <MemoryRouter initialEntries={["/recipes/42"]}>
-      <Routes>
-        <Route
-          path="/recipes/:id"
-          element={<SingleCard updateOrders={() => undefined} />}
-        />
-        <Route path="*" element={<p>не найдено</p>} />
-      </Routes>
+      <AuthContext.Provider value={authContext}>
+        <Routes>
+          <Route
+            path="/recipes/:id"
+            element={<SingleCard updateOrders={() => undefined} />}
+          />
+          <Route path="*" element={<p>не найдено</p>} />
+        </Routes>
+      </AuthContext.Provider>
     </MemoryRouter>,
   );
 }
@@ -111,7 +122,7 @@ describe("SingleCard: раскладка шапки и контент-блоко
     expect(tags?.textContent).toContain("Обед");
   });
 
-  it("контент-блоки — отдельная полноширинная секция ПОД шапкой, не внутри мета-колонки", async () => {
+  it("контент-блоки: отдельная полноширинная секция под шапкой, не внутри мета-колонки", async () => {
     renderCard();
     await screen.findByRole("heading", { level: 1 });
     // Контент блока отрендерился
@@ -122,7 +133,7 @@ describe("SingleCard: раскладка шапки и контент-блоко
     expect(blocksSection).not.toBeNull();
     const header = queryByClassSuffix("single-card__header");
     const metaColumn = header?.querySelector('[class*="single-card__info"]');
-    // Секция блоков — не внутри мета-колонки правой колонки шапки
+    // Секция блоков: не внутри мета-колонки правой колонки шапки
     expect(metaColumn?.contains(blocksSection ?? null)).toBe(false);
     // И не внутри самой шапки: полноценный сосед ниже
     expect(header?.contains(blocksSection ?? null)).toBe(false);
@@ -137,5 +148,158 @@ describe("SingleCard: раскладка шапки и контент-блоко
     expect(
       blocksSection?.querySelectorAll('img[alt="Фото рецепта"]'),
     ).toHaveLength(1);
+  });
+});
+
+describe("SingleCardView: предпросмотр повторяет разметку страницы", () => {
+  const actions = {
+    onCopyLink: () => undefined,
+    showFavorite: true,
+    isFavorited: false,
+    onToggleFavorite: () => undefined,
+    showCart: true,
+    isInShoppingCart: false,
+    onToggleCart: () => undefined,
+    showSubscribe: true,
+    isSubscribed: false,
+    onToggleSubscribe: () => undefined,
+    editHref: "/recipes/42/edit",
+  };
+
+  /** Один и тот же рецепт в двух режимах одного компонента. */
+  function renderView(mode: "page" | "preview"): HTMLElement {
+    const { container } = render(
+      <MemoryRouter>
+        <SingleCardView
+          mode={mode}
+          image="https://example.com/kotlety.jpg"
+          name="Котлеты по-домашнему"
+          author={{ id: 7, name: "Иван Поваров", avatar: null }}
+          tags={[{ id: 3, name: "Обед" }]}
+          cookingTime={45}
+          ingredientLines={["Фарш - 500 г"]}
+          blocks={[
+            {
+              key: "block-1",
+              kind: "text",
+              text: "## Шаг 1\n\nЖарить",
+              url: "",
+              galleryUrls: [],
+              layout: "normal",
+            },
+          ]}
+          {...(mode === "page" ? { actions } : {})}
+        />
+      </MemoryRouter>,
+    );
+    return container;
+  }
+
+  it("шапка, H1, обложка, блоки и ингредиенты: те же классы, что на странице", () => {
+    const page = renderView("page");
+    const preview = renderView("preview");
+    for (const suffix of [
+      "single-card__header",
+      "single-card__title",
+      "single-card__image",
+      "single-card__blocks",
+      "ingredients__list",
+    ]) {
+      const pageClass =
+        page.querySelector(`[class*="${suffix}"]`)?.className ?? "";
+      const previewClass =
+        preview.querySelector(`[class*="${suffix}"]`)?.className ?? "";
+      expect(pageClass).not.toBe("");
+      expect(previewClass).toBe(pageClass);
+    }
+    // Текст-блок рендерится внутри того же контейнера блоков
+    const previewBlocks = preview.querySelector(
+      '[class*="single-card__blocks"]',
+    );
+    expect(previewBlocks?.textContent).toContain("Шаг 1");
+  });
+
+  it("в превью нет мутаций: без кнопок, автор: не ссылка; на странице: ссылка", () => {
+    const preview = renderView("preview");
+    expect(
+      preview.querySelector('[class*="single-card__buttons"]'),
+    ).toBeNull();
+    expect(preview.querySelector('[class*="btnsBox"]')).toBeNull();
+    expect(preview.textContent).not.toContain("Добавить в покупки");
+    expect(preview.textContent).not.toContain("Редактировать рецепт");
+    expect(
+      preview.querySelector('[class*="single-card__link"]')?.tagName,
+    ).toBe("SPAN");
+    // На странице автор остаётся ссылкой на профиль
+    const page = renderView("page");
+    expect(page.querySelector('[class*="single-card__link"]')?.tagName).toBe(
+      "A",
+    );
+  });
+});
+
+describe("SingleCard: инвалидация зависимых запросов после мутаций флажков", () => {
+  const favoriteListKey = queryKeys.recipes({ page: 1, is_favorited: 1 });
+  const plainListKey = queryKeys.recipes({ page: 1 });
+  const emptyList = { count: 0, page: { object_list: [] } };
+
+  beforeEach(() => {
+    getRecipeMock.mockReset().mockResolvedValue(recipe);
+    // Мутации патчат и инвалидируют singleton из di/QueryProvider, а рендер
+    // идёт на свежем клиенте renderWithQuery: состояние кэша проверяем
+    // на singleton (см. регрессию "/cart пуст, пока не перезагрузишь").
+    queryClient.clear();
+  });
+
+  it("«Добавить в покупки»: корзина и список избранного невалидированы, обычный список: нет", async () => {
+    queryClient.setQueryData(queryKeys.cart(), emptyList);
+    queryClient.setQueryData(favoriteListKey, emptyList);
+    queryClient.setQueryData(plainListKey, {
+      count: 1,
+      page: { object_list: [recipe] },
+    });
+
+    renderCard(true);
+    await screen.findByRole("heading", { level: 1 });
+    await userEvent.click(screen.getByText("Добавить в покупки"));
+
+    await waitFor(() => {
+      expect(queryClient.getQueryState(queryKeys.cart())?.isInvalidated).toBe(
+        true,
+      );
+    });
+    expect(queryClient.getQueryState(favoriteListKey)?.isInvalidated).toBe(
+      true,
+    );
+    expect(queryClient.getQueryState(plainListKey)?.isInvalidated).toBe(false);
+  });
+
+  it("«В избранное»: список избранного невалидирован, корзина и обычный список: нет", async () => {
+    queryClient.setQueryData(queryKeys.cart(), emptyList);
+    queryClient.setQueryData(favoriteListKey, emptyList);
+    queryClient.setQueryData(plainListKey, {
+      count: 1,
+      page: { object_list: [recipe] },
+    });
+
+    renderCard(true);
+    await screen.findByRole("heading", { level: 1 });
+    const likeButton = document.querySelector(
+      '[data-tooltip-content="Добавить в избранное"]',
+    );
+    if (!(likeButton instanceof HTMLElement)) {
+      throw new Error("не найдена кнопка «в избранное»");
+    }
+    await userEvent.click(likeButton);
+
+    await waitFor(() => {
+      expect(queryClient.getQueryState(favoriteListKey)?.isInvalidated).toBe(
+        true,
+      );
+    });
+    expect(queryClient.getQueryState(queryKeys.cart())?.isInvalidated).toBe(
+      false,
+    );
+    expect(queryClient.getQueryState(plainListKey)?.isInvalidated).toBe(false);
   });
 });

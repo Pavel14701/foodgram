@@ -1,9 +1,9 @@
-"""Спека → операции: url/method/auth/params/returns/errors + вызов сервиса.
+"""Спека -> операции: url/method/auth/params/returns/errors + вызов сервиса.
 
-Уровень «что генерировать» — чистые данные без строк кода. Из
+Уровень "что генерировать" - чистые данные без строк кода. Из
 фреймворк-специфики здесь только django_url (конвертеры путей) и правило
-«422 пропускается, его добавляет сам DMR». Если метод snake_case(operationId)
-уже есть в services/, используется его ServiceMethod; если ещё не написан —
+"422 пропускается, его добавляет сам DMR". Если метод snake_case(operationId)
+уже есть в services/, используется его ServiceMethod; если ещё не написан -
 сигнатура выводится напрямую из спеки (tags[0] + security + params/body).
 """
 
@@ -54,6 +54,51 @@ def _extract_content_disposition(
     header = resolve_ref(spec, raw_header)
     value = header.get("example") or header.get("description")
     return str(value) if isinstance(value, str) and value else None
+
+
+def _declared_response_headers(
+    spec: dict[str, Any],
+    response_obj: dict[str, Any],
+) -> dict[str, dict[str, Any]]:
+    """Заголовки одного ответа спеки: {имя: {description, example}}.
+
+    ``$ref``-заголовки резолвятся (спека модульная); ``example`` читается
+    с уровня заголовка или из его ``schema`` - так описан WWW-Authenticate.
+    """
+    declared: dict[str, dict[str, Any]] = {}
+    for name, raw_header in response_obj.get("headers", {}).items():
+        header = resolve_ref(spec, raw_header)
+        example: Any = header.get("example")
+        if example is None:
+            schema: dict[str, Any] = header.get("schema") or {}
+            example = schema.get("example")
+        declared[name] = {
+            "description": header.get("description"),
+            "example": example,
+        }
+    return declared
+
+
+def _error_headers(
+    spec: dict[str, Any],
+    op: dict[str, Any],
+) -> dict[int, dict[str, dict[str, Any]]]:
+    """Заголовки ошибочных ответов из спеки (4xx, кроме 422).
+
+    Контроллер описывает их HeaderSpec'ами в ResponseSpec - иначе
+    реальные заголовки фреймворка (WWW-Authenticate на 401 от TokenAuth)
+    валидатор ответов считает "лишними" и в dev (validate_responses)
+    вместо 401 уходит 422 "extra real undescribed headers".
+    """
+    by_status: dict[int, dict[str, dict[str, Any]]] = {}
+    for code, raw_response in op["responses"].items():
+        if not code.startswith("4") or code == "422":
+            continue
+        response_obj = resolve_ref(spec, raw_response)
+        declared = _declared_response_headers(spec, response_obj)
+        if declared:
+            by_status[int(code)] = declared
+    return by_status
 
 
 def _synthesize_service_method(
@@ -144,6 +189,7 @@ def derive_operations(
                 for code in op["responses"]
                 if code.startswith("4") and code != "422"
             ),
+            "error_headers": _error_headers(spec, op),
             "service": info.service,
             "service_module": info.module,
             "service_method": service_method,
@@ -154,7 +200,7 @@ def derive_operations(
 
 
 def _success_status(op: dict[str, Any], op_id: str) -> str:
-    """Единственный 2xx-статус операции; ни одного или несколько — ошибка."""
+    """Единственный 2xx-статус операции; ни одного или несколько - ошибка."""
     successes = [
         str(code) for code in op["responses"] if str(code).startswith("2")
     ]
@@ -185,7 +231,7 @@ def django_url(
     spec_path: str,
     path_params: list[dict[str, Any]],
 ) -> str:
-    """Спековый путь → Django: /api/x/{id}/ → api/x/<int:id>/."""
+    """Спековый путь -> Django: /api/x/{id}/ -> api/x/<int:id>/."""
     url = spec_path.removeprefix("/")
     for parameter in path_params:
         json_type = resolve_ref(spec, parameter["schema"]).get("type")

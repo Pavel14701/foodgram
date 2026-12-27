@@ -5,6 +5,7 @@ import { useNavigate, useParams } from "react-router";
 import cn from "classnames";
 import { api } from "../../api";
 import { NotFoundError } from "../../api";
+import type { components } from "../../api/generated/types";
 import { getErrorMessage } from "../../configs/errors";
 import {
   applySubscriptionChange,
@@ -14,6 +15,7 @@ import {
 import { queryClient } from "../../di/QueryProvider";
 import {
   Button,
+  EmailSettings,
   ErrorText,
   Icons,
   RecipesList,
@@ -23,12 +25,18 @@ import { AuthContext, UserContext } from "../../contexts";
 import DefaultImage from "../../images/userpic-icon.jpg";
 import styles from "../pages.module.scss";
 
+type UserPrivateOut = components["schemas"]["UserPrivateOut"];
+
 export interface UserProps {
   updateOrders: (add: boolean) => void;
   loggedIn?: boolean | null | undefined;
+  onProfileUpdate?: ((patch: Partial<UserPrivateOut>) => void) | undefined;
 }
 
-export function User({ updateOrders }: UserProps): ReactElement {
+export function User({
+  updateOrders,
+  onProfileUpdate,
+}: UserProps): ReactElement {
   const { id } = useParams();
   const navigate = useNavigate();
   const userContext = useContext(UserContext);
@@ -87,21 +95,34 @@ export function User({ updateOrders }: UserProps): ReactElement {
         />
       </div>
 
-      {userContext.id !== user?.id && authContext && (
-        <Button
-          className={cn(styles.buttonSubscribe, {
-            [styles.buttonSubscribeActive]: subscribed,
-          })}
-          modifier={subscribed ? "style_dark" : "style_light"}
-          clickHandler={() => {
-            subscribeMutation.mutate(!subscribed);
-          }}
-        >
-          <Icons.AddUser />{" "}
-          {subscribed ? "Отписаться от автора" : "Подписаться на автора"}
-        </Button>
-      )}
+      {/* Кнопка только когда профиль и текущий юзер известны: пока
+          user === null, свой профиль мелькал "Подписаться на автора". */}
+      {authContext &&
+        user !== null &&
+        userContext.id !== undefined &&
+        userContext.id !== user.id && (
+          <Button
+            className={cn(styles.buttonSubscribe, {
+              [styles.buttonSubscribeActive]: subscribed,
+            })}
+            modifier={subscribed ? "style_dark" : "style_light"}
+            clickHandler={() => {
+              subscribeMutation.mutate(!subscribed);
+            }}
+          >
+            <Icons.AddUser />{" "}
+            {subscribed ? "Отписаться от автора" : "Подписаться на автора"}
+          </Button>
+        )}
       {mutationError !== "" && <ErrorText>{mutationError}</ErrorText>}
+      {/* Личный кабинет (свой профиль): статус почты, повторное письмо,
+          переключатель рассылок. На чужом профиле блока нет. */}
+      {authContext &&
+        user !== null &&
+        userContext.id !== undefined &&
+        userContext.id === user.id && (
+          <EmailSettings onProfileUpdate={onProfileUpdate} />
+        )}
     </div>
   );
 

@@ -1,0 +1,26 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/tags/'
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "name": "Завтраки на скорую руку"
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 6,
+        "name": "Завтраки на скорую руку",
+        "slug": "zavtraki-na-skoruyu-ruku"
+      }
+order: 1000

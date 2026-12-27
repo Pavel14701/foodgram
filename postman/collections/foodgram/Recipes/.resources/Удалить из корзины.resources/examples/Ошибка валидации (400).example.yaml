@@ -1,0 +1,26 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/recipes/{{recipeId}}/shopping_cart/'
+  method: DELETE
+  headers:
+    Accept: application/json
+response:
+  statusCode: 400
+  statusText: Bad Request
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "size_bytes exceeds the per-purpose limit",
+            "type": "value_error",
+            "loc": [
+              "size_bytes"
+            ]
+          }
+        ]
+      }
+order: 2000

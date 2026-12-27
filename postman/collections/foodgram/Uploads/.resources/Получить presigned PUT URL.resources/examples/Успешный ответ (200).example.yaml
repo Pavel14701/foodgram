@@ -1,0 +1,29 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/uploads/presign/'
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "purpose": "recipe_image",
+        "content_type": "image/jpeg",
+        "size_bytes": 245760
+      }
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "upload_url": "https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=foodgram%2F20261224%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261224T120000Z&X-Amz-Expires=300&X-Amz-SignedHeaders=content-type%3Bhost&X-Amz-Signature=5f3eb8d1c2a49b067e8d1f0a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e",
+        "object_key": "recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg",
+        "public_url": "https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg",
+        "expires_in": 300
+      }
+order: 1000

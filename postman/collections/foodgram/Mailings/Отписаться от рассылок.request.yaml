@@ -1,0 +1,33 @@
+$kind: http-request
+description: |-
+  Отключает массовые рассылки (новый рецепт автора, newsletter,
+  дайджест) для владельца токена из ссылки письма
+  ({BASE_URL}/unsubscribe?token=...). Токен подписан без срока
+  жизни; ответ всегда 204, в том числе для мусорного или
+  поддельного токена (валидность не раскрывается). Транзакционные
+  письма (подтверждение email, сброс пароля) отписка не отменяет.
+  Вернуть рассылки можно запросом PATCH /api/v1/users/me/
+  (mailouts_enabled=true).
+url: '{{baseUrl}}/api/v1/mailings/unsubscribe/'
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "token": "1ZyXwVuTsRqPoNmLkJiHgFeDcBa-0123456789abcdef"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Отписаться от рассылок: статус 204", function () {
+          pm.expect([204]).to.include(pm.response.code);
+      });
+settings: {}
+examples: ./.resources/Отписаться от рассылок.resources/examples
+order: 1000

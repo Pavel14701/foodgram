@@ -1,16 +1,34 @@
 $kind: http-request
-description: ""
-url: "{{baseUrl}}/api/v1/users/reset_password/"
+description: |-
+  Отправляет письмо со ссылкой на установку нового пароля
+  ({BASE_URL}/reset-password/confirm?token=..., токен одноразовый,
+  срок жизни EMAIL_RESET_TTL_MINUTES, по умолчанию 60 минут), если
+  пользователь с таким email существует и активен. Ответ при
+  валидном email всегда 204: существование учётной записи не
+  раскрывается. 429: превышен лимит запросов с одного email
+  (rate limit).
+url: '{{baseUrl}}/api/v1/users/reset_password/'
 method: POST
 headers:
-  Content-Type: application/json
   Accept: application/json
+  Content-Type: application/json
 body:
   type: json
   content: |-
     {
-      "email": "frvR@TNngNqhlOflvMYazOr.rf"
+      "email": "{{testEmail}}"
     }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // 429 допустим: лимит писем на один email может быть
+      // исчерпан предыдущими прогонами.
+      pm.test("Запросить сброс пароля: статус 204 или 429", function () {
+          pm.expect([204, 429]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Запросить сброс пароля.resources/examples
-order: 7000
+order: 9000

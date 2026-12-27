@@ -13,6 +13,115 @@
   }
 }
 
+// Ряд фильтров тегов: 5 дефолтных пилюль (в порядке сида ТЗ) + теги,
+// добавленные через поиск, + компактный поиск тега. Пользовательские
+// теги каталога в ряду по умолчанию не показываются. Зазор между
+// пилюлями даёт margin-right .checkbox-container (как в CheckboxGroup) -
+// gap здесь задвоил бы его, поэтому только row-gap на переносах строк.
+.tagRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  margin-bottom: 40px;
+}
+
+// Крестик на добавленной (не-дефолтной) пилюле: убирает тег из ряда и URL
+.tagRowRemove {
+  cursor: pointer;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+
+  // визуально 14px, hit-зона 24px (псевдоэлемент не двигает пилюлю)
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
+
+  svg path {
+    stroke: t.$color-white;
+  }
+
+  &:hover svg path {
+    stroke: t.$color-error;
+  }
+}
+
+// Поиск тега в ряду фильтров: инпут с лупой, <=610px: во всю ширину ряда
+.tagSearchBox {
+  margin-bottom: 0;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    width: 100%;
+  }
+}
+
+.tagSearchWrap {
+  position: relative;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    width: 100%;
+  }
+}
+
+.tagSearchIcon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  pointer-events: none;
+}
+
+.tagSearchField {
+  padding-left: 34px;
+  width: 220px;
+  min-width: 220px;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+.tagSearchOptions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  min-width: 220px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 8px 10px;
+  background-color: t.$color-white;
+  border: 1px solid rgba(98, 98, 98, 0.2);
+  box-sizing: border-box;
+  font-family: t.$font-display;
+  font-size: 15px;
+  color: t.$color-black;
+}
+
+.tagSearchOption {
+  padding: 4px 6px;
+  border-radius: t.$radius-sm;
+  cursor: pointer;
+}
+
+.tagSearchOptionActive {
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+.tagSearchEmpty {
+  padding: 4px 6px;
+  color: t.$color-text-secondary;
+}
+
 // Cart / User
 .container {
   text-align: left;

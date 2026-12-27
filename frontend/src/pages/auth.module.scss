@@ -24,6 +24,24 @@
   display: block;
 }
 
+// "Забыли пароль?" на форме входа: ссылка-действие под полем пароля
+.forgotLink {
+  display: block;
+  margin: 0 0 16px;
+  text-align: center;
+  font-size: 14px;
+  color: t.$color-accent;
+}
+
+// Сообщение после успешной регистрации (письмо подтверждения отправлено)
+.successNote {
+  margin: 16px 0 0;
+  font-size: 14px;
+  line-height: 130%;
+  color: t.$color-text-secondary;
+  text-align: center;
+}
+
 .fileInput {
   flex-direction: column;
 

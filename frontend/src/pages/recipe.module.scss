@@ -11,6 +11,16 @@
   box-shadow: none;
 }
 
+// Единый ритм секций формы (название -> теги -> ингредиенты -> время ->
+// обложка -> контент -> действия): 40px между секциями, 32px на мобильных
+.section {
+  margin-bottom: 40px;
+
+  @media screen and (max-width: t.$bp-form) {
+    margin-bottom: 32px;
+  }
+}
+
 .ingredientsInputs {
   position: relative;
   display: flex;
@@ -46,7 +56,7 @@
 .measurementUnit {
   align-self: center;
   margin-left: 20px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 
   @media screen and (max-width: t.$bp-form) {
     align-self: flex-start;
@@ -106,14 +116,14 @@
 .ingredientsNameInput,
 .ingredientsAmountInput,
 .measurementUnit {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .ingredientAdd {
   cursor: pointer;
   text-align: left;
   padding-left: 200px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 
   @media screen and (max-width: t.$bp-form) {
     padding-left: 0;
@@ -126,15 +136,16 @@
   flex-wrap: wrap;
   padding-left: 200px;
   text-align: left;
-  margin-bottom: 30px;
+  margin-bottom: 8px;
 
   @media screen and (max-width: t.$bp-form) {
     padding-left: 0;
   }
 }
 
+// Отступ до следующей секции даёт .section на обёртке
 .fileInput {
-  margin-bottom: 60px;
+  margin-bottom: 0;
 }
 
 .button {
@@ -156,6 +167,7 @@
   align-items: center;
   justify-content: center;
   align-self: flex-start;
+  gap: 16px;
   margin-left: 200px;
 
   .button {
@@ -169,8 +181,10 @@
 
   @media screen and (max-width: t.$bp-small) {
     flex-direction: column;
+    align-items: stretch;
     justify-content: flex-start;
     width: 100%;
+    gap: 12px;
   }
 }
 
@@ -212,10 +226,6 @@
   margin-left: 14px;
 }
 
-.mb36 {
-  margin-bottom: 36px;
-}
-
 .error {
   font-size: 14px;
   font-style: normal;
@@ -240,56 +250,6 @@
   text-align: left;
 }
 
-.checkboxGroup {
-  margin-bottom: 36px;
-
-  @media screen and (max-width: t.$bp-form) {
-    display: block;
-  }
-}
-
-.checkboxGroupLabel {
-  @media screen and (max-width: t.$bp-form) {
-    margin-bottom: 10px;
-  }
-}
-
-// Пользовательские теги
-.tagCreate {
-  display: flex;
-  align-items: flex-end;
-  gap: 16px;
-  margin-bottom: 24px;
-  text-align: left;
-
-  @media screen and (max-width: t.$bp-form) {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-}
-
-.tagCreateInput {
-  max-width: 260px;
-
-  @media screen and (max-width: t.$bp-form) {
-    max-width: 100%;
-  }
-}
-
-.tagCreateButton {
-  cursor: pointer;
-  font-size: 16px;
-  font-weight: 600;
-  color: t.$color-accent;
-  margin-bottom: 20px;
-  white-space: nowrap;
-
-  &:hover {
-    color: t.$color-black;
-  }
-}
-
 // Кастомный ингредиент
 .customIngredient {
   margin-bottom: 16px;
@@ -301,10 +261,10 @@
   display: inline-block;
   font-size: 16px;
   font-weight: 600;
-  color: t.$color-accent;
+  color: t.$color-black;
 
   &:hover {
-    color: t.$color-black;
+    text-decoration: underline;
   }
 }
 
@@ -323,12 +283,12 @@
   cursor: pointer;
   font-size: 16px;
   font-weight: 600;
-  color: t.$color-accent;
+  color: t.$color-black;
   margin-bottom: 20px;
   white-space: nowrap;
 
   &:hover {
-    color: t.$color-black;
+    text-decoration: underline;
   }
 }
 
@@ -344,9 +304,10 @@
   }
 }
 
-// Вариации ингредиентов («или то, или то»)
+// Вариации ингредиентов ("или то, или то"): нейтральная рамка (токен
+// рамок проекта), без синего
 .ingredientsAddedItemGrouped {
-  border-color: t.$color-accent;
+  border-color: t.$color-border;
 }
 
 .ingredientsAddedItemSelected {
@@ -358,22 +319,23 @@
   cursor: pointer;
   font-size: 13px;
   font-weight: 600;
-  color: t.$color-accent;
-  border: 1px solid t.$color-accent;
+  color: t.$color-text-secondary;
+  border: 1px solid t.$color-border;
   border-radius: t.$radius-pill;
   padding: 1px 10px;
   margin-left: 4px;
   user-select: none;
 
   &:hover {
-    background-color: rgba(74, 97, 221, 0.08);
+    color: t.$color-black;
+    background-color: rgba(0, 0, 0, 0.04);
   }
 }
 
 .variationActions {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
   margin-bottom: 16px;
 }
 
@@ -381,10 +343,10 @@
   cursor: pointer;
   font-size: 16px;
   font-weight: 600;
-  color: t.$color-accent;
+  color: t.$color-black;
 
   &:hover {
-    color: t.$color-black;
+    text-decoration: underline;
   }
 }
 
@@ -407,8 +369,8 @@
 }
 
 // Блоковый редактор контента (текст / фото / видео / галерея)
+// Отступ до действий даёт .section на обёртке
 .blocksEditor {
-  margin-bottom: 60px;
   text-align: left;
 }
 
@@ -432,93 +394,102 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-bottom: 20px;
+  margin-top: 12px;
 }
 
+// Компактные ghost-кнопки "+ Текст / + Фото / + Видео / + Галерея":
+// нейтральная заливка, hover: чёрный текст (без синего)
 .blocksAddButton {
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 10px 20px;
-  border: 1px solid t.$color-border;
-  border-radius: t.$radius-pill;
-  font-size: 16px;
-  color: t.$color-black;
-  width: fit-content;
+  padding: 6px 12px;
+  border: none;
+  border-radius: t.$radius-sm;
+  background-color: rgba(0, 0, 0, 0.05);
+  font-family: t.$font-display;
+  font-size: 14px;
+  color: t.$color-text-secondary;
   user-select: none;
 
   &:hover {
-    border-color: t.$color-accent;
-    color: t.$color-accent;
+    color: t.$color-black;
+    background-color: rgba(0, 0, 0, 0.09);
   }
 }
 
+// Поток блоков: пишущая поверхность без карточного хрома
 .blocksList {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
+  min-width: 0;
 }
 
 .blockCard {
-  border: 1px solid t.$color-border;
-  border-radius: t.$radius-md;
-  padding: 14px 16px;
-  background-color: t.$color-white;
+  position: relative;
+  min-width: 0;
 }
 
-// Подсветка первого незаполненного места при неудачной публикации (2 с)
+// Подсветка первого незаполненного места при неудачной публикации (2 с):
+// ошибка: красная, как подсказка рядом
 .validationHighlight {
-  box-shadow: 0 0 0 2px t.$color-accent;
+  box-shadow: 0 0 0 2px t.$color-error;
   border-radius: t.$radius-sm;
 }
 
-.blockCardHighlight {
-  border-color: t.$color-accent;
-  box-shadow: 0 0 0 2px t.$color-accent;
-}
-
-.blockCardHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.blockKind {
-  font-family: t.$font-display;
-  font-weight: 600;
-  font-size: 14px;
+.validationMessage {
+  font-size: 13px;
   line-height: 130%;
-  color: t.$color-accent;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  color: t.$color-error;
+  margin: 6px 0 0;
+  text-align: left;
 }
 
+.blockCardHighlight {
+  border-color: t.$color-error;
+  box-shadow: 0 0 0 2px t.$color-error;
+}
+
+// Контролы блока (↑ ↓ ✕): панель В потоке над телом блока, у правого
+// края верхней строки: ничего не перекрывает и не выходит наружу блока.
+// Видны всегда (на таче hover нет); одинаковые для всех kind.
 .blockControls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 34px;
+  margin-bottom: 8px;
 }
 
 .blockControl {
   cursor: pointer;
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   background: none;
-  border: 1px solid t.$color-border;
+  border: none;
   border-radius: t.$radius-sm;
 
-  &:hover {
-    border-color: t.$color-accent;
+  // Визуально 34x34, hit-зона 44x44 (псевдоэлемент не двигает layout)
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
 
+  svg path {
+    stroke: t.$color-text-secondary;
+  }
+
+  &:hover {
     svg path {
-      stroke: t.$color-accent;
+      stroke: t.$color-black;
     }
   }
 }
@@ -531,8 +502,6 @@
 
 .blockControlRemove {
   &:hover {
-    border-color: t.$color-error;
-
     svg path {
       stroke: t.$color-error;
     }
@@ -546,7 +515,7 @@
 .blockFileRow {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 
@@ -563,8 +532,8 @@
   width: fit-content;
 
   &:hover {
-    border-color: t.$color-accent;
-    color: t.$color-accent;
+    border-color: t.$color-black;
+    color: t.$color-black;
   }
 }
 
@@ -574,7 +543,7 @@
 
 .blockProgress {
   font-size: 13px;
-  color: t.$color-accent;
+  color: t.$color-text-secondary;
   white-space: nowrap;
 }
 
@@ -592,16 +561,98 @@
   min-width: 0;
 }
 
+// Компактное превью фото-блока: натуральные пропорции, кап по высоте -
+// в редакторе это миниатюра, а не статья (4:3 -> 320x240, 3:4 -> 180x240)
 .blockPreviewImage {
   display: block;
-  margin-top: 12px;
-  max-width: 320px;
-  max-height: 200px;
-  object-fit: cover;
-  border-radius: t.$radius-sm;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 240px;
+  margin: 12px auto 0;
+  border-radius: t.$radius-md;
+  user-select: none;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    max-height: 180px;
+  }
 }
 
-// Переключатель «Файл | Ссылка» видео-блока
+// WYSIWYG "Широкая" = баннер: мини-баннер на всю ширину формы с
+// cover-кропом, как на странице (обычная/float-варианты: натуральные)
+.blockPreviewImageWide {
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  object-position: center;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    height: 90px;
+  }
+}
+
+// Превью видео-файла: компактный плеер 16:9 по центру (427x240)
+.blockPreviewVideo {
+  display: block;
+  width: 100%;
+  max-width: 427px;
+  max-height: 240px;
+  aspect-ratio: 16 / 9;
+  margin: 12px auto 0;
+  border-radius: t.$radius-md;
+  background-color: t.$color-black;
+}
+
+// Обёртка превью фото-блока
+.blockPreviewWrap {
+  position: relative;
+  width: 100%;
+}
+
+// Переключатель разметки фото-блока ("Обычная / Широкая / Слева / Справа"):
+// компактный segmented-control под превью, виден постоянно: контрол
+// находится рядом с тем, что меняет (не прячется за hover)
+.blockLayoutToggle {
+  // flex + fit-content: авто-маргины центрируют блок-элемент
+  // (inline-flex авто-маргинами не центрируется: пилюля липла к левому краю)
+  display: flex;
+  width: fit-content;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 8px auto 0;
+  padding: 4px;
+  border-radius: t.$radius-pill;
+  background-color: t.$color-white;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.blockLayoutOption {
+  cursor: pointer;
+  border: none;
+  border-radius: t.$radius-pill;
+  background: none;
+  padding: 5px 12px;
+  font-family: t.$font-display;
+  font-size: 13px;
+  color: t.$color-text-secondary;
+
+  &:hover {
+    color: t.$color-black;
+  }
+}
+
+// Активная опция: чёрная пилюля с белым текстом (конвенция активных
+// состояний: активное: чёрный, синий на "активном" не бывает)
+.blockLayoutOptionActive {
+  background-color: t.$color-black;
+  color: t.$color-white;
+
+  &:hover {
+    color: t.$color-white;
+  }
+}
+
+// Переключатель "Файл | Ссылка" видео-блока
 .blockVideoToggle {
   display: inline-flex;
   border: 1px solid t.$color-border;
@@ -623,8 +674,9 @@
   }
 }
 
+// Активная опция: чёрная пилюля, как у переключателя разметки фото
 .blockVideoOptionActive {
-  background-color: t.$color-accent;
+  background-color: t.$color-black;
   color: t.$color-white;
 
   &:hover {
@@ -641,12 +693,16 @@
   }
 }
 
-// Галерея в редакторе: сетка миниатюр
+// Галерея в редакторе: компактная сетка миниатюр
 .galleryEditorGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
   margin-top: 12px;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  }
 }
 
 .galleryEditorThumb {
@@ -656,9 +712,14 @@
 .galleryEditorImage {
   display: block;
   width: 100%;
-  height: 80px;
+  height: 140px;
   object-fit: cover;
-  border-radius: t.$radius-sm;
+  border-radius: t.$radius-md;
+  user-select: none;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    height: 100px;
+  }
 }
 
 .galleryEditorBadge {
@@ -670,11 +731,25 @@
   font-size: 11px;
   line-height: 130%;
   color: t.$color-white;
-  background-color: rgba(74, 97, 221, 0.85);
+  background-color: rgba(255, 132, 19, 0.85);
 }
 
 .galleryEditorBadgeError {
   background-color: rgba(255, 59, 48, 0.9);
+}
+
+// Видимые строки ошибок загрузки фото галереи: под сеткой миниатюр
+// (бейдж на тайле помечает, какое фото упало, текст здесь поясняет)
+.galleryEditorErrors {
+  width: 100%;
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+  color: t.$color-error;
+  font-size: 14px;
+  line-height: 130%;
 }
 
 .galleryEditorRemove {
@@ -690,6 +765,13 @@
   border-radius: t.$radius-round;
   background-color: rgba(255, 255, 255, 0.85);
 
+  // Визуально 22px, hit-зона 32x32 (псевдоэлемент не ломает сетку)
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
+
   svg path {
     stroke: t.$color-black;
   }
@@ -699,7 +781,10 @@
   }
 }
 
-// Полноэкранный предпросмотр: шапка + блоки (тот же рендерер, что на странице)
+// Полноэкранный предпросмотр: липкая верхняя панель + рецепт той же вёрсткой,
+// что страница (SingleCardView в том же Container),: превью равно странице.
+// Панель в потоке и прилипает к краю вьюпорта: контент начинается сразу
+// под ней и при прокрутке уходит под панель.
 .previewOverlay {
   position: fixed;
   inset: 0;
@@ -709,14 +794,10 @@
   overscroll-behavior: contain;
 }
 
-.previewInner {
-  max-width: 900px;
-  margin: 0 auto;
-  padding: 32px 16px 64px;
-}
-
-// Верхняя панель прилипает к краю вьюпорта: «Опубликовать» и «✕ Вернуться»
-// доступны на любой глубине прокрутки и не перекрываются контентом
+// Верхняя панель прилипает к краю вьюпорта: "Опубликовать" и "✕ Вернуться"
+// доступны на любой глубине прокрутки и не перекрываются контентом.
+// Боковые паддинги: как у Container (50px / 20px на мобильных), чтобы
+// панель была по тем же краям, что шапка рецепта.
 .previewTop {
   position: sticky;
   top: 0;
@@ -726,9 +807,12 @@
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  margin: -32px -16px 24px;
-  padding: 16px;
+  padding: 16px 50px;
   background-color: t.$color-white;
+
+  @media screen and (max-width: t.$bp-small) {
+    padding: 12px 20px;
+  }
 }
 
 .previewHeading {
@@ -747,12 +831,12 @@
 .previewActions {
   display: flex;
   align-items: center;
-  gap: 24px;
+  gap: 16px;
   flex-wrap: wrap;
   margin-left: auto;
 }
 
-// Кнопка закрытия предпросмотра — в правом верхнем углу прилипшей панели;
+// Кнопка закрытия предпросмотра: в правом верхнем углу прилипшей панели;
 // глиф ✕ добавлен псевдоэлементом (разметка recipe-form не меняется)
 .previewReturn {
   cursor: pointer;
@@ -775,7 +859,7 @@
 
   &:hover {
     color: t.$color-black;
-    border-color: t.$color-accent;
+    border-color: t.$color-black;
   }
 
   @media screen and (max-width: t.$bp-small) {
@@ -784,83 +868,9 @@
   }
 }
 
-.previewPage {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  text-align: left;
-}
-
-.previewCover {
-  width: 100%;
-  max-height: 440px;
-  object-fit: cover;
-  border-radius: t.$radius-md;
-}
-
-.previewHeader {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.previewName {
-  font-family: t.$font-display;
-  font-style: normal;
-  font-weight: 600;
-  font-size: 40px;
-  line-height: 110%;
-  color: t.$color-black;
-  margin: 0;
-
-  @media screen and (max-width: t.$bp-small) {
-    font-size: 28px;
-  }
-}
-
-.previewMeta {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-
-.previewTime {
-  font-size: 16px;
-  color: t.$color-black;
-  margin: 0;
-}
-
-.previewIngredients {
-  margin-bottom: 8px;
-}
-
-.previewIngredientsTitle {
-  font-family: t.$font-display;
-  font-weight: 600;
-  font-size: 24px;
-  color: t.$color-black;
-  margin: 0 0 16px;
-}
-
-.previewIngredientsList {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-left: 18px;
-  margin: 0;
-}
-
-.previewIngredientsRow {
-  font-size: 18px;
-  line-height: 24px;
-  font-family: t.$font-display;
-  color: t.$color-black;
-}
-
-// Поиск тегов + выбранные чипсы (лимит MAX_RECIPE_TAGS)
+// Поиск тегов + выбранные чипсы (лимит MAX_RECIPE_TAGS).
+// Отступ до следующей секции даёт .section на обёртке
 .tagsBlock {
-  margin-bottom: 36px;
   text-align: left;
 }
 
@@ -882,7 +892,7 @@
 .tagSearchRow {
   position: relative;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 16px;
   flex-wrap: wrap;
 
@@ -893,11 +903,13 @@
   }
 }
 
+// Поле поиска тега: не уже 260px, чтобы длинный плейсхолдер не обрезался
 .tagSearchInput {
-  max-width: 260px;
+  min-width: 260px;
 
   @media screen and (max-width: t.$bp-form) {
-    max-width: 100%;
+    min-width: 0;
+    width: 100%;
   }
 }
 
@@ -922,9 +934,10 @@
 
 .tagOption {
   padding: 4px 0;
+  border-radius: t.$radius-sm;
 
   &:hover {
-    color: t.$color-accent;
+    background-color: rgba(0, 0, 0, 0.05);
   }
 }
 
@@ -932,13 +945,12 @@
   cursor: pointer;
   font-size: 16px;
   font-weight: 600;
-  color: t.$color-accent;
-  margin-bottom: 20px;
+  color: t.$color-black;
   white-space: nowrap;
   user-select: none;
 
   &:hover {
-    color: t.$color-black;
+    text-decoration: underline;
   }
 }
 

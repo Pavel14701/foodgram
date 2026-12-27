@@ -195,7 +195,7 @@ def test_resolve_service_files_discovers_multiple_apps(tmp_path: Path) -> None:
     Резолвер обязан собрать файлы всех приложений, а уникальность имён
     методов остаётся глобальной на проект. В одном файле могут жить
     несколько сервисных классов (recipes: RecipesService +
-    CatalogService) — интроспектор обязан собрать методы обоих.
+    CatalogService) - интроспектор обязан собрать методы обоих.
     """
     foodgram_pkg = tmp_path / "src" / "foodgram"
     recipes_pkg = tmp_path / "src" / "recipes"
@@ -234,7 +234,7 @@ def test_resolve_service_files_discovers_multiple_apps(tmp_path: Path) -> None:
         "recipes",
         "cart",
     }, "glob обязан находить logic.py всех трёх приложений"
-    # Порядок — детерминированный (сортировка по полному пути).
+    # Порядок - детерминированный (сортировка по полному пути).
     assert matched == sorted(matched)
 
     methods = collect_service_methods(matched)
@@ -248,7 +248,7 @@ def test_resolve_service_files_discovers_multiple_apps(tmp_path: Path) -> None:
     assert methods["create_recipe"].service == "RecipesService"
     assert methods["list_tags"].service == "CatalogService"
     assert methods["add_favorite"].service == "CartService"
-    # module — stem файла: у всех доменных модулей он одинаковый (logic),
+    # module - stem файла: у всех доменных модулей он одинаковый (logic),
     # класс-носитель различает сервисы.
     assert methods["login"].module == "logic"
     assert methods["list_tags"].module == "logic"
@@ -257,7 +257,7 @@ def test_resolve_service_files_discovers_multiple_apps(tmp_path: Path) -> None:
 def test_resolve_service_files_fails_loudly_on_zero_matches(
     tmp_path: Path,
 ) -> None:
-    """Glob с нулём совпадений — SystemExit с подсказкой, не тихий пропуск."""
+    """Glob с нулём совпадений - SystemExit с подсказкой, не тихий пропуск."""
     config = _glob_config(tmp_path, "src/*/logic.py")
     with pytest.raises(SystemExit, match="не нашёл ни одного файла"):
         resolve_service_files(config)

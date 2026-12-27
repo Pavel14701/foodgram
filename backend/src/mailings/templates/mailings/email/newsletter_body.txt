@@ -1,0 +1,9 @@
+Здравствуйте, {{ name }}!
+{% for paragraph in paragraphs %}
+{{ paragraph }}
+{% endfor %}
+Это административная рассылка Foodgram. Отписаться — по ссылке:
+{{ unsubscribe_url }}
+
+С уважением,
+команда Foodgram

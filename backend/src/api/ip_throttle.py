@@ -1,8 +1,8 @@
 """Per-IP ограничение частоты публичных auth-операций (anti-spray).
 
-Фиксированные правила по методу+пути; счётчик — кэш (api/throttle).
-Закрывает спрей аккаунтов с одного IP, когда per-email лимитер
-обходится сменой адреса. GET не считается.
+Фиксированные правила по методу+пути; счётчик - примитивы окна из
+api/rate_limit.py. Закрывает спрей аккаунтов с одного IP, когда
+per-email лимитер обходится сменой адреса. GET не считается.
 
 Middleware стоит ВЫШЕ обработчика ошибок dmr, поэтому не бросает
 DomainError, а сам возвращает 429-ответ в формате ErrorModel.
@@ -14,9 +14,9 @@ from collections.abc import Callable
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse
 
-from api.throttle import window_count
+from api.rate_limit import window_count
 
-#: (метод, путь, scope) публичных auth-операций — ровно те, для которых
+#: (метод, путь, scope) публичных auth-операций - ровно те, для которых
 #: в контракте объявлен ответ 429.
 _RULES: tuple[tuple[str, str, str], ...] = (
     ("POST", "/api/v1/auth/token/login/", "ip-login"),

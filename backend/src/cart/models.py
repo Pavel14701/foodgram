@@ -1,9 +1,9 @@
-"""Модели связок «пользователь ↔ рецепт».
+"""Модели связок "пользователь - рецепт".
 
 Favorite и ShoppingCart на общей абстрактной базе UserRecipeLink.
-Ссылки на чужие приложения — по строкам (``settings.AUTH_USER_MODEL`` и
+Ссылки на чужие приложения - по строкам (``settings.AUTH_USER_MODEL`` и
 ``recipes.Recipe``), без импорта их моделей. Доменная логика связок
-(добавление/удаление, PDF-выгрузка) — в ``cart.logic`` (CartService).
+(добавление/удаление, PDF-выгрузка) - в ``cart.logic`` (CartService).
 """
 
 from django.conf import settings
@@ -11,7 +11,7 @@ from django.db import models
 
 
 class UserRecipeLink(models.Model):
-    """Абстрактная связка «пользователь ↔ рецепт» с уникальностью."""
+    """Абстрактная связка "пользователь - рецепт" с уникальностью."""
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

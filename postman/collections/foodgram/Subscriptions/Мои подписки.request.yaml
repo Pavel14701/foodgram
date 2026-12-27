@@ -1,19 +1,36 @@
 $kind: http-request
-description: ""
-url: "{{baseUrl}}/api/v1/users/subscriptions/?page=1&limit=6&recipes_limit=3"
+description: |-
+  Авторы, на которых подписан текущий пользователь. Каждый элемент
+  имеет тип UserWithRecipesPublicOut: is_subscribed=true и срез из
+  recipes_limit рецептов. recipes_count показывает общее число
+  рецептов автора и от среза не зависит.
+url: '{{baseUrl}}/api/v1/users/subscriptions/?page=1&limit=6&recipes_limit=5'
 method: GET
 headers:
   Accept: application/json
 queryParams:
-  page: "1"
-  limit: "6"
-  recipes_limit: "3"
+  - key: page
+    value: '1'
+    disabled: false
+  - key: limit
+    value: '6'
+    disabled: false
+  - key: recipes_limit
+    value: '5'
+    disabled: false
 auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Мои подписки: статус 200", function () {
+          pm.expect([200]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Мои подписки.resources/examples
-order: 1000
+order: 2000

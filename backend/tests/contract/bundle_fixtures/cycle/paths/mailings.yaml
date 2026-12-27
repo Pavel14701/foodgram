@@ -1,0 +1,6 @@
+/api/mailings/unsubscribe/:
+  post:
+    security: []
+    responses:
+      '204':
+        $ref: ../responses.yaml#/Unauthorized

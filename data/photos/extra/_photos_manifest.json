@@ -128,5 +128,801 @@
     ],
     "commons_title": "File:Вареники с вишней.jpg",
     "diff_vs_cover": 0.61
+  },
+  "carbonara-hero": {
+    "file": "photos/extra/carbonara-hero.jpg",
+    "bytes": 94702,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Carbonara (with an additional egg yolk).jpg",
+    "diff_vs_cover": 0.53,
+    "pinned": true
+  },
+  "oatmeal-hero": {
+    "file": "photos/extra/oatmeal-hero.jpg",
+    "bytes": 275924,
+    "size": [
+      960,
+      960
+    ],
+    "commons_title": "File:Oatmeal (texture).jpg",
+    "diff_vs_cover": 0.48,
+    "pinned": true
+  },
+  "oladyi-hero": {
+    "file": "photos/extra/oladyi-hero.jpg",
+    "bytes": 80258,
+    "size": [
+      960,
+      517
+    ],
+    "commons_title": "File:Russian Oladii with Sour Cream.jpg",
+    "diff_vs_cover": 0.68,
+    "pinned": true
+  },
+  "grechka-hero": {
+    "file": "photos/extra/grechka-hero.jpg",
+    "bytes": 181777,
+    "size": [
+      960,
+      640
+    ],
+    "commons_title": "File:Каша із зеленої гречки.jpg",
+    "diff_vs_cover": 0.48
+  },
+  "ukha-hero": {
+    "file": "photos/extra/ukha-hero.jpg",
+    "bytes": 125775,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Опеканная уха.JPG",
+    "diff_vs_cover": 0.63
+  },
+  "medovik-hero": {
+    "file": "photos/extra/medovik-hero.jpg",
+    "bytes": 157894,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Pastel ruso de miel.JPG",
+    "diff_vs_cover": 0.42
+  },
+  "cheesecake-hero": {
+    "file": "photos/extra/cheesecake-hero.jpg",
+    "bytes": 156621,
+    "size": [
+      960,
+      758
+    ],
+    "commons_title": "File:Baked cheesecake with raspberries and blueberries.jpg",
+    "diff_vs_cover": 0.4
+  },
+  "salmon-steak-hero": {
+    "file": "photos/extra/salmon-steak-hero.jpg",
+    "bytes": 231318,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Flickr - cyclonebill - Grillet laks.jpg",
+    "diff_vs_cover": 0.61
+  },
+  "risotto-hero": {
+    "file": "photos/extra/risotto-hero.jpg",
+    "bytes": 138733,
+    "size": [
+      960,
+      638
+    ],
+    "commons_title": "File:Flickr - cyclonebill - Risotto med fennikel og citron.jpg",
+    "diff_vs_cover": 0.55
+  },
+  "smoothie-hero": {
+    "file": "photos/extra/smoothie-hero.jpg",
+    "bytes": 169548,
+    "size": [
+      960,
+      1200
+    ],
+    "commons_title": "File:Glass of strawberry smoothie (6828826294).jpg",
+    "diff_vs_cover": 0.46
+  },
+  "croissants-hero": {
+    "file": "photos/extra/croissants-hero.jpg",
+    "bytes": 110712,
+    "size": [
+      960,
+      541
+    ],
+    "commons_title": "File:A Chocolate Milk and Almond Croissant.jpg",
+    "diff_vs_cover": 0.47,
+    "pinned": true
+  },
+  "okroshka-hero": {
+    "file": "photos/extra/okroshka-hero.jpg",
+    "bytes": 169962,
+    "size": [
+      960,
+      960
+    ],
+    "commons_title": "File:Окрошка в России.jpg",
+    "diff_vs_cover": 0.49
+  },
+  "beef-steak-hero": {
+    "file": "photos/extra/beef-steak-hero.jpg",
+    "bytes": 226133,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Pan-fried Rib Eye Steak.JPG",
+    "diff_vs_cover": 0.68,
+    "pinned": true
+  },
+  "carbonara-float": {
+    "file": "photos/extra/carbonara-float.jpg",
+    "bytes": 274757,
+    "size": [
+      960,
+      960
+    ],
+    "commons_title": "File:Carbonara (34492100973).jpg",
+    "diff_vs_cover": 0.51,
+    "pinned": true
+  },
+  "zapekanka-hero": {
+    "file": "photos/extra/zapekanka-hero.jpg",
+    "bytes": 212985,
+    "size": [
+      960,
+      1440
+    ],
+    "commons_title": "File:Сирна запіканка.jpg",
+    "diff_vs_cover": 0.47,
+    "pinned": true
+  },
+  "shakshuka-hero": {
+    "file": "photos/extra/shakshuka-hero.jpg",
+    "bytes": 205111,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Shakshuka 011.jpg",
+    "diff_vs_cover": 0.36
+  },
+  "golubtsy-hero": {
+    "file": "photos/extra/golubtsy-hero.jpg",
+    "bytes": 65022,
+    "size": [
+      960,
+      540
+    ],
+    "commons_title": "File:Chinese cabbage rolls with chicken mince.jpg",
+    "diff_vs_cover": 0.53
+  },
+  "latte-hero": {
+    "file": "photos/extra/latte-hero.jpg",
+    "bytes": 97783,
+    "size": [
+      960,
+      721
+    ],
+    "commons_title": "File:Caffè latte.jpg",
+    "diff_vs_cover": 0.58,
+    "pinned": true
+  },
+  "wings-hero": {
+    "file": "photos/extra/wings-hero.jpg",
+    "bytes": 107460,
+    "size": [
+      960,
+      638
+    ],
+    "commons_title": "File:Buffalo wings.jpg",
+    "diff_vs_cover": 0.51,
+    "pinned": true
+  },
+  "pasta-mushrooms-float": {
+    "file": "photos/extra/pasta-mushrooms-float.jpg",
+    "bytes": 109522,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Fried mushrooms.jpg",
+    "diff_vs_cover": 0.53,
+    "pinned": true
+  },
+  "blini-float": {
+    "file": "photos/extra/blini-float.jpg",
+    "bytes": 142328,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Blin on the pan.jpg",
+    "diff_vs_cover": 0.41
+  },
+  "syrniki-float": {
+    "file": "photos/extra/syrniki-float.jpg",
+    "bytes": 119673,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Varškėčiai.jpg",
+    "diff_vs_cover": 0.48
+  },
+  "borscht-float": {
+    "file": "photos/extra/borscht-float.jpg",
+    "bytes": 122973,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:2. nädal Boršipüreesupp (Pille).jpg",
+    "diff_vs_cover": 0.43
+  },
+  "pilaf-float": {
+    "file": "photos/extra/pilaf-float.jpg",
+    "bytes": 192394,
+    "size": [
+      960,
+      540
+    ],
+    "commons_title": "File:Samarkand Zigir-pilaf.jpg",
+    "diff_vs_cover": 0.51,
+    "pinned": true
+  },
+  "medovik-float": {
+    "file": "photos/extra/medovik-float.jpg",
+    "bytes": 314198,
+    "size": [
+      750,
+      720
+    ],
+    "commons_title": "File:Honey cake Medovik.jpg",
+    "diff_vs_cover": 0.48
+  },
+  "tiramisu-float": {
+    "file": "photos/extra/tiramisu-float.jpg",
+    "bytes": 88312,
+    "size": [
+      960,
+      640
+    ],
+    "commons_title": "File:A serving of tiramisu dusted with cacao.jpg",
+    "diff_vs_cover": 0.27,
+    "pinned": true
+  },
+  "risotto-float": {
+    "file": "photos/extra/risotto-float.jpg",
+    "bytes": 297852,
+    "size": [
+      960,
+      703
+    ],
+    "commons_title": "File:Thyme roasted mushrooms.jpg",
+    "diff_vs_cover": 0.43,
+    "pinned": true
+  },
+  "smoothie-float": {
+    "file": "photos/extra/smoothie-float.jpg",
+    "bytes": 108137,
+    "size": [
+      960,
+      401
+    ],
+    "commons_title": "File:Emma & Tom's Whole Fruit Smoothie Range.jpg",
+    "diff_vs_cover": 0.46
+  },
+  "vareniki-float": {
+    "file": "photos/extra/vareniki-float.jpg",
+    "bytes": 86944,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:2019-07-06 Pierogi z wiśniami.jpg",
+    "diff_vs_cover": 0.32,
+    "pinned": true
+  },
+  "pelmeni-float": {
+    "file": "photos/extra/pelmeni-float.jpg",
+    "bytes": 87042,
+    "size": [
+      800,
+      600
+    ],
+    "commons_title": "File:DumplingsSourCreme.jpg",
+    "diff_vs_cover": 0.48
+  },
+  "shashlik-float": {
+    "file": "photos/extra/shashlik-float.jpg",
+    "bytes": 178405,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Barbecue.jpg",
+    "diff_vs_cover": 0.25
+  },
+  "caesar-float": {
+    "file": "photos/extra/caesar-float.jpg",
+    "bytes": 124837,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:CaesarSalad.jpg",
+    "diff_vs_cover": 0.46
+  },
+  "olivier-dice": {
+    "file": "photos/extra/olivier-dice.jpg",
+    "bytes": 172632,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Potato salad ingredients prepared.jpg",
+    "diff_vs_cover": 0.52,
+    "pinned": true
+  },
+  "pasta-mushrooms-hero": {
+    "file": "photos/extra/pasta-mushrooms-hero.jpg",
+    "bytes": 151228,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Tagliatelle ai funghi.jpg",
+    "diff_vs_cover": 0.5,
+    "pinned": true
+  },
+  "chicken-soup-hero": {
+    "file": "photos/extra/chicken-soup-hero.jpg",
+    "bytes": 141334,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Chicken noodle soup.jpg",
+    "diff_vs_cover": 0.76,
+    "pinned": true
+  },
+  "mors-hero": {
+    "file": "photos/extra/mors-hero.jpg",
+    "bytes": 146131,
+    "size": [
+      960,
+      1280
+    ],
+    "commons_title": "File:Cranberry juice.jpg",
+    "diff_vs_cover": 0.33,
+    "pinned": true
+  },
+  "sandwich-hero": {
+    "file": "photos/extra/sandwich-hero.jpg",
+    "bytes": 188269,
+    "size": [
+      960,
+      477
+    ],
+    "commons_title": "File:Chicken sandwich on toasted homemade bread, with Jarlsberg cheese, Ligurian walnut pesto, olive oil, and black pepper, baked and served hot - Massachusetts.jpg",
+    "diff_vs_cover": 0.34,
+    "pinned": true
+  },
+  "sandwich-float": {
+    "file": "photos/extra/sandwich-float.jpg",
+    "bytes": 227090,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Club-Sandwich Dorint Neuss.jpg",
+    "diff_vs_cover": 0.36,
+    "pinned": true
+  },
+  "pizza-float": {
+    "file": "photos/extra/pizza-float.jpg",
+    "bytes": 272259,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Pizza dough.jpg",
+    "diff_vs_cover": 0.43,
+    "pinned": true
+  },
+  "fondant-float": {
+    "file": "photos/extra/fondant-float.jpg",
+    "bytes": 148070,
+    "size": [
+      960,
+      717
+    ],
+    "commons_title": "File:Coulant with chocolate.JPG",
+    "diff_vs_cover": 0.39
+  },
+  "wings-float": {
+    "file": "photos/extra/wings-float.jpg",
+    "bytes": 99006,
+    "size": [
+      960,
+      720
+    ],
+    "commons_title": "File:Buffalo Chicken Wing (8579500502).jpg",
+    "diff_vs_cover": 0.49,
+    "pinned": true
+  },
+  "carbonara-g3": {
+    "file": "photos/extra/carbonara-g3.jpg",
+    "bytes": 259920,
+    "size": [
+      1200,
+      800
+    ],
+    "commons_title": "File:Espaguetis carbonara.jpg",
+    "diff_vs_cover": 0.42,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3AEspaguetis_carbonara.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Javier Somoza"
+  },
+  "carbonara-g4": {
+    "file": "photos/extra/carbonara-g4.jpg",
+    "bytes": 248479,
+    "size": [
+      1200,
+      684
+    ],
+    "commons_title": "File:Pasta carbonara.jpg",
+    "diff_vs_cover": 0.37,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3APasta_carbonara.jpg",
+    "license": "CC BY-SA 3.0",
+    "artist": "Dandy1022"
+  },
+  "carbonara-g5": {
+    "file": "photos/extra/carbonara-g5.jpg",
+    "bytes": 161939,
+    "size": [
+      1200,
+      901
+    ],
+    "commons_title": "File:La vita é Bella - Pasta Carbonara.jpg",
+    "diff_vs_cover": 0.68,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3ALa_vita_%C3%A9_Bella_-_Pasta_Carbonara.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Francesc Fort"
+  },
+  "carbonara-g6": {
+    "file": "photos/extra/carbonara-g6.jpg",
+    "bytes": 153591,
+    "size": [
+      1200,
+      900
+    ],
+    "commons_title": "File:Pasta Carbonara at Gete Deli close up.jpg",
+    "diff_vs_cover": 0.55,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3APasta_Carbonara_at_Gete_Deli_close_up.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "JIP"
+  },
+  "borscht-g3": {
+    "file": "photos/extra/borscht-g3.jpg",
+    "bytes": 227884,
+    "size": [
+      1200,
+      800
+    ],
+    "commons_title": "File:Borscht with bread.jpg",
+    "diff_vs_cover": 0.6,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3ABorscht_with_bread.jpg",
+    "license": "CC BY-SA 2.0",
+    "artist": "Juerg Vollmer from Zürich, Schweiz"
+  },
+  "borscht-g4": {
+    "file": "photos/extra/borscht-g4.jpg",
+    "bytes": 89893,
+    "size": [
+      1200,
+      900
+    ],
+    "commons_title": "File:A bowl of Borscht soup, made from beets - 20130420-051-of-365 (8666575157).jpg",
+    "diff_vs_cover": 0.61,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3AA_bowl_of_Borscht_soup%2C_made_from_beets_-_20130420-051-of-365_%288666575157%29.jpg",
+    "license": "CC BY 2.0",
+    "artist": "Calgary Reviews from Calgary, Canada"
+  },
+  "borscht-g5": {
+    "file": "photos/extra/borscht-g5.jpg",
+    "bytes": 259642,
+    "size": [
+      1200,
+      910
+    ],
+    "commons_title": "File:Borscht, Rostov-on-Don, Russia.jpg",
+    "diff_vs_cover": 0.51,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3ABorscht%2C_Rostov-on-Don%2C_Russia.jpg",
+    "license": "CC BY 4.0",
+    "artist": "Vyacheslav Argenberg"
+  },
+  "borscht-g6": {
+    "file": "photos/extra/borscht-g6.jpg",
+    "bytes": 80631,
+    "size": [
+      800,
+      532
+    ],
+    "commons_title": "File:Borscht with cream.jpg",
+    "diff_vs_cover": 0.47,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3ABorscht_with_cream.jpg",
+    "license": "CC BY-SA 2.0",
+    "artist": "Kelly Sue DeConnick"
+  },
+  "tiramisu-g3": {
+    "file": "photos/extra/tiramisu-g3.jpg",
+    "bytes": 177659,
+    "size": [
+      1200,
+      817
+    ],
+    "commons_title": "File:Piece of tiramisu cake on a white plate decorated with chocolate sauce.jpg",
+    "diff_vs_cover": 0.84,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3APiece_of_tiramisu_cake_on_a_white_plate_decorated_with_chocolate_sauce.jpg",
+    "license": "CC0",
+    "artist": "Daria YakovlevaMinor edits made by Subsidiary account"
+  },
+  "tiramisu-g4": {
+    "file": "photos/extra/tiramisu-g4.jpg",
+    "bytes": 109606,
+    "size": [
+      1000,
+      647
+    ],
+    "commons_title": "File:Classic Italian Tiramisu-3 (29989504485).jpg",
+    "diff_vs_cover": 0.61,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3AClassic_Italian_Tiramisu-3_%2829989504485%29.jpg",
+    "license": "CC BY 2.0",
+    "artist": "Sharon Chen from Austin, United States"
+  },
+  "tiramisu-g5": {
+    "file": "photos/extra/tiramisu-g5.jpg",
+    "bytes": 160364,
+    "size": [
+      1200,
+      900
+    ],
+    "commons_title": "File:Tiramisu - Bistro Don Giovanni - Sarah Stierch 2018 02.jpg",
+    "diff_vs_cover": 0.67,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3ATiramisu_-_Bistro_Don_Giovanni_-_Sarah_Stierch_2018_02.jpg",
+    "license": "CC BY 4.0",
+    "artist": "Missvain"
+  },
+  "tiramisu-g6": {
+    "file": "photos/extra/tiramisu-g6.jpg",
+    "bytes": 229054,
+    "size": [
+      1200,
+      904
+    ],
+    "commons_title": "File:Tiramisu at Italian restaurant in Japan.jpg",
+    "diff_vs_cover": 0.59,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3ATiramisu_at_Italian_restaurant_in_Japan.jpg",
+    "license": "CC0",
+    "artist": "Syced"
+  },
+  "medovik-g3": {
+    "file": "photos/extra/medovik-g3.jpg",
+    "bytes": 234451,
+    "size": [
+      1189,
+      1200
+    ],
+    "commons_title": "File:Medovik.jpg",
+    "diff_vs_cover": 0.42,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3AMedovik.jpg",
+    "license": "CC BY 2.0",
+    "artist": "Edinburgh blog"
+  },
+  "medovik-g4": {
+    "file": "photos/extra/medovik-g4.jpg",
+    "bytes": 237134,
+    "size": [
+      900,
+      1200
+    ],
+    "commons_title": "File:Six-layered Russian honeycake (Медовик).jpg",
+    "diff_vs_cover": 0.73,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3ASix-layered_Russian_honeycake_%28%D0%9C%D0%B5%D0%B4%D0%BE%D0%B2%D0%B8%D0%BA%29.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "NDElsga"
+  },
+  "medovik-g5": {
+    "file": "photos/extra/medovik-g5.jpg",
+    "bytes": 235039,
+    "size": [
+      1200,
+      804
+    ],
+    "commons_title": "File:Gâteau feuilleté russe au miel.jpg",
+    "diff_vs_cover": 0.46,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3AG%C3%A2teau_feuillet%C3%A9_russe_au_miel.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Ji-Elle"
+  },
+  "pelmeni-g3": {
+    "file": "photos/extra/pelmeni-g3.jpg",
+    "bytes": 175824,
+    "size": [
+      1200,
+      815
+    ],
+    "commons_title": "File:Pelmeni Russian.jpg",
+    "diff_vs_cover": 0.52,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3APelmeni_Russian.jpg",
+    "license": "CC BY 2.0",
+    "artist": "Eugene Kim @ Flickr"
+  },
+  "pelmeni-g4": {
+    "file": "photos/extra/pelmeni-g4.jpg",
+    "bytes": 236747,
+    "size": [
+      1200,
+      900
+    ],
+    "commons_title": "File:Dumplings. Meat dumplings. Russia.jpg",
+    "diff_vs_cover": 0.41,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3ADumplings._Meat_dumplings._Russia.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Valentina Dyptan"
+  },
+  "pelmeni-g5": {
+    "file": "photos/extra/pelmeni-g5.jpg",
+    "bytes": 190255,
+    "size": [
+      1200,
+      848
+    ],
+    "commons_title": "File:Пельмени жареные.jpg",
+    "diff_vs_cover": 0.52,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3A%D0%9F%D0%B5%D0%BB%D1%8C%D0%BC%D0%B5%D0%BD%D0%B8_%D0%B6%D0%B0%D1%80%D0%B5%D0%BD%D1%8B%D0%B5.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Pannet"
+  },
+  "pelmeni-g6": {
+    "file": "photos/extra/pelmeni-g6.jpg",
+    "bytes": 203635,
+    "size": [
+      1200,
+      800
+    ],
+    "commons_title": "File:Pelmeni at White Nights, Beijing (20201023131607).jpg",
+    "diff_vs_cover": 0.5,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3APelmeni_at_White_Nights%2C_Beijing_%2820201023131607%29.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "N509FZ"
+  },
+  "wings-g3": {
+    "file": "photos/extra/wings-g3.jpg",
+    "bytes": 167080,
+    "size": [
+      1200,
+      800
+    ],
+    "commons_title": "File:Hot Bourbon Honey Glazed Chicken Wings, Spiced Pecans and NC Apple (15815316708).jpg",
+    "diff_vs_cover": 0.48,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3AHot_Bourbon_Honey_Glazed_Chicken_Wings%2C_Spiced_Pecans_and_NC_Apple_%2815815316708%29.jpg",
+    "license": "CC BY 2.0",
+    "artist": "City Foodsters"
+  },
+  "wings-g4": {
+    "file": "photos/extra/wings-g4.jpg",
+    "bytes": 234948,
+    "size": [
+      1200,
+      793
+    ],
+    "commons_title": "File:Honey chicken wings (6630284309).jpg",
+    "diff_vs_cover": 0.51,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3AHoney_chicken_wings_%286630284309%29.jpg",
+    "license": "CC BY 2.0",
+    "artist": "jeffreyw"
+  },
+  "wings-g5": {
+    "file": "photos/extra/wings-g5.jpg",
+    "bytes": 230086,
+    "size": [
+      1200,
+      800
+    ],
+    "commons_title": "File:DFC 6109 Sweet and sticky grilled chicken wings charred to caramelized perfection - a Thai street-food favorite.jpg",
+    "diff_vs_cover": 0.52,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3ADFC_6109_Sweet_and_sticky_grilled_chicken_wings_charred_to_caramelized_perfection_-_a_Thai_street-food_favorite.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "PattayaPatrol"
+  },
+  "wings-g6": {
+    "file": "photos/extra/wings-g6.jpg",
+    "bytes": 206816,
+    "size": [
+      1200,
+      800
+    ],
+    "commons_title": "File:DFC 6162 Sticky-sweet grilled chicken wings caramelized to a perfect char - a mouthwatering street-food favorite from Klet Kaeo Sattahip.jpg",
+    "diff_vs_cover": 0.56,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3ADFC_6162_Sticky-sweet_grilled_chicken_wings_caramelized_to_a_perfect_char_-_a_mouthwatering_street-food_favorite_from_Klet_Kaeo_Sattahip.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "PattayaPatrol"
+  },
+  "olivier-g3": {
+    "file": "photos/extra/olivier-g3.jpg",
+    "bytes": 196473,
+    "size": [
+      1200,
+      936
+    ],
+    "commons_title": "File:Салат Оливье 03.jpg",
+    "diff_vs_cover": 0.66,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3A%D0%A1%D0%B0%D0%BB%D0%B0%D1%82_%D0%9E%D0%BB%D0%B8%D0%B2%D1%8C%D0%B5_03.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Pannet"
+  },
+  "plov-g1": {
+    "file": "photos/extra/plov-g1.jpg",
+    "bytes": 144496,
+    "size": [
+      1200,
+      675
+    ],
+    "commons_title": "File:Uzbekistan style plov in Japan.jpg",
+    "diff_vs_cover": 0.69,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3AUzbekistan_style_plov_in_Japan.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "赤猫法師"
+  },
+  "plov-g2": {
+    "file": "photos/extra/plov-g2.jpg",
+    "bytes": 264812,
+    "size": [
+      900,
+      1200
+    ],
+    "commons_title": "File:Samarkan Pilaf.jpg",
+    "diff_vs_cover": 0.71,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3ASamarkan_Pilaf.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Muzaffar Murodovich"
+  },
+  "blini-g1": {
+    "file": "photos/extra/blini-g1.jpg",
+    "bytes": 211134,
+    "size": [
+      1200,
+      1200
+    ],
+    "commons_title": "File:50 блінкоў на талерцы 240 мм.jpg",
+    "diff_vs_cover": 0.54,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3A50_%D0%B1%D0%BB%D1%96%D0%BD%D0%BA%D0%BE%D1%9E_%D0%BD%D0%B0_%D1%82%D0%B0%D0%BB%D0%B5%D1%80%D1%86%D1%8B_240_%D0%BC%D0%BC.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Maksim L."
+  },
+  "blini-g2": {
+    "file": "photos/extra/blini-g2.jpg",
+    "bytes": 173485,
+    "size": [
+      1200,
+      800
+    ],
+    "commons_title": "File:Масленичные блины 01.jpg",
+    "diff_vs_cover": 0.44,
+    "commons_url": "https://commons.wikimedia.org/wiki/File%3A%D0%9C%D0%B0%D1%81%D0%BB%D0%B5%D0%BD%D0%B8%D1%87%D0%BD%D1%8B%D0%B5_%D0%B1%D0%BB%D0%B8%D0%BD%D1%8B_01.jpg",
+    "license": "CC BY-SA 4.0",
+    "artist": "Ростислав Александрович Луценко"
   }
 }

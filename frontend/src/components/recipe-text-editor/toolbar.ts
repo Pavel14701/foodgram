@@ -1,9 +1,9 @@
 /**
  * Тулбар WYSIWYG-редактора текст-блока (методика VC.ru): юзер печатает
- * обычный текст, выделяет его и жмёт кнопки — символы разметки не
+ * обычный текст, выделяет его и жмёт кнопки: символы разметки не
  * показывает и не вводит. Контент сериализуется в markdown и уходит
  * в payload блока {kind:"text", text}. H1 запрещён (у страницы рецепта
- * есть title) — в тулбаре только H2/H3.
+ * есть title): в тулбаре только H2/H3.
  */
 import type { Editor, Node as ProseMirrorNode } from "@tiptap/core";
 import {
@@ -37,7 +37,7 @@ interface MarkSerializerSpec {
 /**
  * Состояние сериализатора prosemirror-markdown. Публичные типы пакета
  * описывают класс некорректно (конструктор без параметров, `out` не
- * экспортирован, `Node` коллизирует с DOM) — работаем через локальный
+ * экспортирован, `Node` коллизирует с DOM): работаем через локальный
  * контракт, как это делает и сам tiptap-markdown.
  */
 interface SerializerState {
@@ -51,7 +51,7 @@ type SerializerStateConstructor = new (
   options: { hardBreakNodeName: string },
 ) => SerializerState;
 
-/** Действия тулбара (кнопка → команда редактора). */
+/** Действия тулбара (кнопка -> команда редактора). */
 export type TextToolbarActionId =
   | "bold"
   | "italic"
@@ -84,7 +84,7 @@ export const TEXT_TOOLBAR_ACTIONS: readonly TextToolbarAction[] = [
   { id: "clearFormat", label: "Сброс", title: "Очистить форматирование" },
 ];
 
-/** Применяет действие тулбара к редактору (кнопка → команда). */
+/** Применяет действие тулбара к редактору (кнопка -> команда). */
 export function runTextToolbarAction(
   editor: Editor,
   actionId: TextToolbarActionId,
@@ -172,6 +172,22 @@ export function removeTextLink(editor: Editor): boolean {
   return editor.chain().focus().extendMarkRange("link").unsetLink().run();
 }
 
+/**
+ * Правило видимости булбла: непустое выделение в сфокусированном редакторе,
+ * либо открытый режим правки ссылки (инлайн-инпут не даёт булблу спрятаться).
+ * Используется в shouldShow BubbleMenu-компонента.
+ */
+export function isBubbleVisible(
+  view: { hasFocus: () => boolean },
+  state: { selection: { empty: boolean } },
+  linkOpen: boolean,
+): boolean {
+  if (linkOpen) {
+    return true;
+  }
+  return view.hasFocus() && !state.selection.empty;
+}
+
 /** Текущий href ссылки под курсором (для инлайн-инпута), иначе "". */
 export function activeLinkHref(editor: Editor): string {
   const attributes: Record<string, unknown> = editor.getAttributes("link");
@@ -180,19 +196,19 @@ export function activeLinkHref(editor: Editor): string {
 }
 
 /**
- * Контент редактора → markdown для payload/draft.
+ * Контент редактора -> markdown для payload/draft.
  *
  * Сериализация идёт напрямую через стандартный MarkdownSerializerState
  * из prosemirror-markdown: у tiptap-markdown (getMarkdown) в override-слое
- * сериализатора баг с «выталкиванием» ограничителей жирного/курсива/зачёркнутого
- * из контейнерных блоков — `## **слово**` превращается в `## слово**`,
- * а соседний текст порой съедается. Парсинг markdown → doc остаётся за
+ * сериализатора баг с "выталкиванием" ограничителей жирного/курсива/зачёркнутого
+ * из контейнерных блоков: `## **слово**` превращается в `## слово**`,
+ * а соседний текст порой съедается. Парсинг markdown -> doc остаётся за
  * tiptap-markdown (расширение в RecipeTextEditor).
  */
 const defaultNodes: Record<string, unknown> = defaultMarkdownSerializer.nodes;
 const SERIALIZER_NODES = {
   ...defaultNodes,
-  // Имена узлов TipTap — camelCase, у prosemirror-markdown — snake_case.
+  // Имена узлов TipTap: camelCase, у prosemirror-markdown: snake_case.
   bulletList: defaultNodes["bullet_list"],
   orderedList: defaultNodes["ordered_list"],
   listItem: defaultNodes["list_item"],
@@ -213,7 +229,7 @@ const SERIALIZER_MARKS: Record<string, MarkSerializerSpec> = {
     mixable: false,
     expelEnclosingWhitespace: false,
   },
-  // В дефолтном наборе зачёркнутого нет — TipTap использует mark "strike".
+  // В дефолтном наборе зачёркнутого нет: TipTap использует mark "strike".
   strike: {
     open: "~~",
     close: "~~",
@@ -235,8 +251,8 @@ function serializeDocToMarkdown(
 }
 
 /**
- * Пустой редактор (isEmpty от TipTap, не по символам) даёт "" — так
- * валидация «нет блоков-пустышек» остаётся честной.
+ * Пустой редактор (isEmpty от TipTap, не по символам) даёт "": так
+ * валидация "нет блоков-пустышек" остаётся честной.
  */
 export function editorToMarkdown(editor: Editor): string {
   if (editor.isEmpty) {

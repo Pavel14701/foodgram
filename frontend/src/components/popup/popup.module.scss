@@ -42,6 +42,7 @@
 
 .popup__buttons {
   display: flex;
+  gap: 8px;
   margin-top: 20px;
   justify-content: center;
 }
@@ -51,7 +52,6 @@
 
   &:last-child {
     border: none;
-    margin-left: 4px;
   }
 }
 

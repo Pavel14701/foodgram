@@ -1,26 +1,30 @@
 $kind: http-request
-description: |
-  На себя → 400. Повторный POST → 400.
-  В ответе is_subscribed всегда true (только что подписались).
-  recipes — первые recipes_limit рецептов автора (default 3);
-  recipes_count — полное число рецептов автора.
-url: "{{baseUrl}}/api/v1/users/:user_id/subscribe/?recipes_limit=3"
+description: |-
+  Оформляет подписку на автора. Подписка на себя и повторный POST
+  дают 400. В ответе is_subscribed=true, recipes_count показывает
+  общее число рецептов автора, recipes содержит первые
+  recipes_limit рецептов (по умолчанию 3).
+url: '{{baseUrl}}/api/v1/users/{{userId}}/subscribe/?recipes_limit=5'
 method: POST
 headers:
   Accept: application/json
 queryParams:
-  recipes_limit: "3"
-pathVariables:
-  - key: user_id
-    value: "1921"
+  - key: recipes_limit
+    value: '5'
     disabled: false
-    description: "(Required) "
 auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Подписаться на автора: статус 201", function () {
+          pm.expect([201]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Подписаться на автора.resources/examples
-order: 2000
+order: 1000

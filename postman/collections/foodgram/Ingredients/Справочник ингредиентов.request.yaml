@@ -1,13 +1,31 @@
 $kind: http-request
-description: ""
-url: "{{baseUrl}}/api/v1/ingredients/?page=1&limit=6&name=string"
+description: |-
+  Пагинированный справочник ингредиентов. Ищет по подстроке
+  (icontains) в поле name; если name не передан, возвращаются все
+  ингредиенты по алфавиту. Публичный эндпоинт.
+url: '{{baseUrl}}/api/v1/ingredients/?page=1&limit=6&name=капуста'
 method: GET
 headers:
   Accept: application/json
 queryParams:
-  page: "1"
-  limit: "6"
-  name: string
+  - key: page
+    value: '1'
+    disabled: false
+  - key: limit
+    value: '6'
+    disabled: false
+  - key: name
+    value: капуста
+    disabled: false
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Справочник ингредиентов: статус 200", function () {
+          pm.expect([200]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Справочник ингредиентов.resources/examples
 order: 1000

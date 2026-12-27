@@ -1,9 +1,9 @@
 """Access-лог и сквозной request-id (заголовок X-Request-ID).
 
-Входящий валидный заголовок сохраняется (корреляция nginx→gunicorn→Django),
+Входящий валидный заголовок сохраняется (корреляция nginx->gunicorn->Django),
 иначе генерируется новый. request_id попадает в каждую запись запроса через
 `structlog.contextvars` (formatter с merge_contextvars) и в access-строку
-явным полем. duration_ms — время до возврата response: для streaming-
+явным полем. duration_ms - время до возврата response: для streaming-
 эндпоинтов (PDF) не включает отдачу тела.
 """
 

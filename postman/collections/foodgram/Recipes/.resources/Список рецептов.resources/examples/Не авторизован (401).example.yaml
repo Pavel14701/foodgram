@@ -1,0 +1,24 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/recipes/?page=1&limit=6&is_favorited=1&is_in_shopping_cart=1&author=42&tags=breakfast&tags=lunch'
+  method: GET
+  headers:
+    Accept: application/json
+response:
+  statusCode: 401
+  statusText: Unauthorized
+  headers:
+    Content-Type: application/json
+    WWW-Authenticate: Token
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "Not authenticated",
+            "type": "security"
+          }
+        ]
+      }
+order: 3000

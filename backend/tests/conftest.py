@@ -1,13 +1,20 @@
-"""Общие фикстуры тестов Foodgram."""
+"""Общие фикстуры тестов Foodgram + контроль раскладки по слоям.
+
+Маркер теста обязан совпадать с каталогом слоя (pytest_collection_
+modifyitems ниже); слои и запуск - docs/TESTING.md, схема слоёв -
+docs/ARCHITECTURE.md.
+"""
 
 from collections.abc import Generator
-from typing import Any
+from pathlib import Path
+from typing import Any, Final
 
 import pytest
 from django.core.cache import cache
 from django.core.management import call_command
 from django.test import Client
 
+from foodgram.celery import app as celery_app
 from foodgram.infra.storage import InMemoryStorage
 from foodgram.models import (
     AuthToken,
@@ -20,10 +27,23 @@ from recipes.models import (
     RecipeIngredient,
     Tag,
 )
-from tests.di import override_storage, reset_container
+from tests.support.di import override_storage, reset_container
 
 DEFAULT_COOKING_TIME = 20
 DEFAULT_INGREDIENT_AMOUNT = 200
+
+#: Минимум частей пути файла слоя: ``<слой>/<test_*.py>``.
+MIN_LAYER_PATH_PARTS: Final[int] = 2
+
+#: Каталог слоя -> обязательный маркер модуля.
+LAYER_MARKERS: Final[dict[str, str]] = {
+    "unit": "unit",
+    "api": "api",
+    "db": "db",
+    "contract": "contract",
+    "infra": "infra",
+    "seed": "seed",
+}
 
 
 @pytest.fixture(autouse=True)
@@ -35,6 +55,37 @@ def _clear_cache(settings: Any) -> None:  # noqa: ANN401
         },
     }
     cache.clear()
+
+
+@pytest.fixture(autouse=True)
+def _locmem_mailers(settings: Any) -> None:  # noqa: ANN401
+    """Locmem-транспорт писем через MAILERS (см. settings.py - почта).
+
+    Прод-настройки описывают SMTP/console в MAILERS["default"]; тесты
+    подменяют mailer "default" на locmem: письмо попадает в
+    django.core.mail.outbox и не идёт в сеть. Письма через DI-порт
+    Mailer и так идут в MemoryMailer - это для кода, читающего
+    transport напрямую (infra-тесты DjangoMailer, будущие проверки).
+    """
+    settings.MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.locmem.EmailBackend",
+        },
+    }
+
+
+@pytest.fixture(autouse=True)
+def _eager_celery(settings: Any) -> None:  # noqa: ANN401
+    """Celery в eager-режиме: задачи выполняются синхронно (CI тоже).
+
+    Брокер не нужен: .delay исполняет задачу в текущем процессе с
+    InMemoryStorage из тестового DI-контейнера. Отсрочки (countdown)
+    в eager-режиме схлопываются - "отложенное удаление" в тестах
+    выполняется сразу после конвертации.
+    """
+    settings.CELERY_TASK_ALWAYS_EAGER = True
+    settings.CELERY_BROKER_URL = "memory://"
+    celery_app.conf.update(task_always_eager=True, broker_url="memory://")
 
 
 @pytest.fixture(autouse=True)
@@ -144,13 +195,13 @@ def anon_client() -> Client:
 
 @pytest.fixture
 def tag(db: None) -> Tag:  # noqa: ARG001
-    """Тег «Завтрак»."""
+    """Тег "Завтрак"."""
     return Tag.objects.create(name="Завтрак", slug="breakfast")
 
 
 @pytest.fixture
 def ingredient(db: None) -> Ingredient:  # noqa: ARG001
-    """Ингредиент «Мука»."""
+    """Ингредиент "Мука"."""
     return Ingredient.objects.create(name="Мука", measurement_unit="г")
 
 
@@ -184,3 +235,44 @@ def recipe(user: User, tag: Tag, ingredient: Ingredient) -> Recipe:
 def seed_demo(db: None) -> None:  # noqa: ARG001
     """Демо-теги/ингредиенты через management-команду."""
     call_command("seed_demo")
+
+
+def pytest_collection_modifyitems(
+    config: pytest.Config,
+    items: list[pytest.Item],
+) -> None:
+    """Маркер теста обязан совпадать с каталогом слоя.
+
+    Файл в ``tests/unit/`` без маркера ``unit`` - или с чужим маркером
+    (например, ``db``) - ошибка коллекции: раскладка не должна
+    расползаться. Файлы на корне ``tests/`` и в не-слоевых каталогах
+    (``support/``) не проверяются.
+    """
+    violations: list[str] = []
+    for item in items:
+        path = Path(str(item.fspath))
+        try:
+            relative = path.relative_to(Path(__file__).parent)
+        except ValueError:
+            continue
+        parts = relative.parts
+        if len(parts) < MIN_LAYER_PATH_PARTS:
+            continue
+        marker = LAYER_MARKERS.get(parts[0])
+        if marker is None:
+            continue
+        foreign = [
+            name
+            for name in LAYER_MARKERS.values()
+            if name != marker and item.get_closest_marker(name) is not None
+        ]
+        if foreign or item.get_closest_marker(marker) is None:
+            found = sorted({m.name for m in item.iter_markers()})
+            violations.append(
+                f"tests/{relative.as_posix()}: pytestmark должен быть "
+                f"pytest.mark.{marker} (найдено: {found})",
+            )
+    if violations:
+        raise pytest.UsageError(
+            "Раскладка тестов по слоям нарушена:\n" + "\n".join(violations),
+        )

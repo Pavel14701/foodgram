@@ -1,7 +1,7 @@
 """Запись сгенерированных файлов и прогон форматтеров.
 
 Форматтеры запускаются с ``check=True``: ошибка isort/ruff format на
-сгенерированном коде — ошибка генерации, а не тихо испорченные файлы.
+сгенерированном коде - ошибка генерации, а не тихо испорченные файлы.
 """
 
 import shutil
@@ -18,7 +18,14 @@ def write_generated(
     """Пишет файлы и приводит их к стилю проекта (isort + ruff)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     for file_name, content in generated.items():
-        (out_dir / file_name).write_text(content, encoding="utf-8")
+        # newline="\n": в репозитории файлы с LF, а на Windows текстовый
+        # режим записи по умолчанию ставит CRLF, и проверка --check по байтам
+        # считает актуальные файлы устаревшими.
+        (out_dir / file_name).write_text(
+            content,
+            encoding="utf-8",
+            newline="\n",
+        )
     target = str(out_dir)
     subprocess.run(
         [sys.executable, "-m", "isort", "--quiet", target],
@@ -48,7 +55,7 @@ def write_generated(
                 # --exit-zero остаётся намеренно: этот прогон нужен
                 # только ради автофиксов (unused-import F401, UP и т.п.).
                 # Сгенерированный код закономерно нарушает часть линта
-                # (A002/PLR и подобное) — это не ошибка генерации, а
+                # (A002/PLR и подобное) - это не ошибка генерации, а
                 # свойство эмиттера; превращать остаточные нарушения в
                 # падение генерации нельзя, поэтому важна только
                 # безошибочность самих фиксов (check=True на процессе).

@@ -22,13 +22,13 @@ describe("tags adapter", () => {
     clearTokenMock.mockReset();
   });
 
-  it("listTags — GET /api/v1/tags/ без параметров", async () => {
+  it("listTags: GET /api/v1/tags/ без параметров", async () => {
     requestMock.mockResolvedValue([]);
     await listTags();
     expect(requestMock).toHaveBeenCalledWith("/api/v1/tags/");
   });
 
-  it("createTag — POST /api/v1/tags/ с именем (slug генерирует бэкенд)", async () => {
+  it("createTag: POST /api/v1/tags/ с именем (slug генерирует бэкенд)", async () => {
     const created = { id: 3, name: "Постное", slug: "postnoe" };
     requestMock.mockResolvedValue(created);
     const tag = await createTag({ name: "Постное" });

@@ -1,28 +1,63 @@
 $kind: http-request
-description: |
-  image_key — из POST /api/v1/uploads/presign/ (purpose=recipe_image). Бэкенд
-  проверяет префикс recipes/{user_id}/ (чужой → 403) и делает HeadObject
-  (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
-url: "{{baseUrl}}/api/v1/recipes/"
+description: |-
+  Создаёт рецепт. image_key берётся из POST /api/v1/uploads/presign/
+  (purpose=recipe_image). Бэкенд проверяет, что префикс
+  recipes/{user_id}/ принадлежит текущему пользователю (чужой
+  префикс даёт 403), и проверяет наличие объекта в хранилище
+  (нет объекта, 400 с ErrorDetail.loc = ["image_key"]).
+
+  ingredients: строки с одинаковой group (uuid-строка) образуют
+  группу взаимозаменяемых альтернатив («или то, или то»); в одной
+  группе должно быть не меньше 2 строк (иначе 400), строка без
+  group - обычный ингредиент. В ответе у основной строки группы
+  alternatives содержит остальные строки той же группы.
+
+  blocks: обязательны, минимум 1. Возможные элементы:
+  {kind: text, text}; {kind: image или video, upload_key}
+  (object_key из presign с purpose=recipe_attachment; чужой префикс
+  даёт 403, нет объекта даёт 400); {kind: video_link, url} (схема
+  https); {kind: gallery, items: [upload_key, ...]}. Несоответствие
+  между kind и остальными полями даёт 400 с ErrorDetail.loc =
+  ["blocks"]. Порядок в массиве задаёт порядок блоков (order с 0);
+  RecipeOut.text собирается из текстов text-блоков.
+
+  В ответе is_favorited=false и is_in_shopping_cart=false: никто не
+  мог добавить только что созданный рецепт; blocks содержит
+  созданные блоки.
+url: '{{baseUrl}}/api/v1/recipes/'
 method: POST
 headers:
-  Content-Type: application/json
   Accept: application/json
+  Content-Type: application/json
 body:
   type: json
   content: |-
     {
-      "name": "string",
-      "image_key": "recipes/74218159/96b71727-8e57-2fbf-ad2c-2f8a7930c0c4.png",
+      "name": "Оливье классический",
+      "image_key": "{{imageKey}}",
       "tags": [
-        "u3"
+        "lunch",
+        "dinner"
       ],
-      "cooking_time": 9180,
-      "text": "string",
+      "cooking_time": 60,
       "ingredients": [
         {
-          "id": 9226,
-          "amount": 7098
+          "id": {{ingredientId1}},
+          "amount": 4
+        },
+        {
+          "id": {{ingredientId2}},
+          "amount": 2
+        },
+        {
+          "id": {{ingredientId3}},
+          "amount": 4
+        }
+      ],
+      "blocks": [
+        {
+          "kind": "text",
+          "text": "Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте."
         }
       ]
     }
@@ -30,8 +65,46 @@ auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Подставляем реальные id ингредиентов из справочника стенда.
+      pm.sendRequest({
+          url: pm.variables.get("baseUrl")
+              + "/api/v1/ingredients/?limit=3",
+          method: "GET",
+      }, function (err, res) {
+          if (err || res.code !== 200) { return; }
+          const rows = res.json().page.object_list;
+          const names = [
+              "ingredientId1",
+              "ingredientId2",
+              "ingredientId3",
+          ];
+          rows.forEach(function (row, index) {
+              if (index < names.length) {
+                  pm.collectionVariables.set(
+                      names[index],
+                      String(row.id),
+                  );
+              }
+          });
+      });
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Создать рецепт: статус 201", function () {
+          pm.expect([201]).to.include(pm.response.code);
+      });
+      if (pm.response.code === 201) {
+          pm.collectionVariables.set(
+              "recipeId",
+              String(pm.response.json().id),
+          );
+      }
 settings: {}
 examples: ./.resources/Создать рецепт.resources/examples
 order: 2000

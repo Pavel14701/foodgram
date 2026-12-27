@@ -1,10 +1,10 @@
-"""Модели домена «каталог и рецепты».
+"""Модели домена "каталог и рецепты".
 
 Tag, Ingredient, Recipe, RecipeIngredient, RecipeBlock,
-RecipeGalleryItem. FK на автора — по строке
+RecipeGalleryItem. FK на автора - по строке
 ``settings.AUTH_USER_MODEL`` (Django-идиома для ссылок на пользователя
 из чужого приложения, без импорта моделей users). Таблицы исторически
-именованы ``foodgram_*`` — переименовываются миграцией
+именованы ``foodgram_*`` - переименовываются миграцией
 ``0002_rename_tables`` (см. migrations/).
 """
 
@@ -12,6 +12,8 @@ from typing import ClassVar
 
 from django.conf import settings
 from django.db import models
+
+from recipes.domain import blocks as block_rules
 
 
 class Tag(models.Model):
@@ -27,9 +29,9 @@ class Tag(models.Model):
 class Ingredient(models.Model):
     """Ингредиент (справочник).
 
-    ``created_by`` — пользователь, добавивший ингредиент через
+    ``created_by`` - пользователь, добавивший ингредиент через
     POST /api/ingredients/ (кастомные ингредиенты); для справочника из
-    сидов/админки — NULL (SET_NULL: удаление автора не трогает
+    сидов/админки - NULL (SET_NULL: удаление автора не трогает
     справочник).
     """
 
@@ -83,9 +85,9 @@ class Recipe(models.Model):
 class RecipeIngredient(models.Model):
     """Ингредиент в составе рецепта.
 
-    ``group`` — необязательный UUID группы ВЗАИМОЗАМЕНЯЕМЫХ альтернатив:
-    строки одного рецепта с одинаковой group — «или то, или то» (первая
-    по pk — основная, остальные отдаются в alternatives). NULL — обычный
+    ``group`` - необязательный UUID группы ВЗАИМОЗАМЕНЯЕМЫХ альтернатив:
+    строки одного рецепта с одинаковой group - "или то, или то" (первая
+    по pk - основная, остальные отдаются в alternatives). NULL - обычный
     ингредиент без альтернатив.
     """
 
@@ -118,26 +120,61 @@ class RecipeIngredient(models.Model):
 class RecipeBlock(models.Model):
     """Блок контента рецепта: юзер сам собирает контент из блоков.
 
-    kind=text — markdown-текст (денормализованное превью Recipe.text
-    собирается из текстов text-блоков через пустую строку); kind=image|video —
+    kind=text - markdown-текст (денормализованное превью Recipe.text
+    собирается из текстов text-блоков через пустую строку); kind=image|video -
     загруженный в storage файл (object_key из presign,
-    purpose=recipe_attachment); kind=video_link — внешняя https-ссылка;
-    kind=gallery — галерея загруженных изображений (строки
-    RecipeGalleryItem). Порядок блоков — (order, pk); удаление рецепта
+    purpose=recipe_attachment); kind=video_link - внешняя https-ссылка;
+    kind=gallery - галерея загруженных изображений (строки
+    RecipeGalleryItem). Порядок блоков - (order, pk); удаление рецепта
     удаляет блоки каскадом (объекты storage не чистятся).
+
+    ``layout`` - вариант показа блока на странице; опционален, по
+    умолчанию "normal". РЕЛЕВАНТЕН для kind=image (normal | wide |
+    float_left | float_right) и kind=gallery (normal | strip | carousel
+    | collage); у остальных kind игнорируется - хранится дефолт
+    "normal", в API-ответах поле не отдаётся.
+
+    Константы kind/layout - единый источник в домене
+    (recipes.domain.blocks: правила валидации живут там); модель
+    импортирует их для choices и сохраняет прежний доступ
+    ``RecipeBlock.KIND_*`` / ``LAYOUTS_BY_KIND``.
     """
 
-    KIND_TEXT = "text"
-    KIND_IMAGE = "image"
-    KIND_VIDEO = "video"
-    KIND_VIDEO_LINK = "video_link"
-    KIND_GALLERY = "gallery"
+    KIND_TEXT = block_rules.KIND_TEXT
+    KIND_IMAGE = block_rules.KIND_IMAGE
+    KIND_VIDEO = block_rules.KIND_VIDEO
+    KIND_VIDEO_LINK = block_rules.KIND_VIDEO_LINK
+    KIND_GALLERY = block_rules.KIND_GALLERY
     KIND_CHOICES: ClassVar[tuple[tuple[str, str], ...]] = (
         (KIND_TEXT, "Текст"),
         (KIND_IMAGE, "Изображение"),
         (KIND_VIDEO, "Видео-файл"),
         (KIND_VIDEO_LINK, "Видео-ссылка"),
         (KIND_GALLERY, "Галерея"),
+    )
+    LAYOUT_NORMAL = block_rules.LAYOUT_NORMAL
+    LAYOUT_WIDE = block_rules.LAYOUT_WIDE
+    LAYOUT_FLOAT_LEFT = block_rules.LAYOUT_FLOAT_LEFT
+    LAYOUT_FLOAT_RIGHT = block_rules.LAYOUT_FLOAT_RIGHT
+    LAYOUT_STRIP = block_rules.LAYOUT_STRIP
+    LAYOUT_CAROUSEL = block_rules.LAYOUT_CAROUSEL
+    LAYOUT_COLLAGE = block_rules.LAYOUT_COLLAGE
+    LAYOUT_CHOICES: ClassVar[tuple[tuple[str, str], ...]] = (
+        (LAYOUT_NORMAL, "Обычный"),
+        (LAYOUT_WIDE, "Во всю ширину"),
+        (LAYOUT_FLOAT_LEFT, "Плавание слева"),
+        (LAYOUT_FLOAT_RIGHT, "Плавание справа"),
+        (LAYOUT_STRIP, "Лента"),
+        (LAYOUT_CAROUSEL, "Карусель"),
+        (LAYOUT_COLLAGE, "Коллаж"),
+    )
+    #: Варианты показа image-блока (контракт RecipeBlockInput.layout).
+    IMAGE_LAYOUTS: ClassVar[frozenset[str]] = block_rules.IMAGE_LAYOUTS
+    #: Варианты показа gallery-блока.
+    GALLERY_LAYOUTS: ClassVar[frozenset[str]] = block_rules.GALLERY_LAYOUTS
+    #: Допустимые layout'ы по kind; у остальных kind вариантов нет.
+    LAYOUTS_BY_KIND: ClassVar[dict[str, frozenset[str]]] = (
+        block_rules.LAYOUTS_BY_KIND
     )
 
     recipe = models.ForeignKey(
@@ -147,6 +184,18 @@ class RecipeBlock(models.Model):
     )
     order = models.PositiveSmallIntegerField(default=0)
     kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    layout = models.CharField(
+        max_length=11,
+        choices=LAYOUT_CHOICES,
+        blank=True,
+        default=LAYOUT_NORMAL,
+        help_text=(
+            "Вариант показа блока; опционален, по умолчанию «normal». "
+            "Релевантен для kind=image (normal/wide/float_left/"
+            "float_right) и kind=gallery (normal/strip/carousel/"
+            "collage), у остальных kind игнорируется."
+        ),
+    )
     text = models.TextField(blank=True, default="")
     object_key = models.CharField(max_length=200, null=True, blank=True)
     url = models.URLField(null=True, blank=True)
@@ -189,9 +238,9 @@ class RecipeBlock(models.Model):
 class RecipeGalleryItem(models.Model):
     """Изображение внутри gallery-блока рецепта.
 
-    ``object_key`` — ключ объекта в storage (presign,
+    ``object_key`` - ключ объекта в storage (presign,
     purpose=recipe_attachment); публичный URL строит storage. Порядок
-    внутри блока — (order, id).
+    внутри блока - (order, id).
     """
 
     block = models.ForeignKey(

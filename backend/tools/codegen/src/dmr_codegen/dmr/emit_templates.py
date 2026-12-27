@@ -1,6 +1,6 @@
 """Эмиттер файлов из dmr_codegen/templates/ (шаблоны, не спека).
 
-Шаблоны — «стандартная реализация» DMR-слоя: Actor-классы, runtime-glue
+Шаблоны - "стандартная реализация" DMR-слоя: Actor-классы, runtime-glue
 с Actor-билдерами и база contracts.py (foundation). Не зависят от
 OpenAPI-спеки; правятся руками в templates/, затем штампуются в
 generated/. Спека-зависимые модули (schemas/contracts/controllers/
@@ -32,15 +32,15 @@ def render_template(name: str, render: RenderConfig) -> str:
 
 
 def gen_actor(render: RenderConfig) -> str:
-    """generated/actor.py — Actor-классы из шаблона."""
+    """generated/actor.py - Actor-классы из шаблона."""
     return render_template("actor", render)
 
 
 def gen_middleware(render: RenderConfig) -> str:
-    """generated/middleware.py — CurrentTokenMiddleware из шаблона."""
+    """generated/middleware.py - CurrentTokenMiddleware из шаблона."""
     return render_template("middleware", render)
 
 
 def gen_runtime(render: RenderConfig) -> str:
-    """generated/runtime.py — Actor-билдеры + RUNTIME-синглтон."""
+    """generated/runtime.py - Actor-билдеры + RUNTIME-синглтон."""
     return render_template("runtime", render)

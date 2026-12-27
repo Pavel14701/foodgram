@@ -1,0 +1,26 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/recipes/{{recipeId}}/'
+  method: DELETE
+  headers:
+    Accept: application/json
+response:
+  statusCode: 403
+  statusText: Forbidden
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "image key belongs to another user",
+            "type": "permission_denied",
+            "loc": [
+              "avatar_key"
+            ]
+          }
+        ]
+      }
+order: 3000

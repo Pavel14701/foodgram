@@ -108,6 +108,22 @@ export function Account({
 
         <div className={styles.accountControls}>
           <ul className={styles.accountLinks}>
+            {userContext.id !== undefined && (
+              <li className={styles.accountLinkItem}>
+                <LinkComponent
+                  className={styles.accountLink}
+                  href={`/user/${String(userContext.id)}`}
+                  title={
+                    <div className={styles.accountLinkTitle}>
+                      <div className={styles.accountLinkIcon}>
+                        <Icons.UserIcon />
+                      </div>
+                      Мой профиль
+                    </div>
+                  }
+                />
+              </li>
+            )}
             {UserMenu.map((menuItem) => {
               return (
                 <li className={styles.accountLinkItem} key={menuItem.href}>

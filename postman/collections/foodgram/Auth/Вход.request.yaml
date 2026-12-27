@@ -1,19 +1,70 @@
 $kind: http-request
-description: |
-  400 — валидация тела (email формат, обязательные поля).
-  401 — неверные credentials (AuthenticationError).
-url: "{{baseUrl}}/api/v1/auth/token/login/"
+description: |-
+  Проверяет email и пароль, возвращает auth_token для заголовка
+  `Authorization: Token <auth_token>`.
+  400: тело не прошло валидацию (нет обязательного поля или есть
+  лишнее).
+  401: неверная пара email и пароль, отдельная ошибка для
+  несуществующего email не возвращается.
+  429: слишком много попыток входа (rate limit).
+url: '{{baseUrl}}/api/v1/auth/token/login/'
 method: POST
 headers:
-  Content-Type: application/json
   Accept: application/json
+  Content-Type: application/json
 body:
   type: json
   content: |-
     {
-      "email": "5Wf@OzyCcWdEGVnOfVMEs.iur",
-      "password": "string"
+      "email": "{{runnerEmail}}",
+      "password": "{{runnerPassword}}"
     }
+auth:
+  type: noauth
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Если пользователя ещё нет (чистый стенд), создаём его
+      // служебным запросом регистрации перед входом.
+      pm.sendRequest({
+          url: pm.variables.get("baseUrl")
+              + "/api/v1/auth/token/login/",
+          method: "POST",
+          header: { "Content-Type": "application/json" },
+          body: { mode: "raw", raw: JSON.stringify({
+              email: pm.variables.get("runnerEmail"),
+              password: pm.variables.get("runnerPassword"),
+          }) },
+      }, function (err, res) {
+          if (err || res.code !== 200) {
+              const vars = pm.variables;
+              pm.sendRequest({
+                  url: vars.get("baseUrl") + "/api/v1/users/",
+                  method: "POST",
+                  header: { "Content-Type": "application/json" },
+                  body: { mode: "raw", raw: JSON.stringify({
+                      email: vars.get("runnerEmail"),
+                      password: vars.get("runnerPassword"),
+                      username: vars.get("runnerUsername"),
+                      first_name: vars.get("runnerFirstName"),
+                      last_name: vars.get("runnerLastName"),
+                  }) },
+              }, function () {});
+          }
+      });
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Вход: статус 200", function () {
+          pm.expect([200]).to.include(pm.response.code);
+      });
+      if (pm.response.code === 200) {
+          pm.collectionVariables.set(
+              "apiKey",
+              "Token " + pm.response.json().auth_token,
+          );
+      }
 settings: {}
 examples: ./.resources/Вход.resources/examples
 order: 1000

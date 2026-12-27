@@ -4,7 +4,7 @@
 #   cp .env.example .env && docker compose up -d
 # Ключи S3 выдаются автоматически: garage-bootstrap записывает их в
 # garage-credentials.env (в .gitignore), web получает их через env_file
-# и стартует после завершения bootstrap — ручных шагов нет.
+# и стартует после завершения bootstrap - ручных шагов нет.
 
 x-logging: &logging
   driver: json-file
@@ -31,7 +31,7 @@ services:
   garage:
     logging: *logging
     image: dxflrs/garage:v1.0.1
-    # Секреты — через env (как на проде); значения по умолчанию — для
+    # Секреты - через env (как на проде); значения по умолчанию - для
     # локальной разработки (compose подхватывает backend/.env, если есть).
     environment:
       GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
@@ -51,11 +51,11 @@ services:
       start_period: 30s
 
   # Разовая инициализация Garage: layout, ключ local-key, бакет foodgram,
-  # выдача ключей приложения в garage-credentials.env (ротация ключа —
+  # выдача ключей приложения в garage-credentials.env (ротация ключа -
   # удалением файла фрагмента и перезапуском этого сервиса)
   garage-bootstrap:
     logging: *logging
-    # dxflrs/garage не содержит шелла — берём бинарь garage в alpine+bash
+    # dxflrs/garage не содержит шелла - берём бинарь garage в alpine+bash
     # (см. docker/garage/Dockerfile.bootstrap)
     build:
       context: ./docker/garage
@@ -135,6 +135,85 @@ services:
       sh -c "python manage.py migrate &&
              python manage.py seed_demo &&
              python manage.py runserver 0.0.0.0:8000"
+
+  # Воркер AVIF-конвертации (Celery): забирает задачи из Redis (db 1 -
+  # кэш живёт в db 0), качает оригиналы из Garage и кладёт .avif рядом.
+  # Образ и env как у web; конвертация - единственная фоновая нагрузка.
+  celery-worker:
+    logging: *logging
+    build: .
+    restart: unless-stopped
+    env_file:
+      - path: ./garage-credentials.env
+        required: false
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      garage:
+        condition: service_healthy
+      garage-bootstrap:
+        condition: service_completed_successfully
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-secret-key-change-me}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      DJANGO_DB_ENGINE: postgresql
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,web
+      POSTGRES_DB: foodgram
+      POSTGRES_USER: foodgram
+      POSTGRES_PASSWORD: foodgram
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      STORAGE_INTERNAL_ENDPOINT: http://garage:3900
+      STORAGE_PUBLIC_ENDPOINT: http://localhost:3902
+      STORAGE_PUBLIC_HOST: http://localhost:3902
+      STORAGE_BUCKET: foodgram
+      STORAGE_REGION: garage
+      BASE_URL: http://localhost:5173
+      FRONTEND_ORIGIN: http://localhost:5173
+    command:
+      ["celery", "-A", "foodgram", "worker", "--loglevel=info",
+       "--concurrency=2"]
+
+  # Воркер исходящей почты (transactional outbox): на dev EMAIL_HOST не
+  # задан - письма печатаются в лог этого контейнера (console-бэкенд).
+  mail-worker:
+    logging: *logging
+    build: .
+    restart: unless-stopped
+    env_file:
+      - path: ./garage-credentials.env
+        required: false
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-secret-key-change-me}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
+      DJANGO_DB_ENGINE: postgresql
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,web
+      POSTGRES_DB: foodgram
+      POSTGRES_USER: foodgram
+      POSTGRES_PASSWORD: foodgram
+      POSTGRES_HOST: db
+      POSTGRES_PORT: "5432"
+      REDIS_URL: redis://redis:6379/0
+      BASE_URL: http://localhost:5173
+      # На dev почту не отправляем: пустой EMAIL_HOST = console-бэкенд.
+      # Для проверки SMTP заполните EMAIL_* из .env.example
+      EMAIL_HOST: ${EMAIL_HOST:-}
+      EMAIL_PORT: ${EMAIL_PORT:-587}
+      EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+      EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+      EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+      EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-noreply@pavel-foodgram.duckdns.org}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Foodgram}
+    command: ["python", "manage.py", "send_outbox", "--loop", "--interval", "30"]
 
 volumes:
   garage-data:

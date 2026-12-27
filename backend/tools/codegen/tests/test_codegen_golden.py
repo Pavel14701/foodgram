@@ -1,23 +1,23 @@
 """Голден-тесты кодогенератора: вывод foodgram-codegen байт-в-байт.
 
-Полный конвейер (dmr_codegen.dmr.engine.generate: build_artifacts +
+Полный процесс (dmr_codegen.dmr.engine.generate: build_artifacts +
 isort/ruff-форматирование) гоняется на боевой спеке (postman/specs/
 openapi.yaml + реальные сервисы) и на минимальных фикстурных спеках из
 golden_specs/, после чего каждый из 10 сгенерированных файлов
 сверяется байт-в-байт с фикстурой goldens/. Рефакторинг dmr_codegen
 не может тихо поменять транспортный слой.
 
-Кейсы synthetic/<name> покрывают по одной «хитрой» фиче генератора:
-nullable-union (type-список с "null" и anyOf), enum → Literal, вложенные
+Кейсы synthetic/<name> покрывают по одной "хитрой" фиче генератора:
+nullable-union (type-список с "null" и anyOf), enum -> Literal, вложенные
 массивы с item-level Meta, DMR-конверт пагинации, raw/text-ответ,
 binary-файл, webhooks (отсутствующая секция и заполненная).
 
 Регенерация фикстур: ``UPDATE_GOLDENS=1 uv run pytest
-tools/codegen/tests/test_codegen_golden.py`` — фикстуры
+tools/codegen/tests/test_codegen_golden.py`` - фикстуры
 перезаписываются актуальным выводом; расхождение в git diff нужно
 просмотреть и принять осознанно.
 
-Единственная нормализация — переводы строк (CR LF → LF): фикстуры
+Единственная нормализация - переводы строк (CR LF -> LF): фикстуры
 хранятся с LF (как их хранит git: ``.gitattributes: * text=auto``),
 а write_generated пишет файлы текстом, то есть с os.linesep (CRLF на
 Windows). Остальные байты сравниваются строго.
@@ -29,7 +29,7 @@ Windows). Остальные байты сравниваются строго.
 Синтетические спеки сервисов не требуют: методы синтезируются из
 спеки (dmr_codegen.dmr.operations), services_glob указывает на
 временную директорию с одним посторонним сервисом (glob с нулём
-совпадений — ошибка генератора, а посторонние методы автосвязку не
+совпадений - ошибка генератора, а посторонние методы автосвязку не
 трогают).
 """
 
@@ -55,7 +55,7 @@ UPDATE_GOLDENS = os.environ.get("UPDATE_GOLDENS") == "1"
 
 REAL_CASE = "real_spec"
 
-#: Синтетические спеки: golden_specs/<name>.yaml → фикстура
+#: Синтетические спеки: golden_specs/<name>.yaml -> фикстура
 #: goldens/synthetic/<name>/.
 SYNTHETIC_CASES: tuple[str, ...] = (
     "nullable_union",
@@ -69,10 +69,10 @@ SYNTHETIC_CASES: tuple[str, ...] = (
 )
 
 #: Точный набор файлов генерации: новый или удалённый файл ломает тест
-#: осознанно — набор фикстур меняется только через UPDATE_GOLDENS=1.
+#: осознанно - набор фикстур меняется только через UPDATE_GOLDENS=1.
 #: Фикстура файла <name> хранится рядом как <name>.txt: файлы *.py под
 #: tests/ проверяются mypy (files = tests), а сгенерированный код как
-#: отдельные модули не проверяем — сравниваем только байты.
+#: отдельные модули не проверяем - сравниваем только байты.
 #: Базовый набор файлов; реестры binary/webhooks эмитятся только при
 #: наличии соответствующих разделов в спеке (пустой реестр никем не
 #: потребляется, поэтому файл не создаётся).
@@ -109,12 +109,12 @@ def _golden_dir(case: str) -> Path:
 
 
 def _golden_file_name(generated_name: str) -> str:
-    """Имя фикстуры сгенерированного файла: actor.py → actor.py.txt."""
+    """Имя фикстуры сгенерированного файла: actor.py -> actor.py.txt."""
     return f"{generated_name}.txt"
 
 
 def _case_config(case: str, workspace: Path) -> CodegenConfig:
-    """CodegenConfig кейса поверх боевого CONFIG; out_dir — временный."""
+    """CodegenConfig кейса поверх боевого CONFIG; out_dir - временный."""
     out_dir = workspace / "out"
     out_dir.mkdir()
     if case == REAL_CASE:
@@ -123,7 +123,7 @@ def _case_config(case: str, workspace: Path) -> CodegenConfig:
     services_dir.mkdir()
     # Посторонний сервис: glob обязан что-то найти, а его методы (имена
     # заведомо не совпадают ни с одним operationId спеки) на вывод не
-    # влияют — операции синтезируются из спеки.
+    # влияют - операции синтезируются из спеки.
     (services_dir / "unrelated_service.py").write_text(
         "class UnrelatedService:\n"
         "    def totally_unrelated_probe_op(self) -> None:\n"
@@ -140,7 +140,7 @@ def _case_config(case: str, workspace: Path) -> CodegenConfig:
 
 
 def _generate_to_workspace(case: str, workspace: Path) -> Path:
-    """Полный конвейер генерации кейса; возвращает out_dir."""
+    """Полный процесс генерации кейса; возвращает out_dir."""
     config = _case_config(case, workspace)
     generate(config)
     out_dir = config.out_dir
@@ -154,7 +154,7 @@ def _generate_to_workspace(case: str, workspace: Path) -> Path:
 
 
 def _normalize_newlines(raw: bytes) -> bytes:
-    """Единственная нормализация — переводы строк (CR LF → LF).
+    """Единственная нормализация - переводы строк (CR LF -> LF).
 
     write_generated пишет файлы текстом, то есть с os.linesep (CRLF на
     Windows), а git хранит текст в LF (``* text=auto``). Чтобы фикстуры
@@ -164,7 +164,7 @@ def _normalize_newlines(raw: bytes) -> bytes:
 
 
 def _read_golden(golden_file: Path) -> bytes:
-    """Читает фикстуру; отсутствие файла — ошибка с подсказкой."""
+    """Читает фикстуру; отсутствие файла - ошибка с подсказкой."""
     if not golden_file.exists():
         pytest.fail(
             f"{golden_file}: нет фикстуры — перегенерируйте с"

@@ -1,7 +1,7 @@
-"""Движок кодогенерации: спека + сервисы → словарь файлов api/generated.
+"""Движок кодогенерации: спека + сервисы -> словарь файлов api/generated.
 
 Слой dmr: знает конвенции django-modern-rest и структуру вывода, но не
-знает конкретного проекта — пути и строки проекта приходят в
+знает конкретного проекта - пути и строки проекта приходят в
 CodegenConfig (см. dmr_codegen.foodgram.entry).
 """
 
@@ -30,11 +30,11 @@ from dmr_codegen.universal.spec import header_token_scheme, load_spec
 
 
 def resolve_service_files(config: CodegenConfig) -> list[Path]:
-    """Разворачивает glob сервисов; ноль совпадений — громкая ошибка.
+    """Разворачивает glob сервисов; ноль совпадений - громкая ошибка.
 
-    ``services_glob`` — шаблон относительно ``cwd`` (проект может
+    ``services_glob`` - шаблон относительно ``cwd`` (проект может
     раскладывать доменную логику по приложениям: ``src/*/logic.py``).
-    ``__init__.py`` не считается сервисом; сортировка — для
+    ``__init__.py`` не считается сервисом; сортировка - для
     детерминизма обхода.
     """
     matched = sorted(
@@ -55,7 +55,7 @@ def resolve_service_files(config: CodegenConfig) -> list[Path]:
 def build_artifacts(config: CodegenConfig) -> dict[str, str]:
     """Собирает словарь {имя_файла: содержимое} по переданному конфигу.
 
-    Эмиттер может вернуть ``None`` — файл не создаётся вовсе (например,
+    Эмиттер может вернуть ``None`` - файл не создаётся вовсе (например,
     пустые реестры binary-каналов/webhooks никем не потребляются).
     """
     if not config.spec_path.exists():

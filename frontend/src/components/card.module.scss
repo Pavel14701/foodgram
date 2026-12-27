@@ -18,7 +18,7 @@
   @media screen and (max-width: t.$bp-form) {
     max-width: 100%;
 
-    // Нижняя белая «шапка» карточки абсолютна: при её максимальной высоте
+    // Нижняя белая "шапка" карточки абсолютна: при её максимальной высоте
     // (~234px: заголовок в 2 строки + строка автора + кнопки) фото 279px
     // почти не перекрывается
     min-height: 480px;
@@ -128,7 +128,7 @@
   line-height: 120%;
   color: t.$color-black;
   padding: 0;
-  // Название в 1-2 строки с многоточием — высокое имя не ломает карточку
+  // Название в 1-2 строки с многоточием: высокое имя не ломает карточку
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -169,14 +169,6 @@
   margin-bottom: 36px;
 }
 
-.card__tag {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  text-transform: capitalize;
-  z-index: 2;
-}
-
 .card__author-image {
   min-width: 36px;
   max-width: 36px;
@@ -205,10 +197,14 @@
   }
 }
 
-// Tag
+// Tag: длинные имена не ломают ряд (многоточие внутри пилюли).
+// Блок вместо flex: text-overflow работает на блочном контейнере с текстом.
 .tag {
-  display: flex;
-  align-items: center;
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 16px;
   padding: 8px 16px;
   font-weight: 500;
@@ -230,13 +226,47 @@
   padding-left: 12px;
 }
 
-// Pagination
+// Ряд тегов на карточке: ровно одна строка у правого верхнего края:
+// без переноса (10 тегов перекрывали карточку рядами пилюль), лишнее
+// уходит в счётчик "+N". Стоит после .tags-container, чтобы nowrap
+// перебил его flex-wrap: wrap (каскад: равная специфичность, последний
+// в файле выигрывает).
+.card__tag {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  text-transform: capitalize;
+  z-index: 2;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+// Счётчик скрытых тегов на карточке: тот же стиль пилюли, приглушённый,
+// не кликабельный: карточка целиком ведёт на рецепт
+.tagMore {
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 16px;
+  padding: 8px 16px;
+  font-weight: 500;
+  line-height: 1;
+  border: 1px solid t.$color-muted;
+  border-radius: t.$radius-pill;
+  color: t.$color-text-secondary;
+  background-color: rgba(0, 0, 0, 0.05);
+}
+
+// Pagination: компактный ряд, клетки вплотную (hit 36x44, зазор ~17px),
+// стрелки 44x44 с 8px отступом. Логика окон: components/pagination/index.tsx.
 .pagination {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  row-gap: 6px;
+  row-gap: 8px;
   margin-top: 52px;
 }
 
@@ -245,20 +275,22 @@
   display: flex;
   align-items: center;
   justify-content: center;
+  min-width: 36px;
+  height: 44px;
+  padding: 0 6px;
+  // сброс браузерных стилей кнопки (элементы пагинации: <button>)
+  background: none;
+  border: 0;
+  font: inherit;
   color: t.$color-muted;
   font-size: 32px;
-  margin-right: 10px;
   font-weight: 600;
-  min-width: 44px;
-  height: 44px;
+  line-height: 1;
+  border-radius: t.$radius-pill;
+  transition: color 0.15s ease;
 
-  &:last-child {
-    margin-right: 0;
-  }
-
-  @media screen and (max-width: t.$bp-mobile) {
-    font-size: 23px;
-    margin-right: 4px;
+  &:hover {
+    color: t.$color-black;
   }
 }
 
@@ -267,10 +299,11 @@
   cursor: default;
 }
 
-// Многоточие между окном страниц и краями — не кликается
+// Многоточие между окном страниц и краями: не кликается
 .paginationDots {
   cursor: default;
-  min-width: 30px;
+  min-width: 20px;
+  padding: 0;
   letter-spacing: 2px;
 }
 
@@ -279,32 +312,28 @@
   min-width: 44px;
   width: 100%;
   height: 44px;
+  padding: 0;
   display: flex;
   align-items: center;
   background: t.$color-black;
   justify-content: center;
   max-width: 44px;
   border-radius: 44px;
+  // сброс браузерных стилей кнопки (стрелки пагинации: <button>)
+  border: 0;
+  font: inherit;
 }
 
 .arrowLeft {
-  margin-right: 24px;
-
-  @media screen and (max-width: t.$bp-mobile) {
-    margin-right: 8px;
-  }
+  margin-right: 8px;
 }
 
 .arrowRight {
-  margin-left: 24px;
+  margin-left: 8px;
 
   svg {
     transform: rotate(180deg);
     transform-origin: center center;
-  }
-
-  @media screen and (max-width: t.$bp-mobile) {
-    margin-left: 8px;
   }
 }
 
@@ -314,6 +343,29 @@
 
   path {
     stroke: t.$color-muted;
+  }
+}
+
+@media screen and (max-width: 660px) {
+  .paginationItem {
+    font-size: 23px;
+    min-width: 30px;
+    height: 40px;
+    padding: 0 4px;
+  }
+
+  .arrow {
+    min-width: 40px;
+    height: 40px;
+    max-width: 40px;
+  }
+
+  .arrowLeft {
+    margin-right: 4px;
+  }
+
+  .arrowRight {
+    margin-left: 4px;
   }
 }
 

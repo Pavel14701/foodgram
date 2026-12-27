@@ -1,0 +1,15 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/recipes/download_shopping_cart/'
+  method: GET
+  headers:
+    Accept: application/pdf
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/pdf
+  body:
+    type: text
+    content: ''
+order: 1000

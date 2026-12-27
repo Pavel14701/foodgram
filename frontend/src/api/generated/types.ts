@@ -15,8 +15,13 @@ export interface paths {
     put?: never;
     /**
      * Вход
-     * @description 400 — валидация тела (email формат, обязательные поля).
-     *     401 — неверные credentials (AuthenticationError).
+     * @description Проверяет email и пароль, возвращает auth_token для заголовка
+     *     `Authorization: Token <auth_token>`.
+     *     400: тело не прошло валидацию (нет обязательного поля или есть
+     *     лишнее).
+     *     401: неверная пара email и пароль, отдельная ошибка для
+     *     несуществующего email не возвращается.
+     *     429: слишком много попыток входа (rate limit).
      */
     post: operations["login"];
     delete?: never;
@@ -36,8 +41,10 @@ export interface paths {
     put?: never;
     /**
      * Выход
-     * @description Удаляется только текущий токен (Authorization которого пришёл). Другие
-     *     активные токены пользователя (если есть) остаются валидны.
+     * @description Удаляет только текущий токен, то есть тот, чей Authorization пришёл
+     *     в запросе. Остальные активные токены пользователя (если есть,
+     *     например при входе с другого устройства) остаются валидными.
+     *     Последующие запросы с удалённым токеном получают 401.
      */
     post: operations["logout"];
     delete?: never;
@@ -55,15 +62,21 @@ export interface paths {
     };
     /**
      * Список пользователей
-     * @description DMR-пагинированный список пользователей. Требует авторизации.
-     *     Сортировка — по id.
+     * @description Пагинированный список пользователей. Требует авторизации.
+     *     Сортировка по id.
      */
     get: operations["listUsers"];
     put?: never;
     /**
      * Регистрация
      * @description Создаёт нового пользователя. Email и username должны быть уникальны.
-     *     Пароль хешируется, в ответе не возвращается.
+     *     Пароль хешируется и в ответе не возвращается.
+     *     После регистрации уходит письмо со ссылкой подтверждения email
+     *     ({BASE_URL}/email-confirm?token=..., токен одноразовый, срок жизни
+     *     EMAIL_CONFIRM_TTL_MINUTES, по умолчанию 72 часа). По умолчанию
+     *     аккаунт активен сразу (AUTH_EMAIL_ACTIVATION_REQUIRED=false, письмо
+     *     остаётся уведомлением); при true вход до перехода по ссылке
+     *     (POST /api/v1/users/confirm_email/) запрещён и даёт 401.
      */
     post: operations["registerUser"];
     delete?: never;
@@ -81,8 +94,8 @@ export interface paths {
     };
     /**
      * Текущий пользователь
-     * @description Возвращает приватный профиль. Поле is_subscribed всегда false —
-     *     нельзя подписаться на себя.
+     * @description Возвращает личный профиль (с email). Поле is_subscribed всегда
+     *     false: подписаться на себя нельзя.
      */
     get: operations["getCurrentUser"];
     put?: never;
@@ -90,7 +103,17 @@ export interface paths {
     delete?: never;
     options?: never;
     head?: never;
-    patch?: never;
+    /**
+     * Обновить профиль
+     * @description Частичное обновление личного профиля. Сейчас поддерживается
+     *     только mailouts_enabled, согласие на массовые рассылки (новые
+     *     рецепты авторов, дайджест, новости). Транзакционные письма
+     *     (подтверждение email, сброс пароля) от этого флага не зависят;
+     *     массовые письма уходят только на подтверждённый email. Пустой
+     *     объект {} даёт 200 с профилем без изменений; неизвестное поле
+     *     даёт 400.
+     */
+    patch: operations["updateMe"];
     trace?: never;
   };
   "/api/v1/users/set_password/": {
@@ -105,7 +128,7 @@ export interface paths {
     /**
      * Сменить пароль
      * @description Меняет пароль текущего пользователя. Требует current_password для
-     *     подтверждения; при несовпадении — 400.
+     *     подтверждения; при несовпадении даёт 400.
      */
     post: operations["changePassword"];
     delete?: never;
@@ -124,16 +147,21 @@ export interface paths {
     get?: never;
     /**
      * Обновить аватар
-     * @description avatar_key — из POST /api/uploads/presign/ (purpose=avatar). Бэкенд
-     *     проверяет префикс avatars/{user_id}/ (чужой → 403) и делает HeadObject
-     *     (нет объекта → 400, ErrorDetail.loc = ["avatar_key"]).
+     * @description Принимает avatar_key, полученный из POST /api/v1/uploads/presign/
+     *     (purpose=avatar). Бэкенд проверяет, что префикс avatars/{user_id}/
+     *     принадлежит текущему пользователю (чужой префикс даёт 403), и
+     *     проверяет наличие объекта в хранилище (нет объекта, 400 с
+     *     ErrorDetail.loc = ["avatar_key"]). После привязки ключа картинка
+     *     асинхронно конвертируется в AVIF: URL аватара может сменить
+     *     расширение на .avif через несколько секунд.
      */
     put: operations["updateAvatar"];
     post?: never;
     /**
      * Удалить аватар
-     * @description Удаляет аватар текущего пользователя. Идемпотентно: 204 и если аватара
-     *     не было, и если был. Объект в storage удаляется после коммита транзакции.
+     * @description Удаляет аватар текущего пользователя. Идемпотентно: 204 и когда
+     *     аватара не было, и когда был. Объект в хранилище удаляется после
+     *     коммита транзакции.
      */
     delete: operations["deleteAvatar"];
     options?: never;
@@ -152,11 +180,89 @@ export interface paths {
     put?: never;
     /**
      * Запросить сброс пароля
-     * @description No-op: письмо не отправляется (в проекте нет SMTP). Всегда 204 при
-     *     валидном email. Не раскрывает, существует ли такой пользователь.
-     *     429 — превышен лимит запросов с одного email (rate limit).
+     * @description Отправляет письмо со ссылкой на установку нового пароля
+     *     ({BASE_URL}/reset-password/confirm?token=..., токен одноразовый,
+     *     срок жизни EMAIL_RESET_TTL_MINUTES, по умолчанию 60 минут), если
+     *     пользователь с таким email существует и активен. Ответ при
+     *     валидном email всегда 204: существование учётной записи не
+     *     раскрывается. 429: превышен лимит запросов с одного email
+     *     (rate limit).
      */
     post: operations["resetPassword"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/users/confirm_email/": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Подтвердить email
+     * @description Подтверждает email по одноразовому токену из письма (см.
+     *     registerUser): email_confirmed становится true, аккаунт
+     *     активируется. Повторный переход по ещё не использованному токену
+     *     не сбрасывает время подтверждения. Недействительный токен
+     *     (использован, просрочен или от другого типа ссылки) даёт 400 с
+     *     ErrorDetail.loc = ["token"] и одним сообщением без деталей.
+     */
+    post: operations["confirmEmail"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/users/resend_email_confirm/": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Повторно отправить письмо подтверждения
+     * @description Ставит в очередь новое письмо подтверждения для существующего
+     *     пользователя с неподтверждённым email; старые ссылки подтверждения
+     *     отзываются. Ответ всегда 204: существование учётной записи и статус
+     *     подтверждения не раскрываются. 429: превышен лимит повторных
+     *     отправок с одного email (AUTH_THROTTLE_RESEND_*).
+     */
+    post: operations["resendEmailConfirm"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/users/reset_password/confirm/": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Установить новый пароль по ссылке
+     * @description Завершает сброс пароля: поглощает одноразовый токен из письма,
+     *     устанавливает new_password и отзывает все токены авторизации
+     *     пользователя (выход на всех устройствах). Недействительный токен
+     *     даёт 400 с ErrorDetail.loc = ["token"]; new_password не проходит
+     *     ограничения длины (от 8 до 128), 400 с ErrorDetail.loc =
+     *     ["new_password"].
+     */
+    post: operations["resetPasswordConfirm"];
     delete?: never;
     options?: never;
     head?: never;
@@ -172,8 +278,8 @@ export interface paths {
     };
     /**
      * Пользователь по id
-     * @description Публичный профиль. Флаг is_subscribed зависит от viewer'а: при валидном
-     *     токене — по подписке, иначе false.
+     * @description Публичный профиль (без email). Флаг is_subscribed вычисляется для
+     *     владельца валидного токена; без токена или для анонима он false.
      */
     get: operations["getUser"];
     put?: never;
@@ -193,9 +299,10 @@ export interface paths {
     };
     /**
      * Мои подписки
-     * @description Авторы, на которых подписан viewer. Каждый элемент — UserWithRecipesPublicOut
-     *     с is_subscribed=true и срезом recipes_limit рецептов. recipes_count — всего
-     *     рецептов автора, не ограничено срезом.
+     * @description Авторы, на которых подписан текущий пользователь. Каждый элемент
+     *     имеет тип UserWithRecipesPublicOut: is_subscribed=true и срез из
+     *     recipes_limit рецептов. recipes_count показывает общее число
+     *     рецептов автора и от среза не зависит.
      */
     get: operations["listSubscriptions"];
     put?: never;
@@ -217,16 +324,45 @@ export interface paths {
     put?: never;
     /**
      * Подписаться на автора
-     * @description Оформляет подписку на автора. Подписка на себя — 400; повторный POST — 400.
-     *     Ответ: is_subscribed=true, recipes_count — всего рецептов автора,
-     *     recipes — первые recipes_limit (default 3) рецептов.
+     * @description Оформляет подписку на автора. Подписка на себя и повторный POST
+     *     дают 400. В ответе is_subscribed=true, recipes_count показывает
+     *     общее число рецептов автора, recipes содержит первые
+     *     recipes_limit рецептов (по умолчанию 3).
      */
     post: operations["subscribe"];
     /**
      * Отписаться от автора
-     * @description Удаляет подписку viewer'а на автора. Если подписки нет — 400.
+     * @description Удаляет подписку текущего пользователя на автора. Если подписки
+     *     нет, даёт 400.
      */
     delete: operations["unsubscribe"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/api/v1/mailings/unsubscribe/": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Отписаться от рассылок
+     * @description Отключает массовые рассылки (новый рецепт автора, newsletter,
+     *     дайджест) для владельца токена из ссылки письма
+     *     ({BASE_URL}/unsubscribe?token=...). Токен подписан без срока
+     *     жизни; ответ всегда 204, в том числе для мусорного или
+     *     поддельного токена (валидность не раскрывается). Транзакционные
+     *     письма (подтверждение email, сброс пароля) отписка не отменяет.
+     *     Вернуть рассылки можно запросом PATCH /api/v1/users/me/
+     *     (mailouts_enabled=true).
+     */
+    post: operations["unsubscribeFromMailings"];
+    delete?: never;
     options?: never;
     head?: never;
     patch?: never;
@@ -243,27 +379,29 @@ export interface paths {
     put?: never;
     /**
      * Получить presigned PUT URL
-     * @description Per-purpose лимиты: avatar ≤ 2 MiB, recipe_image ≤ 10 MiB,
-     *     recipe_attachment — изображения ≤ 10 MiB, видео ≤ 100 MiB.
-     *     При превышении → 400 (ErrorDetail.loc = ["size_bytes"]).
+     * @description Выдаёт подписанный PUT URL для загрузки файла в хранилище.
+     *     Лимиты размера по purpose: avatar не больше 2 MiB, recipe_image
+     *     не больше 10 MiB, recipe_attachment: картинки не больше 10 MiB,
+     *     видео не больше 100 MiB. Превышение даёт 400 с
+     *     ErrorDetail.loc = ["size_bytes"].
      *
-     *     Допустимые content_type per-purpose: recipe_image/avatar —
+     *     Допустимые content_type по purpose: recipe_image и avatar -
      *     image/png, image/jpeg, image/webp, image/gif, image/avif;
-     *     recipe_attachment — image/jpeg, image/png, image/webp, image/avif,
-     *     video/mp4, video/webm. Несоответствие → 400
-     *     (ErrorDetail.loc = ["content_type"]). Конвертацию в AVIF делает
-     *     клиент — бэкенд принимает image/avif как есть.
+     *     recipe_attachment - image/jpeg, image/png, image/webp, image/avif,
+     *     video/mp4, video/webm. Несоответствие даёт 400 с
+     *     ErrorDetail.loc = ["content_type"].
      *
-     *     object_key: {prefix}/{user_id}/[{attachments}/]{uuid}.{ext}, где
-     *     prefix — "recipes" или "avatars" (для recipe_attachment добавляется
-     *     сегмент attachments/), user_id ≥ 1. Префикс проверяется на бэке при
-     *     использовании ключа в POST /api/recipes/ /
-     *     PATCH /api/recipes/{recipe_id} / PUT /api/users/me/avatar/ /
-     *     attachments (чужой → 403).
+     *     object_key имеет формат {prefix}/{user_id}/[{attachments}/]{uuid}.{ext},
+     *     где prefix равен "recipes" или "avatars" (для recipe_attachment
+     *     добавляется сегмент attachments/), user_id >= 1. Бэкенд проверяет
+     *     префикс при использовании ключа в POST /api/v1/recipes/,
+     *     PATCH /api/v1/recipes/{recipe_id}/, PUT /api/v1/users/me/avatar/
+     *     и в блоках рецепта (чужой префикс даёт 403).
      *
-     *     Клиент ОБЯЗАН залить файл на upload_url методом PUT с Content-Type,
-     *     совпадающим с content_type, и БЕЗ Authorization (подпись уже в URL).
-     *     См. «Поток загрузки» в info.description.
+     *     Файл заливается на upload_url методом PUT с Content-Type, равным
+     *     content_type из этого запроса, и без заголовка Authorization
+     *     (подпись уже в URL). Полный поток: «Загрузка файла (presigned)»
+     *     в info.description.
      */
     post: operations["createPresignedUpload"];
     delete?: never;
@@ -281,40 +419,49 @@ export interface paths {
     };
     /**
      * Список рецептов
-     * @description tags: AND между slug'ами. author + tags — AND.
-     *     Несуществующий author / slug → 200 {page: {number: 1, object_list: []}}.
-     *     is_favorited=1 / is_in_shopping_cart=1 без Authorization →
-     *     200 {page: {number: 1, object_list: []}}.
-     *     Невалидный токен → 401 (на любом запросе, не только с фильтрами).
-     *     Без токена → 200, is_favorited/is_in_shopping_cart = false.
+     * @description Пагинированный список рецептов. Фильтры соединяются по AND:
+     *     несколько slug'ов в tags дают условие «есть все эти теги»,
+     *     author и tags работают вместе.
+     *     Несуществующий author или slug и фильтры is_favorited=1 /
+     *     is_in_shopping_cart=1 без Authorization дают не ошибку, а пустую
+     *     страницу: 200 {page: {number: 1, object_list: []}}. Невалидный
+     *     токен даёт 401 на любом запросе этого эндпоинта, не только с
+     *     фильтрами. Без токена ответ 200, is_favorited и
+     *     is_in_shopping_cart равны false.
      *
-     *     Элементы списка — RecipeListOut: как RecipeOut, но БЕЗ blocks
-     *     (блоки контента отдаются только в детальном просмотре). text —
-     *     денормализованное превью. Ingredients в списке отдаются с
-     *     alternatives.
+     *     Элементы списка имеют тип RecipeListOut: как RecipeOut, но без
+     *     blocks (блоки контента отдаются только в детальном просмотре).
+     *     text - денормализованное превью. Ингредиенты в списке приходят
+     *     с alternatives.
      */
     get: operations["listRecipes"];
     put?: never;
     /**
      * Создать рецепт
-     * @description image_key — из POST /api/uploads/presign/ (purpose=recipe_image). Бэкенд
-     *     проверяет префикс recipes/{user_id}/ (чужой → 403) и делает HeadObject
-     *     (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
+     * @description Создаёт рецепт. image_key берётся из POST /api/v1/uploads/presign/
+     *     (purpose=recipe_image). Бэкенд проверяет, что префикс
+     *     recipes/{user_id}/ принадлежит текущему пользователю (чужой
+     *     префикс даёт 403), и проверяет наличие объекта в хранилище
+     *     (нет объекта, 400 с ErrorDetail.loc = ["image_key"]).
      *
-     *     ingredients: строки с одинаковой group (uuid-строка) — взаимозаменяемые
-     *     альтернативы («или то, или то»); в одной группе ≥ 2 строки (иначе 400),
-     *     строка без group — обычный ингредиент. В ответе у основной строки
-     *     группы alternatives = остальные строки той же группы.
+     *     ingredients: строки с одинаковой group (uuid-строка) образуют
+     *     группу взаимозаменяемых альтернатив («или то, или то»); в одной
+     *     группе должно быть не меньше 2 строк (иначе 400), строка без
+     *     group - обычный ингредиент. В ответе у основной строки группы
+     *     alternatives содержит остальные строки той же группы.
      *
-     *     blocks: обязательны, минимум 1. {kind: text, text} | {kind: image|video,
-     *     upload_key} (object_key из presign, purpose=recipe_attachment; чужой
-     *     префикс → 403, нет объекта → 400) | {kind: video_link, url} (схема
-     *     https) | {kind: gallery, items: [upload_key, ...]}. Нарушение
-     *     kind⇄payload → 400, ErrorDetail.loc = ["blocks"]. Порядок массива =
-     *     порядок блоков (order с 0); RecipeOut.text — превью из text-блоков.
+     *     blocks: обязательны, минимум 1. Возможные элементы:
+     *     {kind: text, text}; {kind: image или video, upload_key}
+     *     (object_key из presign с purpose=recipe_attachment; чужой префикс
+     *     даёт 403, нет объекта даёт 400); {kind: video_link, url} (схема
+     *     https); {kind: gallery, items: [upload_key, ...]}. Несоответствие
+     *     между kind и остальными полями даёт 400 с ErrorDetail.loc =
+     *     ["blocks"]. Порядок в массиве задаёт порядок блоков (order с 0);
+     *     RecipeOut.text собирается из текстов text-блоков.
      *
-     *     В ответе is_favorited=false, is_in_shopping_cart=false (никто не мог
-     *     добавить только что созданный рецепт), blocks — созданные блоки.
+     *     В ответе is_favorited=false и is_in_shopping_cart=false: никто не
+     *     мог добавить только что созданный рецепт; blocks содержит
+     *     созданные блоки.
      */
     post: operations["createRecipe"];
     delete?: never;
@@ -332,9 +479,16 @@ export interface paths {
     };
     /**
      * Скачать список покупок (PDF)
-     * @description application/pdf; Content-Disposition: attachment; filename="shopping-list.pdf".
+     * @description Отдаёт список покупок как PDF: application/pdf, заголовок
+     *     Content-Disposition: attachment; filename="shopping-list.pdf".
      *     Одинаковые ингредиенты из разных рецептов суммируются.
-     *     Пустой список → 200 с валидным пустым PDF-документом (или сообщением «Список покупок пуст»).
+     *     Листы 1..k занимают ингредиенты («Список покупок»); дальше с нового
+     *     листа идёт раздел «Рецепты»: по одному горизонтальному блоку на
+     *     рецепт, слева название, автор и кликабельная ссылка на страницу
+     *     рецепта ({BASE_URL}/recipes/{id}/), справа QR-код с той же ссылкой.
+     *     Шапка с логотипом и футер с нумерацией повторяются на каждом листе.
+     *     Пустой список даёт 200 с валидным пустым PDF-документом (или
+     *     сообщением «Список покупок пуст»).
      */
     get: operations["downloadShoppingCart"];
     put?: never;
@@ -354,41 +508,44 @@ export interface paths {
     };
     /**
      * Рецепт по id
-     * @description Полный рецепт (в отличие от списка — с blocks). Флаги
-     *     is_favorited и is_in_shopping_cart зависят от viewer'а при валидном
-     *     токене; для анонима оба — false.
+     * @description Полный рецепт, в отличие от элемента списка, с blocks. Флаги
+     *     is_favorited и is_in_shopping_cart вычисляются для владельца
+     *     валидного токена; для анонима оба false.
      */
     get: operations["getRecipe"];
     put?: never;
     post?: never;
     /**
      * Удалить рецепт
-     * @description Удаляет рецепт; объект в storage удаляется после коммита транзакции.
-     *     Блоки контента (строки RecipeBlock и их строки галерей) удаляются
-     *     каскадом вместе с рецептом; сами объекты storage не чистятся.
-     *     Только автор → иначе 403.
+     * @description Удаляет рецепт; объект обложки в хранилище удаляется после коммита
+     *     транзакции. Блоки контента (строки RecipeBlock и их строки
+     *     галерей) удаляются каскадом вместе с рецептом; сами объекты
+     *     хранилища для блоков не чистятся. Удалить может только автор,
+     *     иначе 403.
      */
     delete: operations["deleteRecipe"];
     options?: never;
     head?: never;
     /**
      * Обновить рецепт
-     * @description image_key — optional. Если не передан — картинка не меняется.
-     *     Если передан: проверка префикса recipes/{user_id}/ (чужой → 403) + HeadObject
-     *     (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
+     * @description Обновляет рецепт. image_key необязателен: если не передан,
+     *     картинка не меняется. Если передан, бэкенд проверяет префикс
+     *     recipes/{user_id}/ (чужой даёт 403) и наличие объекта в хранилище
+     *     (нет объекта, 400 с ErrorDetail.loc = ["image_key"]).
      *
-     *     blocks — optional. Если не передан — блоки не меняются; если
-     *     передан — список заменяется ЦЕЛИКОМ (старые блоки и строки галерей
-     *     удаляются), превью text пересчитывается.
-     *     Условия по kind — как в POST /api/recipes/.
+     *     blocks необязателен. Если не передан, блоки не меняются; если
+     *     передан, список заменяется целиком (старые блоки и строки галерей
+     *     удаляются), превью text пересчитывается. Условия по kind те же,
+     *     что в POST /api/v1/recipes/.
      *
-     *     ingredients — group как в POST /api/recipes/ (взаимозаменяемые
-     *     альтернативы, ≥ 2 строки в группе).
+     *     ingredients: group работает как в POST /api/v1/recipes/
+     *     (взаимозаменяемые альтернативы, не меньше 2 строк в группе).
      *
-     *     null-значения в полях запрещены (nullable не указан) — чтобы «очистить»
-     *     поле, просто не включайте его в JSON. Сбросить tags / ingredients / blocks
-     *     в пустой массив через PATCH нельзя (minItems: 1); для этого пересоздайте
-     *     рецепт. Пустой PATCH `{}` — no-op, возвращает текущий рецепт.
+     *     Значения null в полях запрещены (nullable не указан): чтобы
+     *     очистить поле, просто не включайте его в JSON. Сбросить tags,
+     *     ingredients или blocks в пустой массив через PATCH нельзя
+     *     (minItems: 1); для этого пересоздайте рецепт. Пустой PATCH {}
+     *     ничего не меняет и возвращает текущий рецепт.
      */
     patch: operations["updateRecipe"];
     trace?: never;
@@ -404,13 +561,14 @@ export interface paths {
     put?: never;
     /**
      * Добавить в избранное
-     * @description Помечает рецепт избранным для viewer'а. Повторный вызов — 400.
-     *     В ответе is_favorited=true — карточка обновляется без повторного GET.
+     * @description Добавляет рецепт в избранное текущего пользователя. Повторный
+     *     вызов даёт 400. В ответе is_favorited=true: карточку можно
+     *     обновить без повторного GET.
      */
     post: operations["addFavorite"];
     /**
      * Удалить из избранного
-     * @description Снимает рецепт с избранного. Если рецепт не в избранном — 400.
+     * @description Удаляет рецепт из избранного. Если рецепта там не было, даёт 400.
      */
     delete: operations["removeFavorite"];
     options?: never;
@@ -428,8 +586,8 @@ export interface paths {
     /**
      * Каноническая ссылка
      * @description Возвращает абсолютный URL канонической страницы рецепта:
-     *     {BASE_URL}/recipes/{recipe_id}/. Не bit.ly-шорт-линк. Открывается без
-     *     авторизации. Публичный эндпоинт (security: []).
+     *     {BASE_URL}/recipes/{recipe_id}/. Ссылка не сокращается, страница
+     *     открывается без авторизации. Публичный эндпоинт (security: []).
      */
     get: operations["getRecipeLink"];
     put?: never;
@@ -451,13 +609,15 @@ export interface paths {
     put?: never;
     /**
      * Добавить в корзину
-     * @description Кладёт рецепт в список покупок. Повторный вызов — 400.
-     *     В ответе is_in_shopping_cart=true — карточка обновляется без повторного GET.
+     * @description Добавляет рецепт в корзину покупок. Повторный вызов даёт 400.
+     *     В ответе is_in_shopping_cart=true: карточку можно обновить без
+     *     повторного GET.
      */
     post: operations["addToShoppingCart"];
     /**
      * Удалить из корзины
-     * @description Убирает рецепт из списка покупок. Если рецепта там нет — 400.
+     * @description Убирает рецепт из корзины покупок. Если рецепта там не было,
+     *     даёт 400.
      */
     delete: operations["removeFromShoppingCart"];
     options?: never;
@@ -474,17 +634,19 @@ export interface paths {
     };
     /**
      * Справочник ингредиентов
-     * @description Поиск по подстроке (icontains) в поле name. Если name не передан —
-     *     возвращаются все ингредиенты, по алфавиту. Публичный эндпоинт.
+     * @description Пагинированный справочник ингредиентов. Ищет по подстроке
+     *     (icontains) в поле name; если name не передан, возвращаются все
+     *     ингредиенты по алфавиту. Публичный эндпоинт.
      */
     get: operations["searchIngredients"];
     put?: never;
     /**
      * Создать ингредиент (get-or-create)
      * @description Только для авторизованных. Get-or-create: если ингредиент с таким
-     *     именем уже существует (сравнение case-insensitive) — возвращается
-     *     СУЩЕСТВУЮЩИЙ (201), иначе создаётся новый (created_by = автор
-     *     запроса). Инвалидация кэша поиска ингредиентов — на бэке.
+     *     именем уже существует (сравнение без учёта регистра), возвращается
+     *     существующий (201), иначе создаётся новый (created_by равен автору
+     *     запроса). Инвалидация кэша поиска ингредиентов выполняется на
+     *     бэкенде.
      */
     post: operations["createIngredient"];
     delete?: never;
@@ -502,19 +664,21 @@ export interface paths {
     };
     /**
      * Список тегов
-     * @description Плоский массив (НЕ paginated). Публичный эндпоинт. Порядок — по id.
+     * @description Возвращает плоский массив (без пагинации). Публичный эндпоинт.
+     *     Порядок по id.
      */
     get: operations["listTags"];
     put?: never;
     /**
      * Создать тег (get-or-create)
-     * @description Только для авторизованных. Get-or-create: если тег с таким name уже
-     *     существует (сравнение case-insensitive) — возвращается СУЩЕСТВУЮЩИЙ
-     *     (201), иначе создаётся новый. slug генерирует бэкенд: транслит имени
-     *     (латиница, строчные, дефисы вместо пробелов); пустой результат или
-     *     коллизия с существующим slug — суффикс из uuid4.hex[:8]. Фронт
-     *     создаёт тег и подставляет полученный slug в payload рецепта
-     *     (POST/PATCH /api/recipes/, tags: [...slug]) — контракт рецептов не
+     * @description Только для авторизованных. Get-or-create: если тег с таким name
+     *     уже существует (сравнение без учёта регистра), возвращается
+     *     существующий (201), иначе создаётся новый. slug генерирует
+     *     бэкенд: транслит имени (латиница, строчные, дефисы вместо
+     *     пробелов); при пустом результате или коллизии с существующим
+     *     slug добавляется суффикс из uuid4.hex[:8]. Фронт создаёт тег и
+     *     подставляет полученный slug в payload рецепта (POST/PATCH
+     *     /api/v1/recipes/, tags: [slug, ...]), контракт рецептов не
      *     меняется.
      */
     post: operations["createTag"];
@@ -531,7 +695,7 @@ export interface components {
     /**
      * @description Один элемент массива detail в ErrorModel.
      * @example {
-     *       "msg": "size_bytes 2097153 превышает лимит 2 MiB (2097152).",
+     *       "msg": "size_bytes exceeds the per-purpose limit",
      *       "type": "value_error",
      *       "loc": [
      *         "size_bytes"
@@ -539,7 +703,7 @@ export interface components {
      *     }
      */
     ErrorDetail: {
-      /** @example size_bytes 2097153 превышает лимит 2 MiB (2097152). */
+      /** @example size_bytes exceeds the per-purpose limit */
       msg: string;
       /** @example value_error */
       type: string;
@@ -551,12 +715,12 @@ export interface components {
       loc?: (string | number)[];
     };
     /**
-     * @description DMR-обёртка ошибки для 400/401/403/404/422. DRF-словаря
-     *     «поле → массив строк» и non_field_errors нет.
+     * @description Единая обёртка ошибки DMR для 400, 401, 403, 404 и 422. DRF-формата
+     *     «поле: массив строк» и non_field_errors нет.
      * @example {
      *       "detail": [
      *         {
-     *           "msg": "size_bytes 2097153 превышает лимит 2 MiB (2097152) для purpose=avatar.",
+     *           "msg": "size_bytes exceeds the per-purpose limit",
      *           "type": "value_error",
      *           "loc": [
      *             "size_bytes"
@@ -569,7 +733,7 @@ export interface components {
       /**
        * @example [
        *       {
-       *         "msg": "size_bytes 2097153 превышает лимит 2 MiB (2097152) для purpose=avatar.",
+       *         "msg": "size_bytes exceeds the per-purpose limit",
        *         "type": "value_error",
        *         "loc": [
        *           "size_bytes"
@@ -1049,8 +1213,8 @@ export interface components {
       /**
        * Format: uri
        * @description Абсолютный URL канонической страницы рецепта:
-       *     {BASE_URL}/recipes/{recipe_id}/. Не bit.ly-шорт-линк.
-       *     Открывается без авторизации.
+       *     {BASE_URL}/recipes/{recipe_id}/. Ссылка не сокращается,
+       *     страница открывается без авторизации.
        * @example http://localhost/recipes/7/
        */
       link: string;
@@ -1085,7 +1249,7 @@ export interface components {
       auth_token: string;
     };
     /**
-     * @description Данные регистрации — email, пароль, username, имя, фамилия.
+     * @description Данные регистрации (email, пароль, username, имя, фамилия).
      * @example {
      *       "email": "ivan@example.com",
      *       "password": "parol_1234",
@@ -1113,7 +1277,7 @@ export interface components {
       last_name: string;
     };
     /**
-     * @description Смена пароля — текущий и новый.
+     * @description Смена пароля (текущий и новый).
      * @example {
      *       "current_password": "parol_1234",
      *       "new_password": "parol_5678"
@@ -1132,7 +1296,7 @@ export interface components {
       new_password: string;
     };
     /**
-     * @description Email для запроса сброса пароля (no-op без SMTP).
+     * @description Email для запроса сброса пароля (письмо со ссылкой).
      * @example {
      *       "email": "ivan@example.com"
      *     }
@@ -1152,12 +1316,32 @@ export interface components {
      */
     AvatarIn: {
       /**
-       * @description object_key из POST /api/uploads/presign/ (purpose=avatar).
-       *     Префикс avatars/{user_id}/ проверяется на бэке: чужой префикс → 403.
-       *     HeadObject: нет объекта → 400, ErrorDetail.loc = ["avatar_key"].
+       * @description object_key из POST /api/v1/uploads/presign/ (purpose=avatar).
+       *     Префикс avatars/{user_id}/ проверяется на бэкенде: чужой префикс
+       *     даёт 403. Если объекта в хранилище нет, даёт 400 с
+       *     ErrorDetail.loc = ["avatar_key"].
+       *     После привязки ключа бэкенд асинхронно конвертирует картинку в
+       *     AVIF: URL может сменить расширение на .avif через несколько секунд.
        * @example avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png
        */
       avatar_key: string;
+    };
+    /**
+     * @description Частичное обновление личного профиля (PATCH /api/v1/users/me/).
+     *     mailouts_enabled - согласие на массовые рассылки; выключить рассылки
+     *     можно и ссылкой из письма ({BASE_URL}/unsubscribe?token=...).
+     *     Неизвестное поле даёт 400 (ErrorModel).
+     * @example {
+     *       "mailouts_enabled": false
+     *     }
+     */
+    UserUpdateIn: {
+      /**
+       * @description true - получать рассылки (письма уходят только на
+       *     подтверждённый email), false - отписаться.
+       * @example false
+       */
+      mailouts_enabled?: boolean;
     };
     /**
      * @description Публичный профиль (без email). Используется в author рецепта и списках.
@@ -1180,9 +1364,9 @@ export interface components {
       /** @example Смирнова */
       last_name: string;
       /**
-       * @description Подписан ли текущий viewer на этого пользователя. Для анонима —
-       *     false. Для собственного профиля — false всегда (нельзя подписаться
-       *     на себя).
+       * @description Подписан ли текущий пользователь на этого пользователя.
+       *     Для анонима false. Для собственного профиля всегда false:
+       *     подписаться на себя нельзя.
        * @example true
        */
       is_subscribed: boolean;
@@ -1193,8 +1377,11 @@ export interface components {
       avatar: string | null;
     };
     /**
-     * @description Приватный профиль (с email). Только для /api/users/me/, registerUser
-     *     и updateAvatar.
+     * @description Личный профиль (с email). Возвращается только /api/v1/users/me/,
+     *     registerUser и updateAvatar. email_confirmed - подтверждён ли email
+     *     ссылкой из письма; mailouts_enabled - согласие на массовые рассылки
+     *     (транзакционные письма, подтверждение и сброс пароля, отправляются
+     *     независимо от него).
      * @example {
      *       "id": 42,
      *       "email": "anna@example.com",
@@ -1202,6 +1389,8 @@ export interface components {
      *       "first_name": "Анна",
      *       "last_name": "Смирнова",
      *       "is_subscribed": false,
+     *       "email_confirmed": true,
+     *       "mailouts_enabled": true,
      *       "avatar": "https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png"
      *     }
      */
@@ -1220,11 +1409,27 @@ export interface components {
       /** @example Смирнова */
       last_name: string;
       /**
-       * @description Для собственного профиля (/api/users/me/) всегда false — нельзя
-       *     подписаться на себя.
+       * @description Для собственного профиля (/api/v1/users/me/) всегда false:
+       *     подписаться на себя нельзя.
        * @example false
        */
       is_subscribed: boolean;
+      /**
+       * @description Подтверждён ли адрес электронной почты (переход по ссылке из
+       *     письма). false означает, что письмо ещё не подтверждено; при
+       *     AUTH_EMAIL_ACTIVATION_REQUIRED=true вход до подтверждения
+       *     запрещён (401).
+       * @example true
+       */
+      email_confirmed: boolean;
+      /**
+       * @description Согласие на массовые рассылки (новый рецепт автора, newsletter,
+       *     дайджест). Транзакционные письма (подтверждение email, сброс
+       *     пароля) отправляются независимо от этого флага. Массовые письма
+       *     уходят только на подтверждённый email.
+       * @example true
+       */
+      mailouts_enabled: boolean;
       /**
        * Format: uri
        * @example https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
@@ -1273,7 +1478,8 @@ export interface components {
       /** @example Смирнова */
       last_name: string;
       /**
-       * @description В ответах subscribe/listSubscriptions всегда true (подписан).
+       * @description В ответах subscribe и listSubscriptions всегда true: подписка
+       *     активна.
        * @example true
        */
       is_subscribed: boolean;
@@ -1307,10 +1513,72 @@ export interface components {
        */
       recipes: components["schemas"]["RecipeShortOut"][];
       /**
-       * @description ОБЩЕЕ число рецептов автора, не ограниченное recipes_limit.
+       * @description Общее число рецептов автора; от recipes_limit не зависит.
        * @example 8
        */
       recipes_count: number;
+    };
+    /**
+     * @description Одноразовый токен подтверждения email из письма. Ссылка в письме
+     *     ведёт на {BASE_URL}/email-confirm?token=... Повторный переход,
+     *     просрочка (EMAIL_CONFIRM_TTL_MINUTES) и токен от ссылки другого
+     *     типа дают один и тот же 400 без деталей.
+     * @example {
+     *       "token": "9f1c4e6a2b7d4f8a9c0b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a"
+     *     }
+     */
+    EmailConfirmIn: {
+      /** @example 9f1c4e6a2b7d4f8a9c0b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a */
+      token: string;
+    };
+    /**
+     * @description Email для повторной отправки письма подтверждения. Ответ всегда 204:
+     *     существование учётной записи не раскрывается. 429 означает, что
+     *     превышен лимит повторных отправок с одного email
+     *     (AUTH_THROTTLE_RESEND_*).
+     * @example {
+     *       "email": "ivan@example.com"
+     *     }
+     */
+    ResendEmailConfirmIn: {
+      /**
+       * Format: email
+       * @example ivan@example.com
+       */
+      email: string;
+    };
+    /**
+     * @description Установка нового пароля по ссылке из письма.
+     *     Токен берётся из ссылки {BASE_URL}/reset-password/confirm?token=...,
+     *     он одноразовый (срок жизни EMAIL_RESET_TTL_MINUTES); после успеха
+     *     все токены авторизации пользователя отзываются (выход на всех
+     *     устройствах). Ограничения new_password те же, что в PasswordChangeIn.
+     * @example {
+     *       "token": "9f1c4e6a2b7d4f8a9c0b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a",
+     *       "new_password": "parol_5678"
+     *     }
+     */
+    ResetPasswordConfirmIn: {
+      /** @example 9f1c4e6a2b7d4f8a9c0b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a */
+      token: string;
+      /**
+       * Format: password
+       * @example parol_5678
+       */
+      new_password: string;
+    };
+    /**
+     * @description Токен отписки из ссылки рассылки ({BASE_URL}/unsubscribe?token=...).
+     *     Значение подписано и не имеет срока жизни; ответ всегда 204,
+     *     валидность токена не раскрывается (мусорный или поддельный токен
+     *     тоже даёт 204).
+     * @example {
+     *       "token": "1ZyXwVuTsRqPoNmLkJiHgFeDcBa-0123456789abcdef"
+     *     }
+     */
+    UnsubscribeIn: {
+      /** @example 1ZyXwVuTsRqPoNmLkJiHgFeDcBa-0123456789abcdef */
+      token: string;
     };
     /**
      * @description Тег рецепта.
@@ -1329,10 +1597,11 @@ export interface components {
       slug: string;
     };
     /**
-     * @description Данные для создания тега (POST /api/tags/ — только для авторизованных).
-     *     Get-or-create: тег с таким name (case-insensitive) уже есть —
-     *     возвращается существующий (201). slug генерирует бэкенд: транслит
-     *     имени; пустой/занятый slug — суффикс uuid4.hex[:8].
+     * @description Данные для создания тега. Запрос POST /api/v1/tags/, только для
+     *     авторизованных. Get-or-create: если тег с таким name уже есть
+     *     (сравнение без учёта регистра), возвращается существующий (201).
+     *     slug генерирует бэкенд: транслит имени; при пустом или занятом
+     *     slug добавляется суффикс uuid4.hex[:8].
      * @example {
      *       "name": "Завтраки на скорую руку"
      *     }
@@ -1358,10 +1627,10 @@ export interface components {
       measurement_unit: string;
     };
     /**
-     * @description Создание ингредиента. POST /api/ingredients/ (только авторизованные),
-     *     get-or-create: ингредиент с таким именем (сравнение case-insensitive)
-     *     уже есть — возвращается существующий (201), иначе создаётся новый
-     *     (created_by = автор запроса).
+     * @description Создание ингредиента. POST /api/v1/ingredients/ (только
+     *     авторизованные), get-or-create: если ингредиент с таким именем уже
+     *     есть (сравнение без учёта регистра), возвращается существующий
+     *     (201), иначе создаётся новый (created_by равен автору запроса).
      * @example {
      *       "name": "Капуста белокочанная",
      *       "measurement_unit": "кг"
@@ -1387,19 +1656,21 @@ export interface components {
      */
     RecipeIngredientInput: {
       /**
-       * @description id ИНГРЕДИЕНТА (не recipe_ingredient). Дубликаты id в ingredients → 400.
+       * @description id ингредиента из справочника (не строки recipe_ingredient).
+       *     Дубликаты id в ingredients дают 400.
        * @example 101
        */
       id: number;
       /** @example 4 */
       amount: number;
       /**
-       * @description Optional uuid-строка группы ВЗАИМОЗАМЕНЯЕМЫХ альтернатив: строки
-       *     ingredients с одинаковой group в одном рецепте — «или то, или то».
-       *     Первая по pk строка группы — основная, остальные отдаются в
-       *     alternatives. В одной группе должно быть ≥ 2 строки (меньше → 400,
-       *     ErrorDetail.loc = ["ingredients"]). Строка без group — обычный
-       *     ингредиент (alternatives: []).
+       * @description Необязательная uuid-строка группы взаимозаменяемых альтернатив:
+       *     строки ingredients с одинаковой group в одном рецепте означают
+       *     «или то, или то». Первая по pk строка группы считается основной,
+       *     остальные попадают в alternatives. В одной группе должно быть
+       *     не меньше 2 строк (меньше даёт 400 с ErrorDetail.loc =
+       *     ["ingredients"]). Строка без group - обычный ингредиент
+       *     (alternatives: []).
        * @example 5f0d8f6e-1c2b-4a3d-9e8f-0a1b2c3d4e5f
        */
       group?: string;
@@ -1415,7 +1686,7 @@ export interface components {
      */
     RecipeIngredientAlternativeOut: {
       /**
-       * @description id ИНГРЕДИЕНТА (не recipe_ingredient).
+       * @description id ингредиента из справочника (не строки recipe_ingredient).
        * @example 102
        */
       id: number;
@@ -1428,8 +1699,9 @@ export interface components {
     };
     /**
      * @description Ингредиент в ответе (с name, measurement_unit и alternatives).
-     *     alternatives — остальные строки той же группы (взаимозаменяемые
-     *     «или то, или то»); пустой список для обычного ингредиента.
+     *     alternatives содержит остальные строки той же группы
+     *     (взаимозаменяемые альтернативы «или то, или то»); для обычного
+     *     ингредиента список пустой.
      * @example {
      *       "id": 101,
      *       "name": "Сливки",
@@ -1447,7 +1719,7 @@ export interface components {
      */
     RecipeIngredientOut: {
       /**
-       * @description id ИНГРЕДИЕНТА (не recipe_ingredient).
+       * @description id ингредиента из справочника (не строки recipe_ingredient).
        * @example 101
        */
       id: number;
@@ -1458,7 +1730,7 @@ export interface components {
       /** @example 100 */
       amount: number;
       /**
-       * @description Остальные строки той же группы (порядок — по pk, основная строка
+       * @description Остальные строки той же группы (порядок по pk, основная строка
        *     не включается). Пустой список, если у ингредиента нет группы.
        * @example [
        *       {
@@ -1472,23 +1744,26 @@ export interface components {
       alternatives: components["schemas"]["RecipeIngredientAlternativeOut"][];
     };
     /**
-     * @description Блок контента рецепта в теле запроса (создание/обновление). Payload
-     *     определяется полем kind:
-     *     - kind=text → обязателен text (markdown, непустой);
-     *     - kind=image|video → обязателен upload_key (object_key из POST
-     *       /api/uploads/presign/, purpose=recipe_attachment);
-     *     - kind=video_link → обязателен url со схемой https;
-     *     - kind=gallery → обязателен непустой items (upload_key изображений).
-     *     Нарушение соответствия kind⇄payload → 400 (ErrorDetail.loc =
-     *     ["blocks"]); чужой префикс upload_key → 403; объекта нет в storage →
-     *     400. Порядок массива blocks = порядок блоков (order с 0).
+     * @description Блок контента рецепта в теле запроса (создание/обновление).
+     *     Обязательные поля определяются значением kind:
+     *     - kind=text: обязателен text (markdown, непустой);
+     *     - kind=image и kind=video: обязателен upload_key (object_key из
+     *       POST /api/v1/uploads/presign/, purpose=recipe_attachment);
+     *     - kind=video_link: обязателен url со схемой https;
+     *     - kind=gallery: обязателен непустой items (upload_key изображений);
+     *       layout задаёт вариант показа (normal, strip, carousel, collage).
+     *     Несоответствие между kind и остальными полями даёт 400 с
+     *     ErrorDetail.loc = ["blocks"]; чужой префикс upload_key даёт 403;
+     *     объекта нет в хранилище, 400. Порядок массива blocks задаёт порядок
+     *     блоков (order начинается с 0).
      * @example {
      *       "kind": "text",
      *       "text": "Отварите картофель, морковь и яйца."
      *     }
      * @example {
      *       "kind": "image",
-     *       "upload_key": "recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg"
+     *       "upload_key": "recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg",
+     *       "layout": "wide"
      *     }
      * @example {
      *       "kind": "video",
@@ -1500,6 +1775,7 @@ export interface components {
      *     }
      * @example {
      *       "kind": "gallery",
+     *       "layout": "collage",
      *       "items": [
      *         "recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg",
      *         "recipes/42/attachments/2b3c4d5e-6f70-4a1b-8c9d-2e3f4a5b6c7d.webp"
@@ -1513,29 +1789,53 @@ export interface components {
        */
       kind: "text" | "image" | "video" | "video_link" | "gallery";
       /**
+       * @description Вариант показа блока на странице; необязателен, по умолчанию
+       *     normal. kind=image: normal (обычный), wide (баннер на всю
+       *     ширину), float_left и float_right (обтекание текстом).
+       *     kind=gallery: normal (ряд по центру с переносом), strip
+       *     (горизонтальная лента с прокруткой), carousel (карусель по
+       *     одному фото), collage (коллаж-сетка). Для остальных kind
+       *     игнорируется. Значение из чужого набора (например, wide для
+       *     gallery или carousel для image) даёт 400 с ErrorDetail.loc =
+       *     ["layout"].
+       * @example normal
+       * @enum {string}
+       */
+      layout?:
+        | "normal"
+        | "wide"
+        | "float_left"
+        | "float_right"
+        | "strip"
+        | "carousel"
+        | "collage";
+      /**
        * @description Только для kind=text: markdown-текст блока. Превью рецепта
-       *     (RecipeOut.text) — конкатенация текстов text-блоков через пустую строку.
+       *     (RecipeOut.text) собирается из текстов text-блоков, склеенных
+       *     пустой строкой.
        * @example Отварите картофель, морковь и яйца.
        */
       text?: string;
       /**
-       * @description Только для kind=image|video. object_key из presign
+       * @description Только для kind=image и kind=video. object_key из presign
        *     (purpose=recipe_attachment), формат
        *     recipes/{user_id}/attachments/{uuid}.{ext}. Префикс
-       *     recipes/{user_id}/ проверяется на бэке: чужой → 403.
+       *     recipes/{user_id}/ проверяется на бэкенде: чужой префикс
+       *     даёт 403.
        * @example recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.mp4
        */
       upload_key?: string;
       /**
        * Format: uri
        * @description Только для kind=video_link: внешняя ссылка (видео и т.п.), схема
-       *     https (не-https → 400).
+       *     https; ссылка с другой схемой даёт 400.
        * @example https://www.youtube.com/watch?v=gKQHCU-8Hgw
        */
       url?: string;
       /**
        * @description Только для kind=gallery: упорядоченный список upload_key
-       *     изображений галереи (порядок массива = порядок показа, с 0).
+       *     изображений галереи (порядок массива задаёт порядок показа,
+       *     начиная с 0).
        * @example [
        *       "recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg",
        *       "recipes/42/attachments/2b3c4d5e-6f70-4a1b-8c9d-2e3f4a5b6c7d.webp"
@@ -1561,18 +1861,19 @@ export interface components {
        */
       url: string;
       /**
-       * @description Порядок показа внутри блока (как в items запроса, с 0).
+       * @description Порядок показа внутри блока (соответствует items запроса, начиная с 0).
        * @example 0
        */
       order: number;
     };
     /**
-     * @description Блок контента рецепта в ответе. Отдаётся ТОЛЬКО в детальном просмотре
-     *     (GET /api/recipes/{recipe_id}/) и в ответах создания/обновления/
-     *     favorite/shopping_cart; в списке рецептов блоки НЕ отдаются.
-     *     Payload зависит от kind: text → text; image|video|video_link → url
-     *     (для image|video — публичный URL объекта в storage, для video_link —
-     *     сама ссылка); gallery → items (изображения блока).
+     * @description Блок контента рецепта в ответе. Отдаётся только в детальном просмотре
+     *     (GET /api/v1/recipes/{recipe_id}/) и в ответах создания, обновления,
+     *     добавления в избранное и корзину; в списке рецептов блоков нет.
+     *     Поля зависят от kind: у text приходит text; у image, video и
+     *     video_link приходит url (для image и video это публичный URL объекта
+     *     в хранилище, для video_link сама ссылка); у gallery приходят items
+     *     (изображения блока) и layout (вариант показа галереи).
      * @example {
      *       "id": 1,
      *       "kind": "text",
@@ -1583,6 +1884,7 @@ export interface components {
      *       "id": 3,
      *       "kind": "image",
      *       "order": 1,
+     *       "layout": "normal",
      *       "url": "https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg"
      *     }
      * @example {
@@ -1595,6 +1897,7 @@ export interface components {
      *       "id": 5,
      *       "kind": "gallery",
      *       "order": 3,
+     *       "layout": "collage",
      *       "items": [
      *         {
      *           "id": 11,
@@ -1613,12 +1916,31 @@ export interface components {
        */
       kind: "text" | "image" | "video" | "video_link" | "gallery";
       /**
-       * @description Порядок блока (как в массиве blocks запроса, с 0).
+       * @description Порядок блока (соответствует массиву blocks запроса, начиная с 0).
        * @example 0
        */
       order: number;
       /**
-       * @description Только для kind=text — markdown-текст блока.
+       * @description Вариант показа блока на странице; необязателен, по умолчанию
+       *     normal. kind=image: normal (обычный), wide (баннер на всю
+       *     ширину), float_left и float_right (обтекание текстом).
+       *     kind=gallery: normal (ряд по центру с переносом), strip
+       *     (горизонтальная лента с прокруткой), carousel (карусель по
+       *     одному фото), collage (коллаж-сетка). У блоков kind=text,
+       *     kind=video и kind=video_link ключ отсутствует.
+       * @example normal
+       * @enum {string}
+       */
+      layout?:
+        | "normal"
+        | "wide"
+        | "float_left"
+        | "float_right"
+        | "strip"
+        | "carousel"
+        | "collage";
+      /**
+       * @description Только для kind=text, markdown-текст блока.
        * @example Отварите картофель, морковь и яйца.
        */
       text?: string;
@@ -1629,7 +1951,7 @@ export interface components {
        */
       url?: string;
       /**
-       * @description Только для kind=gallery — изображения галереи (order, id).
+       * @description Только для kind=gallery, изображения галереи (id, url, order).
        * @example [
        *       {
        *         "id": 11,
@@ -1641,10 +1963,10 @@ export interface components {
       items?: components["schemas"]["RecipeGalleryItemOut"][];
     };
     /**
-     * @description Компактная форма рецепта для списков (подписки, recipes_limit).
-     *     НЕ содержит is_favorited/is_in_shopping_cart и не содержит ingredients/text.
+     * @description Компактная форма рецепта для списков (подписки, срез recipes_limit).
+     *     Не содержит is_favorited, is_in_shopping_cart, ingredients и text.
      *     Для отображения состояния карточки фронт делает отдельный запрос к
-     *     GET /api/recipes/{recipe_id}/.
+     *     GET /api/v1/recipes/{recipe_id}/.
      * @example {
      *       "id": 7,
      *       "name": "Оливье классический",
@@ -1666,11 +1988,11 @@ export interface components {
       cooking_time: number;
     };
     /**
-     * @description Полное представление рецепта. Детальный просмотр и ответы
-     *     создания/обновления/favorite/shopping_cart; содержит blocks (блоки
-     *     контента), в списке рецептов отдаётся RecipeListOut — без них.
-     *     text — денормализованное превью: конкатенация текстов text-блоков
-     *     через пустую строку.
+     * @description Полное представление рецепта. Возвращается в детальном просмотре и в
+     *     ответах создания, обновления, добавления в избранное и корзину;
+     *     содержит blocks (блоки контента). В списке рецептов отдаётся
+     *     RecipeListOut, без блоков. text - денормализованное превью: бэкенд
+     *     склеивает тексты text-блоков пустой строкой.
      * @example {
      *       "id": 7,
      *       "name": "Оливье классический",
@@ -1735,7 +2057,7 @@ export interface components {
        */
       image: string;
       /**
-       * @description Денормализованное превью (тексты text-блоков через пустую строку).
+       * @description Денормализованное превью из текстов text-блоков, склеенных пустой строкой.
        * @example Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.
        */
       text: string;
@@ -1784,8 +2106,9 @@ export interface components {
        */
       ingredients: components["schemas"]["RecipeIngredientOut"][];
       /**
-       * @description Упорядоченные блоки контента (текст/фото/видео-файл/видео-ссылка/
-       *     галерея); в списке не отдаются. Порядок = order (с 0).
+       * @description Упорядоченные блоки контента (текст, фото, видеофайл,
+       *     видео-ссылка, галерея); в списке рецептов не отдаются.
+       *     Порядок задаёт order (начиная с 0).
        * @example [
        *       {
        *         "id": 1,
@@ -1803,20 +2126,22 @@ export interface components {
        */
       blocks: components["schemas"]["RecipeBlockOut"][];
       /**
-       * @description В ответе addFavorite всегда true (только что добавили).
+       * @description В ответе addFavorite всегда true: рецепт только что добавили
+       *     в избранное.
        * @example false
        */
       is_favorited: boolean;
       /**
-       * @description В ответе addToShoppingCart всегда true (только что добавили).
+       * @description В ответе addToShoppingCart всегда true: рецепт только что
+       *     добавили в корзину.
        * @example false
        */
       is_in_shopping_cart: boolean;
     };
     /**
-     * @description Рецепт в списке (listRecipes). То же, что RecipeOut, но БЕЗ
-     *     blocks — блоки контента отдаются только в детальном просмотре
-     *     (GET /api/recipes/{recipe_id}/). text — денормализованное превью.
+     * @description Рецепт в списке (listRecipes). То же, что RecipeOut, но без blocks:
+     *     блоки контента отдаются только в детальном просмотре
+     *     (GET /api/v1/recipes/{recipe_id}/). text - денормализованное превью.
      * @example {
      *       "id": 7,
      *       "name": "Оливье классический",
@@ -1934,15 +2259,19 @@ export interface components {
       /** @example Оливье классический */
       name: string;
       /**
-       * @description object_key из POST /api/uploads/presign/ (purpose=recipe_image).
-       *     Префикс recipes/{user_id}/ проверяется на бэке: чужой префикс → 403.
-       *     HeadObject: нет объекта → 400, ErrorDetail.loc = ["image_key"].
+       * @description object_key из POST /api/v1/uploads/presign/ (purpose=recipe_image).
+       *     Префикс recipes/{user_id}/ проверяется на бэкенде: чужой префикс
+       *     даёт 403. Если объекта в хранилище нет, даёт 400 с
+       *     ErrorDetail.loc = ["image_key"].
+       *     После привязки ключа бэкенд асинхронно конвертирует обложку в
+       *     AVIF: URL может сменить расширение на .avif через несколько секунд.
        * @example recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
        */
       image_key: string;
       /**
-       * @description Список slug'ов тегов. uniqueItems — документация; msgspec не умеет
-       *     констрейнт, проверку дубликатов делает сервис.
+       * @description Список slug'ов тегов. uniqueItems описан для документации:
+       *     msgspec не поддерживает такой констрейнт, проверку дубликатов
+       *     выполняет сервис.
        * @example [
        *       "lunch",
        *       "dinner"
@@ -1952,10 +2281,10 @@ export interface components {
       /** @example 60 */
       cooking_time: number;
       /**
-       * @description Дубликаты id в ingredients → 400 (уникальность пары
-       *     (recipe, ingredient) в модели). Проверяется на бэке. Строки с
-       *     одинаковой group — взаимозаменяемые альтернативы (≥ 2 строки в
-       *     группе, иначе 400).
+       * @description Дубликаты id в ingredients дают 400 (в модели уникальна пара
+       *     (recipe, ingredient), проверка на бэкенде). Строки с одинаковой
+       *     group образуют взаимозаменяемые альтернативы (в группе не меньше
+       *     2 строк, иначе 400).
        * @example [
        *       {
        *         "id": 101,
@@ -1973,11 +2302,12 @@ export interface components {
        */
       ingredients: components["schemas"]["RecipeIngredientInput"][];
       /**
-       * @description Контент рецепта: упорядоченные блоки (минимум 1 — иначе 400).
-       *     Порядок массива = порядок блоков (order с 0). Текста text у
-       *     payload'а больше нет: текст живёт только в text-блоках, а
-       *     RecipeOut.text — денормализованное превью (конкатенация текстов
-       *     text-блоков через пустую строку), собираемое бэком автоматически.
+       * @description Контент рецепта: упорядоченные блоки, минимум 1 (иначе 400).
+       *     Порядок массива задаёт порядок блоков (order начинается с 0).
+       *     Отдельного поля text в запросе нет: текст живёт только в
+       *     text-блоках, а RecipeOut.text - денормализованное превью
+       *     (тексты text-блоков, склеенные пустой строкой), бэкенд собирает
+       *     его автоматически.
        * @example [
        *       {
        *         "kind": "text",
@@ -1992,9 +2322,10 @@ export interface components {
       blocks: components["schemas"]["RecipeBlockInput"][];
     };
     /**
-     * @description PATCH: только переданные поля. null-значения запрещены (nullable не
-     *     указан) — чтобы «очистить» поле, просто не включайте его в JSON.
-     *     Пустой `{}` — no-op, возвращает текущий рецепт.
+     * @description PATCH меняет только переданные поля. Значения null запрещены
+     *     (nullable не указан): чтобы очистить поле, просто не включайте его
+     *     в JSON. Пустой объект {} ничего не меняет и возвращает текущий
+     *     рецепт.
      * @example {
      *       "name": "Оливье классический по-домашнему",
      *       "cooking_time": 45,
@@ -2007,7 +2338,9 @@ export interface components {
       /** @example Оливье классический по-домашнему */
       name?: string;
       /**
-       * @description Optional. Если не передан — картинка не меняется.
+       * @description Необязательное поле. Если не передано, картинка не меняется.
+       *     Новая обложка конвертируется в AVIF асинхронно: URL может
+       *     сменить расширение на .avif через несколько секунд.
        * @example recipes/42/3d4e5f6a-7b8c-4d9e-af01-4b5c6d7e8f9a.jpg
        */
       image_key?: string;
@@ -2020,7 +2353,7 @@ export interface components {
       /** @example 45 */
       cooking_time?: number;
       /**
-       * @description Дубликаты id в ingredients → 400.
+       * @description Дубликаты id в ingredients дают 400.
        * @example [
        *       {
        *         "id": 101,
@@ -2038,9 +2371,9 @@ export interface components {
        */
       ingredients?: components["schemas"]["RecipeIngredientInput"][];
       /**
-       * @description Optional. Если не передан — блоки не меняются. Если передан —
-       *     список блоков заменяется ЦЕЛИКОМ (старые блоки и строки галерей
-       *     удаляются); превью text пересчитывается.
+       * @description Необязательное поле. Если не передано, блоки не меняются.
+       *     Если передано, список блоков заменяется целиком (старые блоки и
+       *     строки галерей удаляются); превью text пересчитывается.
        * @example [
        *       {
        *         "kind": "text",
@@ -2065,19 +2398,25 @@ export interface components {
        */
       purpose: "recipe_image" | "avatar" | "recipe_attachment";
       /**
-       * @description Значение используется как Content-Type при PUT на upload_url (шаг 2
-       *     presigned-флоу) — должно совпадать, иначе SigV4-подпись не сойдётся
-       *     (подпись = точный content_type).
+       * @description Значение используется как Content-Type при PUT на upload_url
+       *     (шаг 2 потока загрузки); оно должно совпадать, иначе SigV4
+       *     подпись не сойдётся (подпись выдаётся под точный content_type).
        *
-       *     Допустимые наборы per-purpose (несоответствие → 400,
+       *     Допустимые наборы по purpose (несоответствие даёт 400 с
        *     ErrorDetail.loc = ["content_type"]):
        *     - recipe_image, avatar: image/png, image/jpeg, image/webp,
        *       image/gif, image/avif;
        *     - recipe_attachment: image/jpeg, image/png, image/webp,
        *       image/avif, video/mp4, video/webm.
        *
-       *     Конвертацию в AVIF делает КЛИЕНТ (фронт): бэкенд просто принимает
-       *     image/avif как есть.
+       *     Конвертацию в AVIF выполняет бэкенд (асинхронно, Celery-воркер):
+       *     клиент загружает оригинал как есть, jpeg/png/webp/gif;
+       *     image/avif тоже допускается и повторно не перекодируется.
+       *     После привязки ключа бэкенд конвертирует картинку и меняет
+       *     ключ в БД: URL объекта может сменить расширение на .avif через
+       *     несколько секунд; оригинал удаляется с отсрочкой. GIF
+       *     (анимированный), видео и картинки, которые AVIF не уменьшает,
+       *     остаются как есть.
        * @example image/jpeg
        * @enum {string}
        */
@@ -2090,9 +2429,10 @@ export interface components {
         | "video/mp4"
         | "video/webm";
       /**
-       * @description Per-purpose лимиты: avatar ≤ 2 MiB, recipe_image ≤ 10 MiB,
-       *     recipe_attachment — изображения ≤ 10 MiB, видео ≤ 100 MiB.
-       *     При превышении → 400 (ErrorDetail.loc = ["size_bytes"]).
+       * @description Лимиты размера по purpose: avatar не больше 2 MiB, recipe_image
+       *     не больше 10 MiB, recipe_attachment: картинки не больше 10 MiB,
+       *     видео не больше 100 MiB. Превышение даёт 400 с
+       *     ErrorDetail.loc = ["size_bytes"].
        * @example 245760
        */
       size_bytes: number;
@@ -2109,29 +2449,31 @@ export interface components {
     PresignUploadOut: {
       /**
        * Format: uri
-       * @description SigV4-presigned PUT URL. Клиент делает PUT файла на этот URL:
-       *     - метод PUT (не POST/GET);
-       *     - Content-Type = content_type из запроса presign (шаг 1);
-       *     - БЕЗ заголовка Authorization (подпись уже в URL; лишний
-       *       Authorization → 403 от хранилища);
-       *     - body — бинарное содержимое файла.
+       * @description SigV4-presigned PUT URL. Клиент заливает файл на этот URL:
+       *     - метод PUT (не POST и не GET);
+       *     - Content-Type равен content_type из запроса presign (шаг 1);
+       *     - заголовка Authorization нет (подпись уже в URL; лишний
+       *       Authorization даёт 403 от хранилища);
+       *     - body содержит содержимое файла.
        *     После успешного PUT (2xx) клиент передаёт object_key как
        *     image_key / avatar_key.
        * @example https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg?X-Amz-Algorithm=AWS4-HMAC-SHA256&X-Amz-Credential=foodgram%2F20261224%2Fus-east-1%2Fs3%2Faws4_request&X-Amz-Date=20261224T120000Z&X-Amz-Expires=300&X-Amz-SignedHeaders=content-type%3Bhost&X-Amz-Signature=5f3eb8d1c2a49b067e8d1f0a2b3c4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e
        */
       upload_url: string;
       /**
-       * @description {prefix}/{user_id}/[{attachments}/]{uuid}.{ext}, prefix ∈
-       *     {recipes, avatars}, user_id ≥ 1. Сегмент attachments/ добавляется
-       *     для purpose=recipe_attachment. Передаётся в API как image_key /
-       *     avatar_key / upload_key (вложения рецепта).
+       * @description {prefix}/{user_id}/[{attachments}/]{uuid}.{ext}, где prefix
+       *     равен "recipes" или "avatars", user_id >= 1. Сегмент
+       *     attachments/ добавляется для purpose=recipe_attachment.
+       *     Передаётся в API как image_key / avatar_key / upload_key
+       *     (вложения рецепта).
        * @example recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
        */
       object_key: string;
       /**
        * Format: uri
-       * @description {storage_public_host}/{object_key}. Клиент не конструирует URL сам —
-       *     только берёт из ответа presign или из RecipeOut.image / UserOut.avatar.
+       * @description {storage_public_host}/{object_key}. Клиент не собирает URL сам,
+       *     а берёт его из ответа presign или из RecipeOut.image /
+       *     UserOut.avatar.
        * @example https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
        */
       public_url: string;
@@ -2157,6 +2499,14 @@ export interface components {
     /** @description Не авторизован (ErrorModel) */
     Unauthorized: {
       headers: {
+        /**
+         * @description Вызов авторизации по RFC 9110 (challenge "Token"). Фреймворк
+         *     добавляет заголовок на каждый 401 (токена нет, он просрочен или
+         *     чужой, в том числе на эндпоинтах с опциональной авторизацией);
+         *     клиенты используют его для старта авторизации.
+         * @example Token
+         */
+        "WWW-Authenticate"?: string;
         [name: string]: unknown;
       };
       content: {
@@ -2182,8 +2532,9 @@ export interface components {
       };
     };
     /**
-     * @description Ответ не совпал с ResponseSpec (ErrorModel). Только dev/test; в проде
-     *     validate_responses=False, 422 не возвращается.
+     * @description Ответ контроллера не совпал с ResponseSpec (ErrorModel). Возникает
+     *     только на dev/test; в проде validate_responses=False и 422 не
+     *     возвращается.
      */
     UnprocessableEntity: {
       headers: {
@@ -2193,7 +2544,7 @@ export interface components {
         "application/json": components["schemas"]["ErrorModel"];
       };
     };
-    /** @description Слишком много попыток (rate limit) — повторите позже */
+    /** @description Слишком много попыток (rate limit), повторите позже */
     TooManyRequests: {
       headers: {
         [name: string]: unknown;
@@ -2215,12 +2566,12 @@ export interface components {
      */
     Limit: number;
     /**
-     * @description Идентификатор пользователя (≥ 1).
+     * @description Идентификатор пользователя (не меньше 1).
      * @example 42
      */
     UserId: number;
     /**
-     * @description Идентификатор рецепта (≥ 1).
+     * @description Идентификатор рецепта (не меньше 1).
      * @example 7
      */
     RecipeId: number;
@@ -2389,6 +2740,8 @@ export interface operations {
            *       "first_name": "Иван",
            *       "last_name": "Петров",
            *       "is_subscribed": false,
+           *       "email_confirmed": false,
+           *       "mailouts_enabled": true,
            *       "avatar": null
            *     }
            */
@@ -2423,12 +2776,47 @@ export interface operations {
            *       "first_name": "Анна",
            *       "last_name": "Смирнова",
            *       "is_subscribed": false,
+           *       "email_confirmed": true,
+           *       "mailouts_enabled": true,
            *       "avatar": "https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png"
            *     }
            */
           "application/json": components["schemas"]["UserPrivateOut"];
         };
       };
+      401: components["responses"]["Unauthorized"];
+      422: components["responses"]["UnprocessableEntity"];
+    };
+  };
+  updateMe: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Изменяемые поля профиля. */
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "mailouts_enabled": false
+         *     }
+         */
+        "application/json": components["schemas"]["UserUpdateIn"];
+      };
+    };
+    responses: {
+      /** @description Обновлённый профиль владельца токена */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UserPrivateOut"];
+        };
+      };
+      400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       422: components["responses"]["UnprocessableEntity"];
     };
@@ -2497,6 +2885,8 @@ export interface operations {
            *       "first_name": "Иван",
            *       "last_name": "Петров",
            *       "is_subscribed": false,
+           *       "email_confirmed": true,
+           *       "mailouts_enabled": true,
            *       "avatar": "https://storage.example.com/avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png"
            *     }
            */
@@ -2558,13 +2948,102 @@ export interface operations {
       429: components["responses"]["TooManyRequests"];
     };
   };
+  confirmEmail: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Токен из ссылки письма. */
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "token": "9f1c4e6a2b7d4f8a9c0b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a"
+         *     }
+         */
+        "application/json": components["schemas"]["EmailConfirmIn"];
+      };
+    };
+    responses: {
+      /** @description Email подтверждён */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["BadRequest"];
+    };
+  };
+  resendEmailConfirm: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Email учётной записи. */
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "email": "ivan@example.com"
+         *     }
+         */
+        "application/json": components["schemas"]["ResendEmailConfirmIn"];
+      };
+    };
+    responses: {
+      /** @description Письмо поставлено в очередь (или письмо не требуется) */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["BadRequest"];
+      429: components["responses"]["TooManyRequests"];
+    };
+  };
+  resetPasswordConfirm: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Токен из ссылки письма и новый пароль. */
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "token": "9f1c4e6a2b7d4f8a9c0b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a",
+         *       "new_password": "parol_5678"
+         *     }
+         */
+        "application/json": components["schemas"]["ResetPasswordConfirmIn"];
+      };
+    };
+    responses: {
+      /** @description Пароль установлен, сессии отозваны */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["BadRequest"];
+    };
+  };
   getUser: {
     parameters: {
       query?: never;
       header?: never;
       path: {
         /**
-         * @description Идентификатор пользователя (≥ 1).
+         * @description Идентификатор пользователя (не меньше 1).
          * @example 42
          */
         user_id: components["parameters"]["UserId"];
@@ -2611,7 +3090,7 @@ export interface operations {
          */
         limit?: components["parameters"]["Limit"];
         /**
-         * @description Максимум рецептов автора в ответе (0–50, по умолчанию 3).
+         * @description Максимум рецептов автора в ответе (от 0 до 50, по умолчанию 3).
          * @example 5
          */
         recipes_limit?: number;
@@ -2681,7 +3160,7 @@ export interface operations {
     parameters: {
       query?: {
         /**
-         * @description Сколько рецептов автора вернуть в recipes (0–50, по умолчанию 3).
+         * @description Сколько рецептов автора вернуть в recipes (от 0 до 50, по умолчанию 3).
          * @example 5
          */
         recipes_limit?: number;
@@ -2689,7 +3168,7 @@ export interface operations {
       header?: never;
       path: {
         /**
-         * @description Идентификатор пользователя (≥ 1).
+         * @description Идентификатор пользователя (не меньше 1).
          * @example 42
          */
         user_id: components["parameters"]["UserId"];
@@ -2750,7 +3229,7 @@ export interface operations {
       header?: never;
       path: {
         /**
-         * @description Идентификатор пользователя (≥ 1).
+         * @description Идентификатор пользователя (не меньше 1).
          * @example 42
          */
         user_id: components["parameters"]["UserId"];
@@ -2769,6 +3248,35 @@ export interface operations {
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
+    };
+  };
+  unsubscribeFromMailings: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** @description Токен отписки из ссылки письма. */
+    requestBody: {
+      content: {
+        /**
+         * @example {
+         *       "token": "1ZyXwVuTsRqPoNmLkJiHgFeDcBa-0123456789abcdef"
+         *     }
+         */
+        "application/json": components["schemas"]["UnsubscribeIn"];
+      };
+    };
+    responses: {
+      /** @description Запрос принят (отписка выполнена, если токен валиден) */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["BadRequest"];
     };
   };
   createPresignedUpload: {
@@ -2821,12 +3329,12 @@ export interface operations {
          */
         limit?: components["parameters"]["Limit"];
         /**
-         * @description 1 — только избранные viewer'а; 0 — без фильтра.
+         * @description 1 показывает только избранные рецепты текущего пользователя, 0 отключает фильтр.
          * @example 1
          */
         is_favorited?: 0 | 1;
         /**
-         * @description 1 — только в корзине viewer'а; 0 — без фильтра.
+         * @description 1 показывает только рецепты из корзины текущего пользователя, 0 отключает фильтр.
          * @example 1
          */
         is_in_shopping_cart?: 0 | 1;
@@ -2836,7 +3344,7 @@ export interface operations {
          */
         author?: number;
         /**
-         * @description slug'и тегов; AND между slug'ами.
+         * @description Список slug'ов тегов; рецепт должен иметь все перечисленные теги.
          * @example [
          *       "breakfast",
          *       "lunch"
@@ -3002,7 +3510,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description PDF-файл со списком покупок */
+      /** @description PDF-файл с листами «Список покупок» и отдельным листом «Рецепты» с QR-кодами */
       200: {
         headers: {
           /** @description attachment; filename="shopping-list.pdf" */
@@ -3022,7 +3530,7 @@ export interface operations {
       header?: never;
       path: {
         /**
-         * @description Идентификатор рецепта (≥ 1).
+         * @description Идентификатор рецепта (не меньше 1).
          * @example 7
          */
         recipe_id: components["parameters"]["RecipeId"];
@@ -3127,7 +3635,7 @@ export interface operations {
       header?: never;
       path: {
         /**
-         * @description Идентификатор рецепта (≥ 1).
+         * @description Идентификатор рецепта (не меньше 1).
          * @example 7
          */
         recipe_id: components["parameters"]["RecipeId"];
@@ -3154,7 +3662,7 @@ export interface operations {
       header?: never;
       path: {
         /**
-         * @description Идентификатор рецепта (≥ 1).
+         * @description Идентификатор рецепта (не меньше 1).
          * @example 7
          */
         recipe_id: components["parameters"]["RecipeId"];
@@ -3244,7 +3752,7 @@ export interface operations {
       header?: never;
       path: {
         /**
-         * @description Идентификатор рецепта (≥ 1).
+         * @description Идентификатор рецепта (не меньше 1).
          * @example 7
          */
         recipe_id: components["parameters"]["RecipeId"];
@@ -3333,7 +3841,7 @@ export interface operations {
       header?: never;
       path: {
         /**
-         * @description Идентификатор рецепта (≥ 1).
+         * @description Идентификатор рецепта (не меньше 1).
          * @example 7
          */
         recipe_id: components["parameters"]["RecipeId"];
@@ -3360,7 +3868,7 @@ export interface operations {
       header?: never;
       path: {
         /**
-         * @description Идентификатор рецепта (≥ 1).
+         * @description Идентификатор рецепта (не меньше 1).
          * @example 7
          */
         recipe_id: components["parameters"]["RecipeId"];
@@ -3393,7 +3901,7 @@ export interface operations {
       header?: never;
       path: {
         /**
-         * @description Идентификатор рецепта (≥ 1).
+         * @description Идентификатор рецепта (не меньше 1).
          * @example 7
          */
         recipe_id: components["parameters"]["RecipeId"];
@@ -3482,7 +3990,7 @@ export interface operations {
       header?: never;
       path: {
         /**
-         * @description Идентификатор рецепта (≥ 1).
+         * @description Идентификатор рецепта (не меньше 1).
          * @example 7
          */
         recipe_id: components["parameters"]["RecipeId"];
@@ -3517,7 +4025,7 @@ export interface operations {
          */
         limit?: components["parameters"]["Limit"];
         /**
-         * @description Подстрока для поиска по name (icontains). Пусто — все.
+         * @description Подстрока для поиска по name (icontains); без параметра возвращаются все.
          * @example капуста
          */
         name?: string;
@@ -3584,8 +4092,8 @@ export interface operations {
     };
     responses: {
       /**
-       * @description Ингредиент создан (или уже существовал — get-or-create, тело
-       *     то же).
+       * @description Ингредиент создан (или уже существовал, get-or-create: тело
+       *     ответа то же).
        */
       201: {
         headers: {
@@ -3616,7 +4124,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description Плоский массив тегов */
+      /** @description Плоский массив тегов (без пагинации) */
       200: {
         headers: {
           [name: string]: unknown;
@@ -3666,7 +4174,10 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Тег создан (или уже существовал — get-or-create, тело то же). */
+      /**
+       * @description Тег создан (или уже существовал, get-or-create: тело ответа
+       *     то же).
+       */
       201: {
         headers: {
           [name: string]: unknown;

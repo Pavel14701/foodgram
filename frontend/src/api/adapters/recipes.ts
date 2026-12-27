@@ -5,26 +5,50 @@ import { uploadImage } from "./uploads";
 type Schemas = components["schemas"];
 
 /**
- * Блок контента в payload создания/обновления рецепта (блоковый редактор):
- * kind=text → text (markdown, непустой); kind=image|video → upload_key из
- * presign (purpose=recipe_attachment); kind=video_link → https-url;
- * kind=gallery → непустой items (upload_key). Порядок массива = порядок
- * блоков, минимум 1 блок. Полей text/attachments в payload больше нет.
+ * Вариант разметки фото-блока. normal: обычная ширина по центру секции,
+ * wide: вся ширина секции, float_left/float_right: обтекание текстом.
  */
-export type RecipeBlockInput = Schemas["RecipeBlockInput"];
+export type RecipeImageLayout =
+  "normal" | "wide" | "float_left" | "float_right";
+
+/**
+ * Вариант показа блока-галереи. normal: центрированный ряд по натуральным
+ * пропорциям с переносом (дефолт), strip: горизонтальная лента с прокруткой,
+ * carousel: карусель по одному фото, collage: коллаж-сетка.
+ */
+export type RecipeGalleryLayout = "normal" | "strip" | "carousel" | "collage";
+
+/** Вариант разметки любого медиа-блока (image или gallery). */
+export type RecipeLayout = RecipeImageLayout | RecipeGalleryLayout;
+
+/**
+ * Блок контента в payload создания/обновления рецепта (блоковый редактор):
+ * kind=text -> text (markdown, непустой); kind=image|video -> upload_key из
+ * presign (purpose=recipe_attachment); kind=video_link -> https-url;
+ * kind=gallery -> непустой items (upload_key). Порядок массива = порядок
+ * блоков, минимум 1 блок. Полей text/attachments в payload больше нет.
+ * `layout`: только для kind=image|gallery (опционален, дефолт normal;
+ * у image: RecipeImageLayout, у gallery: RecipeGalleryLayout).
+ */
+export type RecipeBlockInput = Omit<Schemas["RecipeBlockInput"], "layout"> & {
+  layout?: RecipeLayout;
+};
 
 /** Картинка внутри блока-галереи детального ответа; `url` готов для показа. */
 export type RecipeGalleryItemOut = Schemas["RecipeGalleryItemOut"];
 
 /**
  * Блок контента в детальном ответе рецепта (порядок = поле `order`).
- * kind=text → `text`; kind=image|video|video_link → `url`; kind=gallery →
+ * kind=text -> `text`; kind=image|video|video_link -> `url`; kind=gallery ->
  * `items` с готовыми url. В списках рецептов блоков нет (text-превью как
- * раньше).
+ * раньше). `layout`: только для kind=image|gallery (опционален, дефолт
+ * normal; у image: RecipeImageLayout, у gallery: RecipeGalleryLayout).
  */
-export type RecipeBlockOut = Schemas["RecipeBlockOut"];
+export type RecipeBlockOut = Omit<Schemas["RecipeBlockOut"], "layout"> & {
+  layout?: RecipeLayout;
+};
 
-/** Альтернатива в ответе (вариация ингредиента «или то, или то»). */
+/** Альтернатива в ответе (вариация ингредиента "или то, или то"). */
 export type IngredientAlternativeOut =
   Schemas["RecipeIngredientAlternativeOut"];
 
@@ -36,7 +60,7 @@ export type RecipeIngredientDetailOut = Schemas["RecipeIngredientOut"];
 
 /**
  * RecipeOut детального ответа: blocks (упорядоченные блоки контента) +
- * text (денормализованное превью из text-блоков); в списках — RecipeListOut
+ * text (денормализованное превью из text-блоков); в списках: RecipeListOut
  * с text-превью и без blocks.
  */
 export type RecipeDetailOut = Schemas["RecipeOut"];
@@ -44,9 +68,9 @@ export type RecipeDetailOut = Schemas["RecipeOut"];
 /**
  * object_key из публичного URL хранилища. Контракт хранилища:
  * public_url = {storage_public_host}/{object_key}, поэтому pathname
- * (без ведущего слэша) совпадает с object_key — {prefix}/{user_id}/{uuid}.{ext}.
+ * (без ведущего слэша) совпадает с object_key: {prefix}/{user_id}/{uuid}.{ext}.
  * Нужен, чтобы при PATCH отправить неизменённые файловые вложения
- * повторно через upload_key. URL не распарсился → null.
+ * повторно через upload_key. URL не распарсился -> null.
  */
 export function uploadKeyFromUrl(url: string): string | null {
   try {
@@ -98,14 +122,14 @@ const MAX_PAGE_LIMIT = 100;
  * Загружает полный список рецептов по фильтрам `params` пагинированной
  * догрузкой: запрашивает страницы по `MAX_PAGE_LIMIT` записей, пока не
  * соберёт все `count`. Возвращает ответ в формате PaginatedRecipeOut,
- * где `page.object_list` — плоский массив всех собранных рецептов.
+ * где `page.object_list`: плоский массив всех собранных рецептов.
  */
 export async function listRecipesAll(
   params: ListRecipesParams = {},
 ): Promise<Schemas["PaginatedRecipeOut"]> {
   const collected: Schemas["RecipeListOut"][] = [];
 
-  // Первая страница — по ней узнаём общий count.
+  // Первая страница: по ней узнаём общий count.
   const first = await listRecipes({
     ...params,
     page: 1,

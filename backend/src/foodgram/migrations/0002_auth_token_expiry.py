@@ -6,7 +6,7 @@ from django.db import migrations, models
 
 
 def backfill_expires_at(apps, schema_editor):
-    """Существующим токенам — срок от их created_at (TTL 14 дней)."""
+    """Существующим токенам - срок от их created_at (TTL 14 дней)."""
     AuthToken = apps.get_model("foodgram", "AuthToken")
     AuthToken.objects.update(
         expires_at=models.F("created_at") + dt.timedelta(days=14),

@@ -1,0 +1,36 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/'
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "email": "{{testEmail}}",
+        "password": "{{testPassword}}",
+        "username": "{{testUsername}}",
+        "first_name": "{{testFirstName}}",
+        "last_name": "{{testLastName}}"
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 3,
+        "email": "ivan@example.com",
+        "username": "ivan_petrov",
+        "first_name": "Иван",
+        "last_name": "Петров",
+        "is_subscribed": false,
+        "email_confirmed": false,
+        "mailouts_enabled": true,
+        "avatar": null
+      }
+order: 1000

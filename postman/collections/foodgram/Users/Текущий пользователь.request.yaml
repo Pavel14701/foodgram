@@ -1,6 +1,8 @@
 $kind: http-request
-description: ""
-url: "{{baseUrl}}/api/v1/users/me/"
+description: |-
+  Возвращает личный профиль (с email). Поле is_subscribed всегда
+  false: подписаться на себя нельзя.
+url: '{{baseUrl}}/api/v1/users/me/'
 method: GET
 headers:
   Accept: application/json
@@ -8,8 +10,15 @@ auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Текущий пользователь: статус 200", function () {
+          pm.expect([200]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Текущий пользователь.resources/examples
-order: 3000
+order: 4000

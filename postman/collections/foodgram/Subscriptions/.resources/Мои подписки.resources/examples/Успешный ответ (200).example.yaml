@@ -1,0 +1,54 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/subscriptions/?page=1&limit=6&recipes_limit=5'
+  method: GET
+  headers:
+    Accept: application/json
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "count": 5,
+        "num_pages": 1,
+        "per_page": 6,
+        "page": {
+          "number": 1,
+          "object_list": [
+            {
+              "id": 42,
+              "username": "anna_smirnova",
+              "first_name": "Анна",
+              "last_name": "Смирнова",
+              "is_subscribed": true,
+              "avatar": "https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png",
+              "recipes": [
+                {
+                  "id": 7,
+                  "name": "Оливье классический",
+                  "image": "https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg",
+                  "cooking_time": 60
+                },
+                {
+                  "id": 11,
+                  "name": "Борщ украинский",
+                  "image": "https://storage.example.com/recipes/42/2c3d4e5f-6a7b-4c8d-9e0f-3a4b5c6d7e8f.png",
+                  "cooking_time": 90
+                },
+                {
+                  "id": 15,
+                  "name": "Паста карбонара",
+                  "image": "https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg",
+                  "cooking_time": 40
+                }
+              ],
+              "recipes_count": 8
+            }
+          ]
+        }
+      }
+order: 1000

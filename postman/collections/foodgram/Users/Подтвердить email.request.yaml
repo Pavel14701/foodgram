@@ -1,0 +1,33 @@
+$kind: http-request
+description: |-
+  Подтверждает email по одноразовому токену из письма (см.
+  registerUser): email_confirmed становится true, аккаунт
+  активируется. Повторный переход по ещё не использованному токену
+  не сбрасывает время подтверждения. Недействительный токен
+  (использован, просрочен или от другого типа ссылки) даёт 400 с
+  ErrorDetail.loc = ["token"] и одним сообщением без деталей.
+url: '{{baseUrl}}/api/v1/users/confirm_email/'
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "token": "{{confirmToken}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Токен в письме одноразовый; в автопрогоне confirmToken
+      // пуст, поэтому допустимы оба задокументированных исхода.
+      pm.test("Подтвердить email: статус 204 или 400", function () {
+          pm.expect([204, 400]).to.include(pm.response.code);
+      });
+settings: {}
+examples: ./.resources/Подтвердить email.resources/examples
+order: 10000

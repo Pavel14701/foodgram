@@ -1,8 +1,8 @@
 """Property-based тесты эмиттеров схем и структур (hypothesis).
 
-``_dependency_order``: случайные $ref-графы — без циклов каждая схема
+``_dependency_order``: случайные $ref-графы - без циклов каждая схема
 выходит строго после своих зависимостей (и gen_schemas раскладывает
-class-декларации в том же порядке), с циклом — громкий ValueError,
+class-декларации в том же порядке), с циклом - громкий ValueError,
 никогда бесконечный цикл. ``gen_field``/``query_struct_fields``:
 Unset-обработка (``| msgspec.UnsetType = msgspec.UNSET`` без Meta,
 optional-output через ``| None = None``, force-list для массивов) и
@@ -82,8 +82,8 @@ def _ref_schema(draw: st.DrawFn, target: str) -> dict[str, Any]:
 def _ref_components(draw: st.DrawFn, *, cyclic: bool) -> _GraphCase:
     """Компоненты со случайным $ref-графом.
 
-    ``cyclic=False`` — строгий DAG (ссылки только на меньшие индексы);
-    ``cyclic=True`` — дополнительно гарантированный цикл по префиксу имён.
+    ``cyclic=False`` - строгий DAG (ссылки только на меньшие индексы);
+    ``cyclic=True`` - дополнительно гарантированный цикл по префиксу имён.
     Возвращает (компоненты, перемешанный порядок, зависимости, skip).
     """
     size = draw(st.integers(min_value=1, max_value=7))
@@ -173,7 +173,7 @@ def test_dependency_order_emits_after_dependencies(data: _GraphCase) -> None:
 @PROPERTY
 @given(data=_ref_components(cyclic=True))
 def test_dependency_order_detects_cycles(data: _GraphCase) -> None:
-    """Циклы по $ref — ValueError, а не бесконечный цикл."""
+    """Циклы по $ref - ValueError, а не бесконечный цикл."""
     components, order, _, _ = data
     with pytest.raises(ValueError, match="Циклические"):
         _dependency_order(components, order)
@@ -242,10 +242,10 @@ def test_gen_field_unset_shapes(schema: dict[str, Any], name: str) -> None:
         owner="S",
     )
     if annotated.endswith(" | None") or annotated == "None":
-        # nullable: null валиден по спеке — поле кодируется настоящим null
+        # nullable: null валиден по спеке - поле кодируется настоящим null
         assert optional == f"{name}: {annotated} = None"
     else:
-        # не-nullable optional: UNSET — msgspec пропускает поле при encode
+        # не-nullable optional: UNSET - msgspec пропускает поле при encode
         # (None дал бы "field": null, которого нет в спеке); Meta на
         # union с UnsetType запрещён
         assert optional == f"{name}: {raw} | msgspec.UnsetType = msgspec.UNSET"
@@ -255,7 +255,7 @@ def test_gen_field_unset_shapes(schema: dict[str, Any], name: str) -> None:
 @PROPERTY
 @given(data=_query_scenario())
 def test_query_struct_fields_shapes(data: tuple[str, dict[str, Any]]) -> None:
-    """Query-поля: массив → force-list, default → Annotated, иначе Unset."""
+    """Query-поля: массив -> force-list, default -> Annotated, иначе Unset."""
     name, schema = data
     fields, force_list = query_struct_fields(
         {},
@@ -298,7 +298,7 @@ def test_default_expr_and_format_constants(
     field_name: str,
     value: Any,
 ) -> None:
-    """default_expr: числа — имена Final-констант, остальное — repr."""
+    """default_expr: числа - имена Final-констант, остальное - repr."""
     assert default_expr(owner, field_name, value, None) == repr(value)
 
     constants: NumericConstants = {}

@@ -5,7 +5,13 @@
     summary: Регистрация
     description: |
       Создаёт нового пользователя. Email и username должны быть уникальны.
-      Пароль хешируется, в ответе не возвращается.
+      Пароль хешируется и в ответе не возвращается.
+      После регистрации уходит письмо со ссылкой подтверждения email
+      ({BASE_URL}/email-confirm?token=..., токен одноразовый, срок жизни
+      EMAIL_CONFIRM_TTL_MINUTES, по умолчанию 72 часа). По умолчанию
+      аккаунт активен сразу (AUTH_EMAIL_ACTIVATION_REQUIRED=false, письмо
+      остаётся уведомлением); при true вход до перехода по ссылке
+      (POST /api/v1/users/confirm_email/) запрещён и даёт 401.
     operationId: registerUser
     security: []
     requestBody:
@@ -35,6 +41,8 @@
               first_name: Иван
               last_name: Петров
               is_subscribed: false
+              email_confirmed: false
+              mailouts_enabled: true
               avatar: null
       '400':
         $ref: ../responses.yaml#/BadRequest
@@ -47,8 +55,8 @@
     - Users
     summary: Список пользователей
     description: |
-      DMR-пагинированный список пользователей. Требует авторизации.
-      Сортировка — по id.
+      Пагинированный список пользователей. Требует авторизации.
+      Сортировка по id.
     operationId: listUsers
     security:
     - tokenAuth: []
@@ -93,8 +101,8 @@
     - Users
     summary: Текущий пользователь
     description: |
-      Возвращает приватный профиль. Поле is_subscribed всегда false —
-      нельзя подписаться на себя.
+      Возвращает личный профиль (с email). Поле is_subscribed всегда
+      false: подписаться на себя нельзя.
     operationId: getCurrentUser
     security:
     - tokenAuth: []
@@ -112,7 +120,46 @@
               first_name: Анна
               last_name: Смирнова
               is_subscribed: false
+              email_confirmed: true
+              mailouts_enabled: true
               avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
+      '401':
+        $ref: ../responses.yaml#/Unauthorized
+      '422':
+        $ref: ../responses.yaml#/UnprocessableEntity
+  patch:
+    tags:
+    - Users
+    summary: Обновить профиль
+    description: |
+      Частичное обновление личного профиля. Сейчас поддерживается
+      только mailouts_enabled, согласие на массовые рассылки (новые
+      рецепты авторов, дайджест, новости). Транзакционные письма
+      (подтверждение email, сброс пароля) от этого флага не зависят;
+      массовые письма уходят только на подтверждённый email. Пустой
+      объект {} даёт 200 с профилем без изменений; неизвестное поле
+      даёт 400.
+    operationId: updateMe
+    security:
+    - tokenAuth: []
+    requestBody:
+      description: Изменяемые поля профиля.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/users.yaml#/UserUpdateIn
+          example:
+            mailouts_enabled: false
+    responses:
+      '200':
+        description: Обновлённый профиль владельца токена
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/users.yaml#/UserPrivateOut
+      '400':
+        $ref: ../responses.yaml#/BadRequest
       '401':
         $ref: ../responses.yaml#/Unauthorized
       '422':
@@ -124,7 +171,7 @@
     summary: Сменить пароль
     description: |
       Меняет пароль текущего пользователя. Требует current_password для
-      подтверждения; при несовпадении — 400.
+      подтверждения; при несовпадении даёт 400.
     operationId: changePassword
     security:
     - tokenAuth: []
@@ -151,9 +198,13 @@
     - Users
     summary: Обновить аватар
     description: |
-      avatar_key — из POST /api/uploads/presign/ (purpose=avatar). Бэкенд
-      проверяет префикс avatars/{user_id}/ (чужой → 403) и делает HeadObject
-      (нет объекта → 400, ErrorDetail.loc = ["avatar_key"]).
+      Принимает avatar_key, полученный из POST /api/v1/uploads/presign/
+      (purpose=avatar). Бэкенд проверяет, что префикс avatars/{user_id}/
+      принадлежит текущему пользователю (чужой префикс даёт 403), и
+      проверяет наличие объекта в хранилище (нет объекта, 400 с
+      ErrorDetail.loc = ["avatar_key"]). После привязки ключа картинка
+      асинхронно конвертируется в AVIF: URL аватара может сменить
+      расширение на .avif через несколько секунд.
     operationId: updateAvatar
     security:
     - tokenAuth: []
@@ -180,6 +231,8 @@
               first_name: Иван
               last_name: Петров
               is_subscribed: false
+              email_confirmed: true
+              mailouts_enabled: true
               avatar: https://storage.example.com/avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png
       '400':
         $ref: ../responses.yaml#/BadRequest
@@ -194,8 +247,9 @@
     - Users
     summary: Удалить аватар
     description: |
-      Удаляет аватар текущего пользователя. Идемпотентно: 204 и если аватара
-      не было, и если был. Объект в storage удаляется после коммита транзакции.
+      Удаляет аватар текущего пользователя. Идемпотентно: 204 и когда
+      аватара не было, и когда был. Объект в хранилище удаляется после
+      коммита транзакции.
     operationId: deleteAvatar
     security:
     - tokenAuth: []
@@ -210,9 +264,13 @@
     - Users
     summary: Запросить сброс пароля
     description: |
-      No-op: письмо не отправляется (в проекте нет SMTP). Всегда 204 при
-      валидном email. Не раскрывает, существует ли такой пользователь.
-      429 — превышен лимит запросов с одного email (rate limit).
+      Отправляет письмо со ссылкой на установку нового пароля
+      ({BASE_URL}/reset-password/confirm?token=..., токен одноразовый,
+      срок жизни EMAIL_RESET_TTL_MINUTES, по умолчанию 60 минут), если
+      пользователь с таким email существует и активен. Ответ при
+      валидном email всегда 204: существование учётной записи не
+      раскрывается. 429: превышен лимит запросов с одного email
+      (rate limit).
     operationId: resetPassword
     security: []
     requestBody:
@@ -231,14 +289,100 @@
         $ref: ../responses.yaml#/BadRequest
       '429':
         $ref: ../responses.yaml#/TooManyRequests
+/api/v1/users/confirm_email/:
+  post:
+    tags:
+    - Users
+    summary: Подтвердить email
+    description: |
+      Подтверждает email по одноразовому токену из письма (см.
+      registerUser): email_confirmed становится true, аккаунт
+      активируется. Повторный переход по ещё не использованному токену
+      не сбрасывает время подтверждения. Недействительный токен
+      (использован, просрочен или от другого типа ссылки) даёт 400 с
+      ErrorDetail.loc = ["token"] и одним сообщением без деталей.
+    operationId: confirmEmail
+    security: []
+    requestBody:
+      description: Токен из ссылки письма.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/users.yaml#/EmailConfirmIn
+          example:
+            token: 9f1c4e6a2b7d4f8a9c0b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a
+    responses:
+      '204':
+        description: Email подтверждён
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+/api/v1/users/resend_email_confirm/:
+  post:
+    tags:
+    - Users
+    summary: Повторно отправить письмо подтверждения
+    description: |
+      Ставит в очередь новое письмо подтверждения для существующего
+      пользователя с неподтверждённым email; старые ссылки подтверждения
+      отзываются. Ответ всегда 204: существование учётной записи и статус
+      подтверждения не раскрываются. 429: превышен лимит повторных
+      отправок с одного email (AUTH_THROTTLE_RESEND_*).
+    operationId: resendEmailConfirm
+    security: []
+    requestBody:
+      description: Email учётной записи.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/users.yaml#/ResendEmailConfirmIn
+          example:
+            email: ivan@example.com
+    responses:
+      '204':
+        description: Письмо поставлено в очередь (или письмо не требуется)
+      '400':
+        $ref: ../responses.yaml#/BadRequest
+      '429':
+        $ref: ../responses.yaml#/TooManyRequests
+/api/v1/users/reset_password/confirm/:
+  post:
+    tags:
+    - Users
+    summary: Установить новый пароль по ссылке
+    description: |
+      Завершает сброс пароля: поглощает одноразовый токен из письма,
+      устанавливает new_password и отзывает все токены авторизации
+      пользователя (выход на всех устройствах). Недействительный токен
+      даёт 400 с ErrorDetail.loc = ["token"]; new_password не проходит
+      ограничения длины (от 8 до 128), 400 с ErrorDetail.loc =
+      ["new_password"].
+    operationId: resetPasswordConfirm
+    security: []
+    requestBody:
+      description: Токен из ссылки письма и новый пароль.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/users.yaml#/ResetPasswordConfirmIn
+          example:
+            token: 9f1c4e6a2b7d4f8a9c0b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a
+            new_password: parol_5678
+    responses:
+      '204':
+        description: Пароль установлен, сессии отозваны
+      '400':
+        $ref: ../responses.yaml#/BadRequest
 /api/v1/users/{user_id}/:
   get:
     tags:
     - Users
     summary: Пользователь по id
     description: |
-      Публичный профиль. Флаг is_subscribed зависит от viewer'а: при валидном
-      токене — по подписке, иначе false.
+      Публичный профиль (без email). Флаг is_subscribed вычисляется для
+      владельца валидного токена; без токена или для анонима он false.
     operationId: getUser
     parameters:
     - $ref: ../parameters.yaml#/UserId

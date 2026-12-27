@@ -9,6 +9,16 @@ export type Styles = {
   form: string;
   jpg: string;
   root: string;
+  tagRow: string;
+  tagRowRemove: string;
+  tagSearchBox: string;
+  tagSearchEmpty: string;
+  tagSearchField: string;
+  tagSearchIcon: string;
+  tagSearchOption: string;
+  tagSearchOptionActive: string;
+  tagSearchOptions: string;
+  tagSearchWrap: string;
   text: string;
   texts: string;
   title: string;

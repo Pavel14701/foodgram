@@ -1,6 +1,6 @@
 #!/bin/bash
 # Выполняется на прод-сервере при деплое из CI
-# (ssh ... 'bash -s' < infra/deploy_vm.sh). Обновляет код и перекатывает стек:
+# (ssh ... 'bash -s' < infra/deploy_vm.sh). Обновляет код и перезапускает стек:
 # миграции/collectstatic выполняются в command контейнера backend при старте.
 set -e
 PROJECT_DIR="${PROJECT_DIR:-/home/ubuntu/foodgram}"
@@ -17,6 +17,9 @@ sudo docker compose -f docker-compose.production.yml exec -T backend python mana
 sudo docker compose -f docker-compose.production.yml exec -T backend python manage.py collectstatic --noinput
 sudo docker compose -f docker-compose.production.yml exec -T backend python manage.py seed_demo
 sudo docker compose -f docker-compose.production.yml exec -T backend python manage.py seed_recipes
+# AVIF-конвертация уже загруженных картинок (идемпотентно: задачи для
+# не-.avif ключей; воркер celery-worker разбирает очередь)
+sudo docker compose -f docker-compose.production.yml exec -T backend python manage.py enqueue_media_conversions
 sudo docker image prune -f
 sudo docker compose -f docker-compose.production.yml ps
 curl -s -o /dev/null -w "gateway local: %{http_code}\n" http://127.0.0.1:8080/

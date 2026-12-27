@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const requestMock = vi.fn();
@@ -13,8 +15,7 @@ vi.mock("../client", () => ({
   request: (...args: unknown[]) => requestMock(...args),
 }));
 
-const { uploadImage, uploadAttachment, convertImageToAvif } =
-  await import("./uploads");
+const { uploadImage, uploadAttachment } = await import("./uploads");
 
 describe("uploads adapter", () => {
   const fetchMock = vi.fn();
@@ -31,7 +32,7 @@ describe("uploads adapter", () => {
     vi.unstubAllGlobals();
   });
 
-  it("недопустимый тип файла — ошибка без обращения к API", async () => {
+  it("недопустимый тип файла: ошибка без обращения к API", async () => {
     const file = new File([], "x.txt", { type: "text/plain" });
     await expect(uploadImage(file, "recipe_image")).rejects.toThrow(
       /Недопустимый тип файла/,
@@ -39,7 +40,7 @@ describe("uploads adapter", () => {
     expect(requestMock).not.toHaveBeenCalled();
   });
 
-  it("presign POST → PUT на upload_url с тем же Content-Type, без Authorization", async () => {
+  it("presign POST -> PUT на upload_url с тем же Content-Type, без Authorization", async () => {
     requestMock.mockResolvedValue({
       object_key: "recipes/1/uuid.png",
       upload_url: "http://localhost:3900/foodgram/recipes/1/uuid.png",
@@ -65,7 +66,27 @@ describe("uploads adapter", () => {
     expect("Authorization" in putInit.headers).toBe(false);
   });
 
-  it("неудачный PUT в хранилище — ошибка с HTTP-статусом", async () => {
+  it("файл уходит как есть: presign: исходные type/size, PUT: исходный File", async () => {
+    requestMock.mockResolvedValue({
+      object_key: "k",
+      upload_url: "http://localhost:3900/k",
+    });
+    fetchMock.mockResolvedValue({ ok: true });
+    const file = new File([new Uint8Array(10)], "a.jpg", {
+      type: "image/jpeg",
+    });
+    await uploadImage(file, "recipe_image");
+    const [, presignOptions] = requestMock.mock.calls[0] as [
+      string,
+      { body: { content_type: string; size_bytes: number } },
+    ];
+    expect(presignOptions.body.content_type).toBe("image/jpeg");
+    expect(presignOptions.body.size_bytes).toBe(file.size);
+    const [, putInit] = fetchMock.mock.calls[0] as [string, { body: File }];
+    expect(putInit.body).toBe(file);
+  });
+
+  it("PUT 403: человекочитаемая причина и HTTP-статус", async () => {
     requestMock.mockResolvedValue({
       object_key: "k",
       upload_url: "http://localhost:3900/k",
@@ -73,192 +94,55 @@ describe("uploads adapter", () => {
     fetchMock.mockResolvedValue({ ok: false, status: 403 });
     const file = new File([], "a.png", { type: "image/png" });
     await expect(uploadImage(file, "recipe_image")).rejects.toThrow(
-      /HTTP 403/,
+      /истекла[\s\S]*\(HTTP 403\)/,
+    );
+  });
+
+  it("PUT 413: причина «больше лимита хранилища» и HTTP-статус", async () => {
+    requestMock.mockResolvedValue({
+      object_key: "k",
+      upload_url: "http://localhost:3900/k",
+    });
+    fetchMock.mockResolvedValue({ ok: false, status: 413 });
+    const file = new File([], "a.png", { type: "image/png" });
+    await expect(uploadImage(file, "recipe_image")).rejects.toThrow(
+      /больше лимита хранилища[\s\S]*\(HTTP 413\)/,
     );
   });
 });
 
-// ── AVIF-конвертер ────────────────────────────────────────────────────────
+// -- проверка: клиентская перекодировка не возвращается --
+// Перекодировка изображений в AVIF (работа бэкенд-воркера): на presigned
+// PUT уходит исходный File. Появление canvas-перекодировки в загрузках -
+// рецидив (двойная работа и ключи .jpg вместо .avif в хранилище).
 
-interface FakeConvertOptions {
-  type: string;
-  quality?: number;
-}
+const uploadsSource = readFileSync(
+  resolve(process.cwd(), "src/api/adapters/uploads.ts"),
+  "utf8",
+);
 
-const closeBitmapMock = vi.fn();
-const fakeBitmap = {
-  width: 4,
-  height: 4,
-  close: closeBitmapMock,
-} as unknown as ImageBitmap;
-
-/** Стаб OffscreenCanvas + createImageBitmap: браузер «умеет» AVIF. */
-function stubAvifCanvas(converted: Blob | null): {
-  convertCalls: FakeConvertOptions[];
-} {
-  const convertCalls: FakeConvertOptions[] = [];
-  class FakeOffscreenCanvas {
-    width: number;
-    height: number;
-    constructor(width: number, height: number) {
-      this.width = width;
-      this.height = height;
+describe("uploads: без клиентской перекодировки, AVIF остаётся на бэкенде", () => {
+  it("в исходнике нет canvas-API и следов recompressImage", () => {
+    for (const marker of [
+      "toBlob",
+      "convertToBlob",
+      "createImageBitmap",
+      "OffscreenCanvas",
+      "recompressImage",
+      "ENCODE_QUALITY",
+      "RECODE_CANDIDATE_TYPES",
+    ]) {
+      expect(uploadsSource).not.toContain(marker);
     }
-    getContext = (): { drawImage: () => void } | null => {
-      return { drawImage: () => undefined };
-    };
-    convertToBlob(options: FakeConvertOptions): Promise<Blob> {
-      convertCalls.push(options);
-      if (converted === null) {
-        return Promise.reject(new TypeError("unsupported type"));
-      }
-      return Promise.resolve(converted);
-    }
-  }
-  vi.stubGlobal("OffscreenCanvas", FakeOffscreenCanvas);
-  vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(fakeBitmap));
-  return { convertCalls };
-}
-
-describe("convertImageToAvif (мок canvas)", () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    vi.restoreAllMocks();
   });
 
-  it("jpeg → AVIF: тип, имя .avif, quality 0.82, bitmap закрывается", async () => {
-    const avifBlob = new Blob([new Uint8Array(5)], { type: "image/avif" });
-    const { convertCalls } = stubAvifCanvas(avifBlob);
-    const file = new File([new Uint8Array(20)], "photo.jpg", {
-      type: "image/jpeg",
-    });
-    const converted = await convertImageToAvif(file);
-    expect(converted).not.toBeNull();
-    expect(converted?.type).toBe("image/avif");
-    expect(converted?.name).toBe("photo.avif");
-    expect(converted?.size).toBe(5);
-    expect(convertCalls[0]?.type).toBe("image/avif");
-    expect(convertCalls[0]?.quality).toBe(0.82);
-    expect(closeBitmapMock).toHaveBeenCalled();
-  });
-
-  it("png и webp конвертируются, gif — нет (createImageBitmap не вызывается)", async () => {
-    const avifBlob = new Blob([new Uint8Array(5)], { type: "image/avif" });
-    stubAvifCanvas(avifBlob);
-    const createImageBitmapMock = globalThis.createImageBitmap as ReturnType<
-      typeof vi.fn
-    >;
-    const png = await convertImageToAvif(
-      new File([new Uint8Array(20)], "a.png", { type: "image/png" }),
-    );
-    expect(png?.type).toBe("image/avif");
-    const webp = await convertImageToAvif(
-      new File([new Uint8Array(20)], "b.webp", { type: "image/webp" }),
-    );
-    expect(webp?.type).toBe("image/avif");
-    const callsBeforeGif = createImageBitmapMock.mock.calls.length;
-    const gif = await convertImageToAvif(
-      new File([new Uint8Array(20)], "c.gif", { type: "image/gif" }),
-    );
-    expect(gif).toBeNull();
-    // gif не декодируется — createImageBitmap для него не звался
-    expect(createImageBitmapMock.mock.calls.length).toBe(callsBeforeGif);
-  });
-
-  it("браузер не умеет AVIF (toBlob вернул png) — оригинал как есть", async () => {
-    const pngFallback = new Blob([new Uint8Array(5)], { type: "image/png" });
-    stubAvifCanvas(pngFallback);
-    const file = new File([new Uint8Array(20)], "photo.jpg", {
-      type: "image/jpeg",
-    });
-    expect(await convertImageToAvif(file)).toBeNull();
-  });
-
-  it("конвертация бросила ошибку — оригинал как есть", async () => {
-    stubAvifCanvas(null);
-    const file = new File([new Uint8Array(20)], "photo.jpg", {
-      type: "image/jpeg",
-    });
-    expect(await convertImageToAvif(file)).toBeNull();
-  });
-
-  it("AVIF вышел не меньше оригинала — оригинал как есть", async () => {
-    const bigAvif = new Blob([new Uint8Array(50)], { type: "image/avif" });
-    stubAvifCanvas(bigAvif);
-    const file = new File([new Uint8Array(20)], "photo.jpg", {
-      type: "image/jpeg",
-    });
-    expect(await convertImageToAvif(file)).toBeNull();
-  });
-
-  it("нет createImageBitmap — оригинал как есть", async () => {
-    vi.stubGlobal("createImageBitmap", undefined);
-    const file = new File([new Uint8Array(20)], "photo.jpg", {
-      type: "image/jpeg",
-    });
-    expect(await convertImageToAvif(file)).toBeNull();
-  });
-
-  it("fallback на DOM-канвас: toBlob(null) — оригинал как есть", async () => {
-    vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(fakeBitmap));
-    const realCreateElement = document.createElement.bind(document);
-    const createElementSpy = vi
-      .spyOn(document, "createElement")
-      .mockImplementation((tagName: string) => {
-        if (tagName === "canvas") {
-          return {
-            width: 0,
-            height: 0,
-            getContext: () => ({ drawImage: () => undefined }),
-            toBlob: (callback: (blob: Blob | null) => void) => {
-              callback(null);
-            },
-          } as unknown as HTMLCanvasElement;
-        }
-        return realCreateElement(tagName);
-      });
-    const file = new File([new Uint8Array(20)], "photo.jpg", {
-      type: "image/jpeg",
-    });
-    expect(await convertImageToAvif(file)).toBeNull();
-    createElementSpy.mockRestore();
-  });
-
-  it("fallback на DOM-канвас: toBlob вернул AVIF — конвертация удалась", async () => {
-    vi.stubGlobal("createImageBitmap", vi.fn().mockResolvedValue(fakeBitmap));
-    const avifBlob = new Blob([new Uint8Array(5)], { type: "image/avif" });
-    const realCreateElement = document.createElement.bind(document);
-    const createElementSpy = vi
-      .spyOn(document, "createElement")
-      .mockImplementation((tagName: string) => {
-        if (tagName === "canvas") {
-          return {
-            width: 0,
-            height: 0,
-            getContext: () => ({ drawImage: () => undefined }),
-            toBlob: (
-              callback: (blob: Blob | null) => void,
-              type?: string,
-              quality?: number,
-            ) => {
-              expect(type).toBe("image/avif");
-              expect(quality).toBe(0.82);
-              callback(avifBlob);
-            },
-          } as unknown as HTMLCanvasElement;
-        }
-        return realCreateElement(tagName);
-      });
-    const file = new File([new Uint8Array(20)], "photo.jpg", {
-      type: "image/jpeg",
-    });
-    const converted = await convertImageToAvif(file);
-    expect(converted?.type).toBe("image/avif");
-    createElementSpy.mockRestore();
+  it("комментарий фиксирует контракт «файл уходит как есть, перекодировка на бэкенде»", () => {
+    expect(uploadsSource).toContain("как есть");
+    expect(uploadsSource).toContain("Celery");
   });
 });
 
-// ── uploadAttachment (вложения рецепта) ──────────────────────────────────
+// -- uploadAttachment (вложения рецепта) --
 
 describe("uploadAttachment", () => {
   const fetchMock = vi.fn();
@@ -268,9 +152,12 @@ describe("uploadAttachment", () => {
     fetchMock.mockReset();
   });
 
-  function stubXhr(): void {
+  function stubXhr(options?: {
+    status?: number;
+    networkError?: boolean;
+  }): void {
     class FakeXHR {
-      status = 200;
+      status = options?.status ?? 200;
       upload = {
         onprogress: null as
           | null
@@ -285,6 +172,10 @@ describe("uploadAttachment", () => {
       open = vi.fn();
       setRequestHeader = vi.fn();
       send = vi.fn(() => {
+        if (options?.networkError === true) {
+          this.onerror?.();
+          return;
+        }
         this.upload.onprogress?.({
           loaded: 50,
           total: 100,
@@ -296,7 +187,7 @@ describe("uploadAttachment", () => {
     vi.stubGlobal("XMLHttpRequest", FakeXHR);
   }
 
-  it("видео > 100 МБ — ошибка без presign", async () => {
+  it("видео больше 100 МБ: ошибка без presign", async () => {
     const big = new File([new Uint8Array(11)], "clip.mp4", {
       type: "video/mp4",
     });
@@ -310,7 +201,7 @@ describe("uploadAttachment", () => {
     expect(requestMock).not.toHaveBeenCalled();
   });
 
-  it("картинка > 10 МБ — ошибка без presign", async () => {
+  it("картинка больше 10 МБ: ошибка без presign", async () => {
     const big = new File([new Uint8Array(11)], "pic.png", {
       type: "image/png",
     });
@@ -324,7 +215,7 @@ describe("uploadAttachment", () => {
     expect(requestMock).not.toHaveBeenCalled();
   });
 
-  it("видео уходит как есть: presign → PUT с прогрессом и без Authorization", async () => {
+  it("видео уходит как есть: presign -> PUT с прогрессом и без Authorization", async () => {
     requestMock.mockResolvedValue({
       object_key: "recipes/1/clip.mp4",
       upload_url: "http://localhost:3900/foodgram/recipes/1/clip.mp4",
@@ -347,5 +238,47 @@ describe("uploadAttachment", () => {
     expect(presignOptions.body.purpose).toBe("recipe_attachment");
     expect(presignOptions.body.content_type).toBe("video/mp4");
     expect(progressValues).toEqual([50]);
+  });
+
+  it("PUT 413: причина «больше лимита хранилища» и HTTP-статус", async () => {
+    requestMock.mockResolvedValue({
+      object_key: "recipes/1/clip.mp4",
+      upload_url: "http://localhost:3900/foodgram/recipes/1/clip.mp4",
+    });
+    stubXhr({ status: 413 });
+    const file = new File([new Uint8Array(10)], "clip.mp4", {
+      type: "video/mp4",
+    });
+    await expect(uploadAttachment(file)).rejects.toThrow(
+      /больше лимита хранилища[\s\S]*HTTP 413/,
+    );
+  });
+
+  it("PUT 403: причина «истекла»", async () => {
+    requestMock.mockResolvedValue({
+      object_key: "recipes/1/clip.mp4",
+      upload_url: "http://localhost:3900/foodgram/recipes/1/clip.mp4",
+    });
+    stubXhr({ status: 403 });
+    const file = new File([new Uint8Array(10)], "clip.mp4", {
+      type: "video/mp4",
+    });
+    await expect(uploadAttachment(file)).rejects.toThrow(
+      /истекла[\s\S]*\(HTTP 403\)/,
+    );
+  });
+
+  it("сетевая ошибка PUT: «сетевая ошибка» в сообщении", async () => {
+    requestMock.mockResolvedValue({
+      object_key: "recipes/1/clip.mp4",
+      upload_url: "http://localhost:3900/foodgram/recipes/1/clip.mp4",
+    });
+    stubXhr({ networkError: true });
+    const file = new File([new Uint8Array(10)], "clip.mp4", {
+      type: "video/mp4",
+    });
+    await expect(uploadAttachment(file)).rejects.toThrow(
+      /в хранилище \(сетевая ошибка\)/,
+    );
   });
 });

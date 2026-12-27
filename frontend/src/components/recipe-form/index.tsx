@@ -1,5 +1,5 @@
 import { useMutation } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type {
   ChangeEvent,
   KeyboardEvent,
@@ -29,7 +29,12 @@ import {
 } from "../../utils/ingredients";
 import type { IngredientDraft } from "../../utils/ingredients";
 import {
-  BLOCK_KIND_LABELS,
+  GALLERY_LAYOUT_LABELS,
+  GALLERY_LAYOUT_OPTIONS,
+  GALLERY_LAYOUT_TITLES,
+  IMAGE_LAYOUT_LABELS,
+  IMAGE_LAYOUT_OPTIONS,
+  IMAGE_LAYOUT_TITLES,
   blockIncompleteMessage,
   blockViewsFromDrafts,
   blocksDraftsFromRecipe,
@@ -57,10 +62,10 @@ import { Icons } from "../icons";
 import { IngredientsSearch } from "../ingredients-search";
 import { Input } from "../input";
 import { Main } from "../main";
-import { RecipeBlocks } from "../recipe-blocks";
 import { RecipeTextEditor } from "../recipe-text-editor";
-import { TagsContainer } from "../tags-container";
 import { Title } from "../title";
+import { UserContext } from "../../contexts";
+import { SingleCardView } from "../../pages/single-card/single-card-view";
 import styles from "../../pages/recipe.module.scss";
 
 type TagOut = components["schemas"]["TagOut"];
@@ -98,7 +103,7 @@ export const MAX_RECIPE_TAGS = 10;
 const IMAGE_ACCEPT: readonly string[] = ATTACHMENT_IMAGE_CONTENT_TYPES;
 const VIDEO_ACCEPT: readonly string[] = ATTACHMENT_VIDEO_CONTENT_TYPES;
 
-/** Новый пустой блок («пустышка») по виду кнопки добавления. */
+/** Новый пустой блок ("пустышка") по виду кнопки добавления. */
 function newBlockDraft(
   kind: "text" | "image" | "video" | "gallery",
 ): RecipeBlockDraft {
@@ -112,6 +117,36 @@ function newBlockDraft(
     case "gallery":
       return createGalleryBlockDraft();
   }
+}
+
+/** Продуктовый лимит: максимум строк ошибок под тайлами галереи. */
+const MAX_GALLERY_ERROR_LINES = 3;
+
+/** Строка видимой ошибки загрузки фото галереи (с ключом для React). */
+interface GalleryErrorLine {
+  entryKey: string;
+  text: string;
+}
+
+/**
+ * Строки ошибок упавших фото галереи: до MAX_GALLERY_ERROR_LINES
+ * строк "{title}: {errorMessage}", дальше одна свёртка "и ещё N".
+ */
+function galleryErrorLines(
+  entries: readonly GalleryImageDraft[],
+): GalleryErrorLine[] {
+  const failed = entries.filter(
+    (entry) => entry.status === "error" && entry.errorMessage !== "",
+  );
+  const lines = failed.slice(0, MAX_GALLERY_ERROR_LINES).map((entry) => ({
+    entryKey: entry.localId,
+    text: `${entry.title}: ${entry.errorMessage}`,
+  }));
+  const restCount = failed.length - lines.length;
+  if (restCount > 0) {
+    lines.push({ entryKey: "rest", text: `и ещё ${String(restCount)}` });
+  }
+  return lines;
 }
 
 export interface RecipeFormProps {
@@ -151,7 +186,7 @@ export function RecipeForm({
   const [isCreatingIngredient, setIsCreatingIngredient] = useState(false);
   const [newIngredientUnit, setNewIngredientUnit] = useState("");
 
-  // Вариации ингредиентов («или то, или то»)
+  // Вариации ингредиентов ("или то, или то")
   const [ingredientSelection, setIngredientSelection] = useState<number[]>([]);
 
   // Блоковый редактор (текст / фото / видео / видео-ссылка / галерея)
@@ -159,8 +194,13 @@ export function RecipeForm({
   const [blocksError, setBlocksError] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  // Валидация: скролл к незаполненному месту + акцентная подсветка на 2 с.
+  // Валидация: скролл к незаполненному месту + акцентная подсветка на 2 с;
+  // текст подсказки живёт у якоря, пока пользователь не изменит поле/блок.
   const [highlightAnchor, setHighlightAnchor] = useState<string | null>(null);
+  const [validationHint, setValidationHint] = useState<{
+    anchor: string;
+    message: string;
+  } | null>(null);
   const nameAnchorRef = useRef<HTMLDivElement | null>(null);
   const tagsAnchorRef = useRef<HTMLDivElement | null>(null);
   const ingredientsAnchorRef = useRef<HTMLDivElement | null>(null);
@@ -183,7 +223,7 @@ export function RecipeForm({
 
   const visibleIngredients = ingredientValue.name === "" ? [] : ingredients;
 
-  /** Единицы измерения, известные из результатов поиска — для datalist. */
+  /** Единицы измерения, известные из результатов поиска: для datalist. */
   const knownUnits = Array.from(
     new Set(
       ingredients
@@ -192,7 +232,7 @@ export function RecipeForm({
     ),
   );
 
-  // ── Теги: поиск/лимит/дубли (производные) ────────────────────────────────
+  // -- Теги: поиск/лимит/дубли (производные) --
 
   const selectedTagsCount = tags.filter((tag) => tag.value).length;
   const tagsAtLimit = selectedTagsCount >= MAX_RECIPE_TAGS;
@@ -416,7 +456,7 @@ export function RecipeForm({
     }));
   };
 
-  // ── Кастомный ингредиент ────────────────────────────────────────────────
+  // -- Кастомный ингредиент --
 
   /** Введённое имя есть среди найденных (без учёта регистра)? */
   const hasExactIngredientMatch =
@@ -467,7 +507,7 @@ export function RecipeForm({
     createIngredientMutation.mutate({ name, measurement_unit: unit });
   };
 
-  // ── Поиск тегов ─────────────────────────────────────────────────────────
+  // -- Поиск тегов --
 
   const createTagMutation = useMutation({
     mutationFn: (name: string) => api.tags.createTag({ name }),
@@ -475,7 +515,7 @@ export function RecipeForm({
       setTags((prevTags) => {
         const existing = prevTags.find((tag) => tag.id === created.id);
         if (existing !== undefined) {
-          // 200: тег уже существовал — просто выбираем его.
+          // 200: тег уже существовал: просто выбираем его.
           return prevTags.map((tag) =>
             tag.id === created.id ? { ...tag, value: true } : tag,
           );
@@ -504,8 +544,8 @@ export function RecipeForm({
   };
 
   /**
-   * «Добавить» из поиска: выбранный дубль → подсветка чипа; существующий
-   * невыбранный → просто выбрать; иначе get-or-create через API.
+   * "Добавить" из поиска: выбранный дубль -> подсветка чипа; существующий
+   * невыбранный -> просто выбрать; иначе get-or-create через API.
    */
   const addTagFromSearch = (): void => {
     const name = tagSearch.trim();
@@ -546,7 +586,7 @@ export function RecipeForm({
     handleTagsChange(tagId);
   };
 
-  // ── Блоковый редактор ───────────────────────────────────────────────────
+  // -- Блоковый редактор --
 
   const patchBlock = (
     blockLocalId: string,
@@ -641,7 +681,7 @@ export function RecipeForm({
     return null;
   };
 
-  /** Выбор файла для фото- или видео-блока (видео — source="file"). */
+  /** Выбор файла для фото- или видео-блока (видео: source="file"). */
   const handleBlockFileChange = (
     blockLocalId: string,
     isVideo: boolean,
@@ -768,7 +808,7 @@ export function RecipeForm({
     );
   };
 
-  // ── Вариации («или то, или то») ─────────────────────────────────────────
+  // -- Вариации ("или то, или то") --
 
   const toggleIngredientSelection = (ingredientId: number): void => {
     setIngredientSelection((prevSelection) =>
@@ -813,7 +853,7 @@ export function RecipeForm({
     );
   };
 
-  /** Группы вариаций для подписи «X или Y». */
+  /** Группы вариаций для подписи "X или Y". */
   const variationGroups = (): IngredientDraft[][] => {
     const buckets = new Map<string, IngredientDraft[]>();
     for (const draft of recipeIngredients) {
@@ -825,11 +865,11 @@ export function RecipeForm({
     return Array.from(buckets.values());
   };
 
-  // ── Валидация и публикация ──────────────────────────────────────────────
+  // -- Валидация и публикация --
 
   interface FormValidation {
     message: string;
-    /** Ключ места в форме: поле («name», «tags», …) или `block:{localId}`. */
+    /** Ключ места в форме: поле ("name", "tags", ...) или `block:{localId}`. */
     anchor: string;
   }
 
@@ -852,21 +892,29 @@ export function RecipeForm({
     return fieldAnchors[anchor]?.current ?? null;
   };
 
-  /** Гасит сообщение и подсветку (при изменении полей/блоков и новой попытке). */
+  /** Гасит подсказку и подсветку (при изменении полей/блоков и новой попытке). */
   const clearValidationFeedback = (): void => {
     if (highlightTimerRef.current !== null) {
       clearTimeout(highlightTimerRef.current);
       highlightTimerRef.current = null;
     }
     setHighlightAnchor(null);
+    setValidationHint((prev) => (prev === null ? prev : null));
     if (submitError.submitError !== "") {
       setSubmitError({ submitError: "" });
     }
   };
 
-  /** Показывает сообщение, скроллит и подсвечивает первое незаполненное место. */
+  /**
+   * Показывает подсказку у первого незаполненного места, скроллит к нему
+   * и подсвечивает на 2 с. Подсказка (в отличие от подсветки) не гаснет
+   * по таймеру: только при изменении поля/блока (clearValidationFeedback).
+   */
   const showValidationFeedback = (validation: FormValidation): void => {
-    setSubmitError({ submitError: validation.message });
+    setValidationHint({
+      anchor: validation.anchor,
+      message: validation.message,
+    });
     setHighlightAnchor(validation.anchor);
     if (highlightTimerRef.current !== null) {
       clearTimeout(highlightTimerRef.current);
@@ -899,7 +947,7 @@ export function RecipeForm({
 
   /**
    * Полная валидация перед публикацией: поля формы + блоки
-   * («пустышки» — пустой текст, файл не выбран/не залит — блокировать).
+   * ("пустышки": пустой текст, файл не выбран/не залит: блокировать).
    */
   const validateForm = (): FormValidation | null => {
     if (recipeName.trim() === "") {
@@ -1018,7 +1066,7 @@ export function RecipeForm({
     },
   });
 
-  /** Единая точка публикации: валидация → мутация. */
+  /** Единая точка публикации: валидация -> мутация. */
   const runSubmit = (): void => {
     const validation = validateForm();
     if (validation !== null) {
@@ -1040,8 +1088,8 @@ export function RecipeForm({
       return;
     }
     clearValidationFeedback();
-    // Превью обложки: файл → object URL (освобождается при размонтировании
-    // формы), ссылка на уже залитую обложку (edit) → как есть.
+    // Превью обложки: файл -> object URL (освобождается при размонтировании
+    // формы), ссылка на уже залитую обложку (edit) -> как есть.
     if (recipeFile instanceof File) {
       const objectUrl = URL.createObjectURL(recipeFile);
       createdPreviewUrlsRef.current.add(objectUrl);
@@ -1065,6 +1113,19 @@ export function RecipeForm({
   const selectedTags = tags
     .filter((tag) => tag.value)
     .map((tag) => ({ id: tag.id, name: tag.name }));
+  // Автор в предпросмотре: текущий пользователь (рецепты пишет только он);
+  // в превью имя без ссылки, как требует режим preview у SingleCardView.
+  const userContext = useContext(UserContext);
+  const previewAuthor = {
+    id: userContext.id ?? 0,
+    name:
+      [userContext.first_name, userContext.last_name]
+        .filter((part) => typeof part === "string" && part !== "")
+        .join(" ")
+        .trim() ||
+      (userContext.username ?? ""),
+    avatar: userContext.avatar ?? null,
+  };
   const previewSoloLines = recipeIngredients
     .filter((draft) => draft.group === undefined)
     .map(
@@ -1095,7 +1156,7 @@ export function RecipeForm({
         <Form className={styles.form} onSubmit={handleFormSubmit}>
           <div
             ref={nameAnchorRef}
-            className={cn(styles.mb36, {
+            className={cn(styles.section, {
               [styles.validationHighlight]: highlightAnchor === "name",
             })}
           >
@@ -1109,24 +1170,29 @@ export function RecipeForm({
               }}
               value={recipeName}
             />
+            {validationHint?.anchor === "name" && (
+              <p role="alert" className={styles.validationMessage}>
+                {validationHint.message}
+              </p>
+            )}
           </div>
           <div
             ref={tagsAnchorRef}
-            className={cn(styles.tagsBlock, {
+            className={cn(styles.tagsBlock, styles.section, {
               [styles.validationHighlight]: highlightAnchor === "tags",
             })}
           >
             <div className={styles.tagsHeader}>
               <label className={styles.blocksLabel}>Теги</label>
               <span className={styles.tagsCounter}>
-                Теги: {String(selectedTagsCount)}/{String(MAX_RECIPE_TAGS)}
+                {String(selectedTagsCount)}/{String(MAX_RECIPE_TAGS)}
               </span>
             </div>
             <div className={styles.tagSearchRow}>
               <Input
-                label="Поиск тегов"
+                aria-label="Поиск тега"
                 inputClassName={styles.tagSearchInput}
-                placeholder="Начните вводить название"
+                placeholder="Название тега"
                 value={tagSearch}
                 disabled={tagsAtLimit}
                 onChange={(event: ChangeEvent<HTMLInputElement>) => {
@@ -1213,10 +1279,15 @@ export function RecipeForm({
                 ))}
               </div>
             )}
+            {validationHint?.anchor === "tags" && (
+              <p role="alert" className={styles.validationMessage}>
+                {validationHint.message}
+              </p>
+            )}
           </div>
           <div
             ref={ingredientsAnchorRef}
-            className={cn({
+            className={cn(styles.section, {
               [styles.validationHighlight]: highlightAnchor === "ingredients",
             })}
           >
@@ -1233,7 +1304,7 @@ export function RecipeForm({
                   setIngredientValue({
                     ...ingredientValue,
                     name: nextValue,
-                    // название меняется вручную — прежний выбор сбрасывается
+                    // название меняется вручную: прежний выбор сбрасывается
                     id: null,
                   });
                 }}
@@ -1441,6 +1512,11 @@ export function RecipeForm({
                 })}
               </p>
             ))}
+            {validationHint?.anchor === "ingredients" && (
+              <p role="alert" className={styles.validationMessage}>
+                {validationHint.message}
+              </p>
+            )}
           </div>
           {isEdit && (
             <div
@@ -1474,7 +1550,7 @@ export function RecipeForm({
           )}
           <div
             ref={timeAnchorRef}
-            className={cn(styles.cookingTime, {
+            className={cn(styles.cookingTime, styles.section, {
               [styles.validationHighlight]: highlightAnchor === "time",
             })}
           >
@@ -1491,10 +1567,15 @@ export function RecipeForm({
               value={recipeTime}
             />
             <div className={styles.cookingTimeUnit}>мин.</div>
+            {validationHint?.anchor === "time" && (
+              <p role="alert" className={styles.validationMessage}>
+                {validationHint.message}
+              </p>
+            )}
           </div>
           <div
             ref={coverAnchorRef}
-            className={cn({
+            className={cn(styles.section, {
               [styles.validationHighlight]: highlightAnchor === "cover",
             })}
           >
@@ -1509,62 +1590,24 @@ export function RecipeForm({
               label="Загрузить фото"
               file={recipeFile}
             />
+            {validationHint?.anchor === "cover" && (
+              <p role="alert" className={styles.validationMessage}>
+                {validationHint.message}
+              </p>
+            )}
           </div>
 
           <div
             ref={blocksAnchorRef}
-            className={cn(styles.blocksEditor, {
+            className={cn(styles.blocksEditor, styles.section, {
               [styles.validationHighlight]: highlightAnchor === "blocks",
             })}
           >
             <label className={styles.blocksLabel}>Контент рецепта</label>
             <p className={styles.blocksHint}>
-              Соберите рецепт из блоков: текст (форматирование — кнопками),
-              фото, видео и галереи. Порядок блоков меняется стрелками.
+              Блоки: текст, фото, видео, галерея. Порядок — стрелками в меню
+              блока.
             </p>
-            <div className={styles.blocksAddRow}>
-              <div
-                className={styles.blocksAddButton}
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  handleAddBlock("text");
-                }}
-              >
-                + Текст
-              </div>
-              <div
-                className={styles.blocksAddButton}
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  handleAddBlock("image");
-                }}
-              >
-                + Фото
-              </div>
-              <div
-                className={styles.blocksAddButton}
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  handleAddBlock("video");
-                }}
-              >
-                + Видео
-              </div>
-              <div
-                className={styles.blocksAddButton}
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  handleAddBlock("gallery");
-                }}
-              >
-                + Галерея
-              </div>
-            </div>
-            {blocksError && <p className={styles.error}>{blocksError}</p>}
             <div className={styles.blocksList}>
               {blocks.map((block, index) => (
                 <div
@@ -1581,63 +1624,63 @@ export function RecipeForm({
                     blockAnchorsRef.current.set(block.localId, element);
                   }}
                 >
-                  <div className={styles.blockCardHeader}>
-                    <span className={styles.blockKind}>
-                      {BLOCK_KIND_LABELS[block.kind]}
-                      {block.kind === "video" && block.source === "link"
-                        ? " (ссылка)"
-                        : ""}
-                    </span>
-                    <div className={styles.blockControls}>
-                      <button
-                        type="button"
-                        title="Переместить вверх"
-                        aria-label="Переместить вверх"
-                        className={cn(styles.blockControl, {
-                          [styles.blockControlDisabled]: index === 0,
-                        })}
-                        disabled={index === 0}
-                        onClick={() => {
-                          handleMoveBlock(block.localId, "up");
-                        }}
-                      >
-                        <Icons.ArrowUp />
-                      </button>
-                      <button
-                        type="button"
-                        title="Переместить вниз"
-                        aria-label="Переместить вниз"
-                        className={cn(styles.blockControl, {
-                          [styles.blockControlDisabled]:
-                            index === blocks.length - 1,
-                        })}
-                        disabled={index === blocks.length - 1}
-                        onClick={() => {
-                          handleMoveBlock(block.localId, "down");
-                        }}
-                      >
-                        <Icons.ArrowDown />
-                      </button>
-                      <button
-                        type="button"
-                        title="Удалить блок"
-                        aria-label="Удалить блок"
-                        className={cn(
-                          styles.blockControl,
-                          styles.blockControlRemove,
-                        )}
-                        onClick={() => {
-                          handleRemoveBlock(block.localId);
-                        }}
-                      >
-                        <Icons.IngredientDelete />
-                      </button>
-                    </div>
+                  {/* Контролы блока (↑ ↓ ✕): панель в потоке над телом блока, видны всегда */}
+                  <div className={styles.blockControls}>
+                    <button
+                      type="button"
+                      title="Переместить вверх"
+                      aria-label="Переместить вверх"
+                      className={cn(styles.blockControl, {
+                        [styles.blockControlDisabled]: index === 0,
+                      })}
+                      disabled={index === 0}
+                      onClick={() => {
+                        handleMoveBlock(block.localId, "up");
+                      }}
+                    >
+                      <Icons.ArrowUp />
+                    </button>
+                    <button
+                      type="button"
+                      title="Переместить вниз"
+                      aria-label="Переместить вниз"
+                      className={cn(styles.blockControl, {
+                        [styles.blockControlDisabled]:
+                          index === blocks.length - 1,
+                      })}
+                      disabled={index === blocks.length - 1}
+                      onClick={() => {
+                        handleMoveBlock(block.localId, "down");
+                      }}
+                    >
+                      <Icons.ArrowDown />
+                    </button>
+                    <button
+                      type="button"
+                      title="Удалить блок"
+                      aria-label="Удалить блок"
+                      className={cn(
+                        styles.blockControl,
+                        styles.blockControlRemove,
+                      )}
+                      onClick={() => {
+                        handleRemoveBlock(block.localId);
+                      }}
+                    >
+                      <Icons.IngredientDelete />
+                    </button>
                   </div>
                   <div className={styles.blockBody}>
                     {block.kind === "text" && (
                       <RecipeTextEditor
                         initialMarkdown={block.text}
+                        placeholder={
+                          blocks.findIndex(
+                            (entry) => entry.kind === "text",
+                          ) === index
+                            ? "Расскажите рецепт…"
+                            : "Ещё раздел…"
+                        }
                         onChange={(markdown) => {
                           patchBlock(block.localId, { text: markdown });
                         }}
@@ -1680,11 +1723,42 @@ export function RecipeForm({
                           )}
                         </div>
                         {block.previewUrl !== null && (
-                          <img
-                            src={block.previewUrl}
-                            alt={block.title}
-                            className={styles.blockPreviewImage}
-                          />
+                          <>
+                            <div className={styles.blockPreviewWrap}>
+                              <img
+                                src={block.previewUrl}
+                                alt={block.title}
+                                className={cn(styles.blockPreviewImage, {
+                                  [styles.blockPreviewImageWide]:
+                                    block.layout === "wide",
+                                })}
+                              />
+                            </div>
+                            {/* Разметка переключается после загрузки фото */}
+                            <div
+                              className={styles.blockLayoutToggle}
+                              role="group"
+                              aria-label="Разметка фото"
+                            >
+                              {IMAGE_LAYOUT_OPTIONS.map((layout) => (
+                                <button
+                                  key={layout}
+                                  type="button"
+                                  title={IMAGE_LAYOUT_TITLES[layout]}
+                                  aria-pressed={block.layout === layout}
+                                  className={cn(styles.blockLayoutOption, {
+                                    [styles.blockLayoutOptionActive]:
+                                      block.layout === layout,
+                                  })}
+                                  onClick={() => {
+                                    patchBlock(block.localId, { layout });
+                                  }}
+                                >
+                                  {IMAGE_LAYOUT_LABELS[layout]}
+                                </button>
+                              ))}
+                            </div>
+                          </>
                         )}
                       </>
                     )}
@@ -1718,40 +1792,54 @@ export function RecipeForm({
                           </button>
                         </div>
                         {block.source === "file" && (
-                          <div className={styles.blockFileRow}>
-                            <label className={styles.blockFileButton}>
-                              {block.file !== null
-                                ? "Заменить видео"
-                                : "Выбрать видео"}
-                              <input
-                                type="file"
-                                accept={VIDEO_ACCEPT.join(",")}
-                                className={styles.blockFileInput}
-                                onChange={(event) => {
-                                  handleBlockFileChange(
-                                    block.localId,
-                                    true,
-                                    event,
-                                  );
-                                }}
-                              />
-                            </label>
-                            {block.status === "uploading" && (
-                              <span className={styles.blockProgress}>
-                                загрузка {String(block.progress)}%
-                              </span>
+                          <>
+                            <div className={styles.blockFileRow}>
+                              <label className={styles.blockFileButton}>
+                                {block.file !== null
+                                  ? "Заменить видео"
+                                  : "Выбрать видео"}
+                                <input
+                                  type="file"
+                                  accept={VIDEO_ACCEPT.join(",")}
+                                  className={styles.blockFileInput}
+                                  onChange={(event) => {
+                                    handleBlockFileChange(
+                                      block.localId,
+                                      true,
+                                      event,
+                                    );
+                                  }}
+                                />
+                              </label>
+                              {block.status === "uploading" && (
+                                <span className={styles.blockProgress}>
+                                  загрузка {String(block.progress)}%
+                                </span>
+                              )}
+                              {block.status === "error" && (
+                                <span className={styles.blockErrorText}>
+                                  {block.errorMessage}
+                                </span>
+                              )}
+                              {block.status === "done" &&
+                                block.title !== "" && (
+                                  <span className={styles.blockFileTitle}>
+                                    {block.title}
+                                  </span>
+                                )}
+                            </div>
+                            {/* Превью видео: как на статье (нативный плеер) */}
+                            {block.previewUrl !== null && (
+                              <video
+                                src={block.previewUrl}
+                                controls
+                                preload="metadata"
+                                className={styles.blockPreviewVideo}
+                              >
+                                <track kind="captions" />
+                              </video>
                             )}
-                            {block.status === "error" && (
-                              <span className={styles.blockErrorText}>
-                                {block.errorMessage}
-                              </span>
-                            )}
-                            {block.status === "done" && block.title !== "" && (
-                              <span className={styles.blockFileTitle}>
-                                {block.title}
-                              </span>
-                            )}
-                          </div>
+                          </>
                         )}
                         {block.source === "link" && (
                           <div>
@@ -1859,12 +1947,104 @@ export function RecipeForm({
                             ))}
                           </div>
                         )}
+                        {galleryErrorLines(block.entries).length > 0 && (
+                          <div className={styles.galleryEditorErrors}>
+                            {galleryErrorLines(block.entries).map(
+                              (errorLine) => (
+                                <span key={errorLine.entryKey}>
+                                  {errorLine.text}
+                                </span>
+                              ),
+                            )}
+                          </div>
+                        )}
+                        {/* Вариант показа галереи: видимый segmented-control
+                            под миниатюрами (контрол рядом с тем, что меняет) */}
+                        {block.entries.length > 0 && (
+                          <div
+                            className={styles.blockLayoutToggle}
+                            role="group"
+                            aria-label="Разметка галереи"
+                          >
+                            {GALLERY_LAYOUT_OPTIONS.map((layout) => (
+                              <button
+                                key={layout}
+                                type="button"
+                                title={GALLERY_LAYOUT_TITLES[layout]}
+                                aria-pressed={block.layout === layout}
+                                className={cn(styles.blockLayoutOption, {
+                                  [styles.blockLayoutOptionActive]:
+                                    block.layout === layout,
+                                })}
+                                onClick={() => {
+                                  patchBlock(block.localId, { layout });
+                                }}
+                              >
+                                {GALLERY_LAYOUT_LABELS[layout]}
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       </>
                     )}
                   </div>
+                  {validationHint?.anchor === `block:${block.localId}` && (
+                    <p role="alert" className={styles.validationMessage}>
+                      {validationHint.message}
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
+            {blocksError && <p className={styles.error}>{blocksError}</p>}
+            {/* Зона добавления: компактный ряд ghost-кнопок под последним блоком */}
+            <div className={styles.blocksAddRow}>
+              <div
+                className={styles.blocksAddButton}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  handleAddBlock("text");
+                }}
+              >
+                + Текст
+              </div>
+              <div
+                className={styles.blocksAddButton}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  handleAddBlock("image");
+                }}
+              >
+                + Фото
+              </div>
+              <div
+                className={styles.blocksAddButton}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  handleAddBlock("video");
+                }}
+              >
+                + Видео
+              </div>
+              <div
+                className={styles.blocksAddButton}
+                role="button"
+                tabIndex={0}
+                onClick={() => {
+                  handleAddBlock("gallery");
+                }}
+              >
+                + Галерея
+              </div>
+            </div>
+            {validationHint?.anchor === "blocks" && (
+              <p role="alert" className={styles.validationMessage}>
+                {validationHint.message}
+              </p>
+            )}
           </div>
 
           <div className={styles.actions}>
@@ -1904,7 +2084,8 @@ export function RecipeForm({
               </Button>
             )}
           </div>
-          {submitError.submitError && (
+          {/* У кнопки: только ошибки сервера: подсказки валидации живут у якорей */}
+          {submitError.submitError !== "" && (
             <p className={styles.error}>{submitError.submitError}</p>
           )}
         </Form>
@@ -1915,71 +2096,41 @@ export function RecipeForm({
           role="dialog"
           aria-label="Предпросмотр рецепта"
         >
-          <div className={styles.previewInner}>
-            <div className={styles.previewTop}>
-              <h2 className={styles.previewHeading}>Предпросмотр</h2>
-              <div className={styles.previewActions}>
-                <Button
-                  modifier="style_dark"
-                  type="button"
-                  clickHandler={handlePublishFromPreview}
-                >
-                  Опубликовать
-                </Button>
-                <div
-                  className={styles.previewReturn}
-                  onClick={() => {
-                    setPreviewOpen(false);
-                  }}
-                >
-                  Вернуться к редактированию
-                </div>
+          <div className={styles.previewTop}>
+            <h2 className={styles.previewHeading}>Предпросмотр</h2>
+            <div className={styles.previewActions}>
+              <Button
+                modifier="style_dark"
+                type="button"
+                clickHandler={handlePublishFromPreview}
+              >
+                Опубликовать
+              </Button>
+              <div
+                className={styles.previewReturn}
+                onClick={() => {
+                  setPreviewOpen(false);
+                }}
+              >
+                Вернуться к редактированию
               </div>
-            </div>
-            <div className={styles.previewPage}>
-              {coverPreviewUrl !== null && (
-                <img
-                  src={coverPreviewUrl}
-                  alt={recipeName}
-                  className={styles.previewCover}
-                />
-              )}
-              <div className={styles.previewHeader}>
-                <h1 className={styles.previewName}>{recipeName}</h1>
-                <div className={styles.previewMeta}>
-                  <TagsContainer tags={selectedTags} />
-                  <p className={styles.previewTime}>{recipeTime} мин.</p>
-                </div>
-              </div>
-              {(previewSoloLines.length > 0 ||
-                previewGroupLines.length > 0) && (
-                <div className={styles.previewIngredients}>
-                  <h3 className={styles.previewIngredientsTitle}>
-                    Ингредиенты:
-                  </h3>
-                  <ul className={styles.previewIngredientsList}>
-                    {previewSoloLines.map((line, position) => (
-                      <li
-                        key={`${String(position)}-${line}`}
-                        className={styles.previewIngredientsRow}
-                      >
-                        {line}
-                      </li>
-                    ))}
-                    {previewGroupLines.map((line, position) => (
-                      <li
-                        key={`group-${String(position)}-${line}`}
-                        className={styles.previewIngredientsRow}
-                      >
-                        {line}
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <RecipeBlocks views={blockViewsFromDrafts(blocks)} />
             </div>
           </div>
+          {/* Рецепт той же вёрсткой, что страница: SingleCardView в режиме
+              preview: тот же Container, те же классы single-card, но без
+              кнопок-мутаций и с автором без ссылки. */}
+          <Container>
+            <SingleCardView
+              mode="preview"
+              image={coverPreviewUrl}
+              name={recipeName}
+              author={previewAuthor}
+              tags={selectedTags}
+              cookingTime={Number(recipeTime)}
+              ingredientLines={[...previewSoloLines, ...previewGroupLines]}
+              blocks={blockViewsFromDrafts(blocks)}
+            />
+          </Container>
         </div>
       )}
     </Main>

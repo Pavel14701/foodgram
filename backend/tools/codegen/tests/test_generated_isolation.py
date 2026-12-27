@@ -1,27 +1,28 @@
-"""Guard-тест изоляции сгенерированного слоя (контракт ↔ домен).
+"""Тест-регрессия изоляции сгенерированного слоя (контракт и домен).
 
-Сгенерированный слой — только HTTP-контракт (DTO, контроллеры, urls,
-auth-синглтоны). Он обязан быть строго изолирован от БД (моделей) и
+Сгенерированный слой - только HTTP-контракт (DTO, контроллеры, urls,
+auth-синглтоны). Он должен быть строго изолирован от БД (моделей) и
 доменной логики (logic.py приложений): единственный разрешённый способ
-взаимодействия с доменом — Port-протоколы через RUNTIME.resolve.
+взаимодействия с доменом - Port-протоколы через RUNTIME.resolve.
 
 Правила:
 
 - строгие файлы (controllers/contracts/schemas/urls/auth и прочие без
   специальных оправданий) импортируют только: сгенерированных соседей
   (api.generated.*), dmr*, msgspec/typing/stdlib-примитивы, а
-  urls.py — ещё и django.urls (роутинг). Любой другой импорт — ошибка;
-- seams (runtime/actor/middleware) — документированные авторские швы:
-  runtime.py сводит контейнер DI, token-auth и рендереры; ему разрешён
-  РОВНО ОДИН импорт моделей — ``from foodgram.models import AuthToken``
-  (резолюция токена — авторизационный клей, не бизнес-логика), и он
-  зашит в белый список явно: второй импорт моделей уронит тест;
-- контроллеры резолвят сервисы ТОЛЬКО под Port-протоколами
+  urls.py - ещё и django.urls (роутинг). Любой другой импорт - ошибка;
+- швы (runtime/actor/middleware) - документированные точки стыковки:
+  runtime.py собирает контейнер DI, token-auth и рендереры; ему
+  разрешён ровно один импорт моделей - ``from foodgram.models import
+  AuthToken`` (резолюция токена - авторизационная часть, не
+  бизнес-логика); он явно внесён в белый список, второй импорт моделей
+  ломает тест;
+- контроллеры резолвят сервисы только под Port-протоколами
   (``RUNTIME.resolve(*ServicePort)``): concrete-классы и модули logic
   им не видны.
 
-Тест — чистый AST-скан (Django не нужен): читает src/api/generated
-боевого дерева через BACKEND_ROOT из dmr_codegen.foodgram.entry.
+Тест - чистый AST-скан (Django не нужен): читает src/api/generated
+рабочего дерева через BACKEND_ROOT из dmr_codegen.foodgram.entry.
 """
 
 import ast
@@ -31,15 +32,15 @@ from dmr_codegen.foodgram.entry import BACKEND_ROOT
 GENERATED_DIR = BACKEND_ROOT / "src" / "api" / "generated"
 
 #: Импорт моделей, разрешённый в runtime.py: (модуль, {имена}).
-#: TokenAuth резолвит пользователя по «сырому» ключу через AuthToken —
-#: это авторизационный клей транспортного слоя, не доменная логика;
+#: TokenAuth резолвит пользователя по "сырому" ключу через AuthToken -
+#: это авторизационная часть транспортного слоя, не доменная логика;
 #: поэтому единственное исключение зашито явно и поимённо.
 ALLOWED_MODEL_IMPORTS: dict[str, frozenset[str]] = {
     "foodgram.models": frozenset({"AuthToken"}),
 }
 
 #: Строгие файлы: белый список корней импортов (префикс модуля).
-#: Ничего сверх списка — ошибка; модели (*.models), logic (*.logic),
+#: Ничего сверх списка - ошибка; модели (*.models), logic (*.logic),
 #: django.db и внутренности доменных приложений (recipes.*, cart.*)
 #: попадают под запрет автоматически.
 STRICT_ALLOWED_ROOTS: frozenset[str] = frozenset(
@@ -55,15 +56,15 @@ STRICT_ALLOWED_ROOTS: frozenset[str] = frozenset(
 #: urls.py: дополнительно разрешён роутинг Django.
 URLS_ALLOWED_ROOTS = STRICT_ALLOWED_ROOTS | {"django.urls"}
 
-#: Швы аутентификации/инфраструктуры: файл → белый список корней.
+#: Швы аутентификации/инфраструктуры: файл -> белый список корней.
 SEAM_ALLOWED_ROOTS: dict[str, frozenset[str]] = {
-    # Actor-структуры — чистые данные.
+    # Actor-структуры - чистые данные.
     "actor.py": frozenset({"msgspec", "typing"}),
-    # Middleware — только http-объекты Django и рантайм-соседи.
+    # Middleware - только http-объекты Django и рантайм-соседи.
     "middleware.py": frozenset(
         {"collections.abc", "django.http", "api.generated"},
     ),
-    # runtime.py — документированный шов: DI-контейнер + token-auth +
+    # runtime.py - документированный шов: DI-контейнер + token-auth +
     # рендереры (+ ровно один импорт модели, см. ALLOWED_MODEL_IMPORTS).
     "runtime.py": frozenset(
         {
@@ -90,7 +91,7 @@ STRICT_FILES: tuple[str, ...] = (
 def _module_roots(tree: ast.Module) -> list[tuple[str, int]]:
     """Абсолютные импорты файла: (модуль-корень, строка).
 
-    ImportFrom уровня > 0 (относительные импорты) — нарушение сразу:
+    ImportFrom уровня > 0 (относительные импорты) - нарушение сразу:
     сгенерированный код их не использует.
     """
     found: list[tuple[str, int]] = []
@@ -106,7 +107,7 @@ def _module_roots(tree: ast.Module) -> list[tuple[str, int]]:
 
 
 def _violates(module: str, allowed_roots: frozenset[str]) -> bool:
-    """Модуль вне белого списка: ни один разрешённый корень — префикс."""
+    """Модуль вне белого списка: ни один разрешённый корень - префикс."""
     return not any(
         module == root or module.startswith(f"{root}.")
         for root in allowed_roots
@@ -133,9 +134,9 @@ def _assert_whitelist(
     *,
     exempt_models: bool = False,
 ) -> None:
-    """Все абсолютные импорты файла — в белом списке корней.
+    """Все абсолютные импорты файла - в белом списке корней.
 
-    ``exempt_models=True`` — только для шва runtime.py: импорты
+    ``exempt_models=True`` - только для шва runtime.py: импорты
     ``*.models`` пропускаются здесь, потому что их содержимое поимённо
     закрепляет отдельная проверка (_assert_runtime_model_imports).
     Для всех остальных файлов exempt_models=False: любой импорт моделей
@@ -156,11 +157,11 @@ def _assert_whitelist(
 
 
 def _assert_runtime_model_imports() -> None:
-    """runtime.py: ровно один импорт моделей — из белого списка.
+    """runtime.py: ровно один импорт моделей - из белого списка.
 
     Модули *.models встречаются только в разрешённой паре
-    (foodgram.models → AuthToken); имена сверх пары или другой модуль
-    моделей — регрессия изоляции.
+    (foodgram.models -> AuthToken); имена сверх пары или другой модуль
+    моделей - регрессия изоляции.
     """
     tree = ast.parse(
         (GENERATED_DIR / "runtime.py").read_text(encoding="utf-8"),

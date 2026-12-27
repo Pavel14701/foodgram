@@ -31,8 +31,8 @@ export interface CreateIngredientInput {
 
 /**
  * POST /api/v1/ingredients/ (auth). Инлайн-создание кастомного ингредиента
- * из формы рецепта. Контракт: 200 — ингредиент уже существовал
- * (поиск без учёта регистра), 201 — создан; в обоих случаях тело — IngredientOut.
+ * из формы рецепта. Контракт: при 200 ингредиент уже существовал
+ * (поиск без учёта регистра), при 201 создан; в обоих случаях тело: IngredientOut.
  */
 export async function createIngredient(
   input: CreateIngredientInput,

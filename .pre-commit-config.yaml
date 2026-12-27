@@ -61,7 +61,7 @@ repos:
 
       - id: vacuum
         name: vacuum (openapi)
-        # MSYS_NO_PATHCONV=1 — Git Bash на Windows превращает /work/... в
+        # MSYS_NO_PATHCONV=1 - Git Bash на Windows превращает /work/... в
         # C:/Program Files/Git/work/...; отключаем конверсию путей.
         entry: bash -c 'MSYS_NO_PATHCONV=1 docker run --rm -v "$PWD:/work:ro" dshanley/vacuum:v0.44.0 lint /work/postman/specs/openapi.yaml -r /work/.vacuum.yaml'
         language: system

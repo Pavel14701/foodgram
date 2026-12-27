@@ -1,19 +1,34 @@
 @use "../../styles/tokens" as t;
 
-// Единый поток блоков контента (страница рецепта + предпросмотр формы)
+// Единый поток блоков контента (страница рецепта + предпросмотр формы).
+// Обычный block-flow (не flex): float-фото обтекается следующим
+// текст-блоком, во flex-колонке обтекание не работает.
 .blocks {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  margin-bottom: 60px;
+  display: block;
+  margin-bottom: 40px;
   min-width: 0;
 
-  @media screen and (max-width: t.$bp-small) {
-    margin-bottom: 40px;
+  // clearfix: последний float секции не выталкивает следующую вёрстку
+  &::after {
+    content: "";
+    display: block;
+    clear: both;
   }
 }
 
+// Вертикальный ритм: 24px между блоками (замена flex gap 24px),
+// у последнего блока 40px до конца секции. Правила стоят до блоковых
+// классов: float-фото перекрывают ритм своими margin по ТЗ.
+.blocks > * {
+  margin-bottom: 24px;
+}
+
+.blocks > :last-child {
+  margin-bottom: 40px;
+}
+
 // Текст-блок: markdown (CommonMark + GFM), HTML нейтрализует sanitize.
+// Во всю ширину секции блоков: те же края, что у grid-шапки рецепта.
 .text {
   font-family: t.$font-display;
   font-size: 18px;
@@ -40,10 +55,15 @@
   }
 
   h2 {
-    font-size: 22px;
+    font-size: 28px;
+    line-height: 40px;
   }
 
-  h3,
+  h3 {
+    font-size: 20px;
+    line-height: 26px;
+  }
+
   h4,
   h5,
   h6 {
@@ -51,7 +71,11 @@
   }
 
   p {
-    margin: 0 0 14px;
+    margin: 0.5em 0;
+
+    &:first-child {
+      margin-top: 0;
+    }
 
     &:last-child {
       margin-bottom: 0;
@@ -62,15 +86,16 @@
   ol {
     margin: 0 0 14px;
     padding-left: 22px;
+    line-height: 1.7em;
   }
 
-  li {
-    margin-bottom: 6px;
+  li + li {
+    margin-top: 8px;
   }
 
   a {
     color: t.$color-accent;
-    text-decoration: underline;
+    text-decoration: none;
 
     &:hover {
       color: t.$color-black;
@@ -80,14 +105,14 @@
   blockquote {
     margin: 0 0 14px;
     padding: 8px 16px;
-    border-left: 3px solid t.$color-accent;
+    border-left: 3px solid t.$color-black;
     color: t.$color-text-secondary;
   }
 
   code {
     font-family: t.$font-mono;
     font-size: 15px;
-    background-color: rgba(74, 97, 221, 0.08);
+    background-color: rgba(0, 0, 0, 0.05);
     border-radius: t.$radius-sm;
     padding: 2px 6px;
   }
@@ -95,7 +120,7 @@
   pre {
     margin: 0 0 14px;
     padding: 14px 16px;
-    background-color: rgba(74, 97, 221, 0.08);
+    background-color: rgba(0, 0, 0, 0.05);
     border-radius: t.$radius-md;
     overflow-x: auto;
 
@@ -133,28 +158,94 @@
   }
 }
 
-// Фото-блок: адаптивная ширина, не шире контентной области
+// Фото-блок: база = вариант wide (баннер на всю ширину секции), ровно
+// по краям текста (текст тоже full-width), cover-кроп по центру,
+// по высоте никогда не "в пол-экрана" (кап 40vh).
+// Остальные варианты: модификаторы поверх базы
+// (рендерер вешает оба класса).
 .image {
+  // баннер: вся ширина секции (= ширина текста), фиксированная высота,
+  // фото заполняет через cover: кроп по центру, пропорции не искажаются
   display: block;
   width: 100%;
-  max-width: 100%;
-  height: auto;
+  height: min(360px, 40vh);
+  object-fit: cover;
+  object-position: center;
   border-radius: t.$radius-md;
+
+  // <=610px: колонка узкая, баннер ниже (240px или 40vh у низких вьюпортов)
+  @media screen and (max-width: t.$bp-mobile) {
+    height: min(240px, 40vh);
+  }
 }
 
-// Видео-блок (файл): строго 16:9, вся ширина контентной колонки
+// normal: обычная врезка с натуральными пропорциями по центру колонки;
+// отменяем баннерные размер-свойства базы
+.imageNormal {
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(360px, 40vh);
+  margin-left: auto;
+  margin-right: auto;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    max-height: 55vh;
+  }
+}
+
+// float_left: плавающая врезка 306px слева, следующий текст-блок
+// обтекает справа. height: auto, натуральные пропорции (фикс-высота
+// баннерной базы здесь не нужна).
+.imageFloatLeft {
+  float: left;
+  width: 306px;
+  height: auto;
+  margin: 4px 24px 12px 0;
+
+  // <=610px: обтекание отменяется, все варианты фото full width,
+  // вертикальный ритм 24px возвращается (на десктопе у float свой отступ)
+  @media screen and (max-width: t.$bp-mobile) {
+    float: none;
+    width: 100%;
+    height: auto;
+    margin: 0 auto 24px;
+  }
+}
+
+// float_right: зеркально float_left
+.imageFloatRight {
+  float: right;
+  width: 306px;
+  height: auto;
+  margin: 4px 0 12px 24px;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    float: none;
+    width: 100%;
+    height: auto;
+    margin: 0 auto 24px;
+  }
+}
+
+// Видео-блок (файл): строго 16:9, во всю ширину секции (как текст).
+// clear: после float-фото блоковая плашка опускается под фото, а не
+// подставляет фон/рамку под обтекание (обтекает только текст).
 .video {
+  clear: both;
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: t.$radius-md;
   background-color: t.$color-black;
-  // Своё пространство наложения — видео/iframe не перекрывают шапку при скролле
+  // Своё пространство наложения: видео/iframe не перекрывают шапку при скролле
   isolation: isolate;
 }
 
-// video_link → YouTube/Vimeo: приватный iframe-embed
+// video_link -> YouTube/Vimeo: закрытый iframe-embed
+// (полная ширина секции и clear: как у .video)
 .embed {
   position: relative;
+  clear: both;
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: t.$radius-md;
@@ -171,9 +262,12 @@
   }
 }
 
-// video_link → прочие ссылки: карточка-строка с иконкой play, хост и CTA;
-// длинные URL не разъезжают строку — хост обрезается многоточием
+// video_link -> прочие ссылки: карточка-строка с иконкой play, хост и CTA;
+// длинные URL не разъезжают строку: хост обрезается многоточием.
+// Полная ширина секции и clear как у .video: карточка не подлезает
+// под float-фото.
 .linkCard {
+  clear: both;
   display: flex;
   align-items: center;
   gap: 14px;
@@ -221,26 +315,204 @@
   white-space: nowrap;
 }
 
-// Галерея: uniform-сетка — любое количество картинок не ломает вёрстку
+// Галерея: центрированные ряды с натуральными пропорциями фото -
+// 1-3 картинки дают один ряд по центру, 4+ переносятся рядами.
+// Full-bleed, как весь поток блоков (вся ширина секции).
+// clear: как у .video.
 .gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  clear: both;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 12px;
 
-  // 360px: ячейки 150px — в строку встают две картинки
   @media screen and (max-width: t.$bp-mobile) {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
     gap: 10px;
   }
 }
 
 .galleryImage {
-  width: 100%;
-  height: 200px;
+  height: 220px;
+  width: auto;
+  max-width: 100%;
   object-fit: cover;
   border-radius: t.$radius-md;
 
   @media screen and (max-width: t.$bp-mobile) {
     height: 150px;
   }
+}
+
+// -- Варианты показа галереи (layout): strip / carousel / collage --
+
+// strip: одна строка, листается вбок; snap держит фото при остановке.
+// Скроллбар скрыт (подглядывающее справа следующее фото): достаточный
+// аффорданс, прокрутка остаётся колесом/тачем/клавишами
+.galleryStrip {
+  clear: both;
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  @media screen and (max-width: t.$bp-mobile) {
+    gap: 10px;
+  }
+}
+
+.galleryStripImage {
+  height: 260px;
+  width: auto;
+  flex: 0 0 auto;
+  border-radius: t.$radius-sm;
+  scroll-snap-align: start;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    height: 200px;
+  }
+}
+
+// carousel: кадр 3:2 с cap по доле вьюпорта, слайды 100% с cover-кропом;
+// стрелки: шевроны из общего набора иконок (как у пагинации), активные
+// состояния: чёрные (конвенция сайта), синий здесь не используется
+.galleryCarousel {
+  clear: both;
+}
+
+.galleryCarouselFrame {
+  position: relative;
+  // Кадр истинно 3:2: ширина = высота x 3/2 (высота <= min(520px, 55vh)),
+  // иначе блок-кадр растягивается на контейнер и cover подрезает фото.
+  // margin: 0 auto: кадр по центру секции
+  width: min(100%, calc(min(520px, 55vh) * 3 / 2));
+  aspect-ratio: 3 / 2;
+  margin: 0 auto;
+  overflow: hidden;
+  border-radius: t.$radius-sm;
+}
+
+.galleryCarouselTrack {
+  display: flex;
+  height: 100%;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.galleryCarouselSlide {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+}
+
+.galleryCarouselImage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.galleryCarouselArrow {
+  cursor: pointer;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: t.$radius-round;
+  background-color: rgba(255, 255, 255, 0.75);
+  transition: background-color 0.15s ease;
+
+  // Шеврон-иконка: stroke-атрибут в svg переопределяется на чёрный
+  svg path {
+    stroke: t.$color-black;
+  }
+
+  &:hover {
+    background-color: t.$color-white;
+  }
+}
+
+.galleryCarouselArrowPrev {
+  left: 12px;
+}
+
+.galleryCarouselArrowNext {
+  right: 12px;
+}
+
+.galleryCarouselDots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.galleryCarouselDot {
+  cursor: pointer;
+  position: relative;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  border: none;
+  border-radius: t.$radius-round;
+  background-color: t.$color-muted;
+  transition: background-color 0.15s ease;
+
+  // Визуально 10px, hit-зона 20px (псевдоэлемент не двигает layout)
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
+
+  // Конвенция активных состояний: чёрный (как пагинация), не синий
+  &:hover {
+    background-color: t.$color-black;
+  }
+}
+
+.galleryCarouselDotActive {
+  background-color: t.$color-black;
+}
+
+// collage: сетка с растянутым 2x2 первым фото (featured);
+// 2-4 фото: сетка из равных тайлов в две колонки (galleryCollageTwo)
+.galleryCollage {
+  clear: both;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 200px;
+  gap: 8px;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    grid-template-columns: repeat(2, 1fr);
+    grid-auto-rows: 140px;
+  }
+}
+
+.galleryCollageTwo {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.galleryCollageFeatured {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+
+.galleryCollageImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: t.$radius-sm;
 }

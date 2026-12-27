@@ -46,3 +46,12 @@ export async function deleteAvatar(): Promise<void> {
     method: "DELETE",
   });
 }
+
+export async function updateMe(
+  body: Schemas["UserUpdateIn"],
+): Promise<Schemas["UserPrivateOut"]> {
+  return request<Schemas["UserPrivateOut"]>("/api/v1/users/me/", {
+    method: "PATCH",
+    body,
+  });
+}

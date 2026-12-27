@@ -1,16 +1,24 @@
 $kind: http-request
-description: ""
-url: "{{baseUrl}}/api/v1/users/:user_id/"
+description: |-
+  Публичный профиль (без email). Флаг is_subscribed вычисляется для
+  владельца валидного токена; без токена или для анонима он false.
+url: '{{baseUrl}}/api/v1/users/{{userId}}/'
 method: GET
 headers:
   Accept: application/json
-pathVariables:
-  - key: user_id
-    value: "1921"
-    disabled: false
-    description: "(Required) "
 auth:
-  type: noauth
+  type: apikey
+  credentials:
+    key: Authorization
+    value: '{{apiKey}}'
+    in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Пользователь по id: статус 200", function () {
+          pm.expect([200]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Пользователь по id.resources/examples
-order: 8000
+order: 3000

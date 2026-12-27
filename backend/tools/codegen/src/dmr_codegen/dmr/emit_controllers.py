@@ -2,7 +2,7 @@
 
 Контроллеры обращаются к runtime (`resolve`, `build_*_actor`,
 `raw_renderer`) через singleton `RUNTIME` из generated/runtime.py.
-Все imports — внутри generated/; ни одного импорта из рукописного слоя.
+Все imports - внутри generated/; ни одного импорта из рукописного слоя.
 """
 
 from typing import Any
@@ -80,6 +80,72 @@ def _schema_tokens(returns: str | None) -> set[str]:
     }
 
 
+def _header_spec_lines(op: dict[str, Any]) -> list[str]:
+    """Строки ResponseSpec для ошибок: с HeaderSpec заявленных заголовков.
+
+    Заголовки приходят из спеки (op["error_headers"]) - реальные
+    заголовки фреймворка на ошибках (WWW-Authenticate на 401) не
+    считаются "лишними" валидатором ответов (dev-режим). HeaderSpec
+    required=False: в OpenAPI заголовки ответов опциональны, а часть
+    401 (DomainError "пользователь не активен") уходит без challenge.
+    """
+    lines: list[str] = []
+    for code in op["errors"]:
+        headers: dict[str, Any] = op.get("error_headers", {})
+        declared: dict[str, Any] = headers.get(code) or {}
+        if not declared:
+            lines.append(
+                "ResponseSpec("
+                f"ErrorModel, status_code=HTTPStatus.{HTTP_NAMES[code]})",
+            )
+            continue
+        entries = ", ".join(
+            _header_spec_entry(name, info) for name, info in declared.items()
+        )
+        lines.append(
+            "ResponseSpec("
+            f"ErrorModel, status_code=HTTPStatus.{HTTP_NAMES[code]}, "
+            f"headers={{{entries}}})",
+        )
+    return lines
+
+
+def _string_chunks(value: str, *, width: int = 44) -> list[str]:
+    r"""Куски escaped-строки для неявной конкатенации (лимит строки 79).
+
+    Рвет по границе кусков без разрыва escape-последовательностей
+    (``\n``, ``\"``, ``\\``): значение строки не меняется, а исходник
+    проходит линт E501 (ruff format длинные строки-литералы не рвёт).
+    """
+    escaped = json_dumps(value)
+    inner = escaped[1:-1]
+    chunks: list[str] = []
+    start = 0
+    while start < len(inner):
+        end = min(start + width, len(inner))
+        while end > start + 1 and inner[end - 1] == "\\":
+            end -= 1  # не оставляем одиночный бэкслэш в конце куска
+        chunks.append(inner[start:end])
+        start = end
+    return chunks
+
+
+def _header_spec_entry(name: str, info: dict[str, Any]) -> str:
+    """Одна запись HeaderSpec: только заполненные kwargs.
+
+    Длинные description разбиваются на неявную конкатенацию строк.
+    """
+    kwargs: list[str] = []
+    if info.get("description"):
+        chunks = _string_chunks(info["description"])
+        joined = "\n".join(f'    "{chunk}"' for chunk in chunks)
+        kwargs.append(f"description=(\n{joined}\n    )")
+    if info.get("example") is not None:
+        kwargs.append(f"example={json_dumps(info['example'])}")
+    kwargs.append("required=False")
+    return f"{json_dumps(name)}: HeaderSpec({', '.join(kwargs)})"
+
+
 def _modify_block(
     scheme_name: str,
     op: dict[str, Any],
@@ -92,11 +158,7 @@ def _modify_block(
         *tail_lines,
     ]
     if op["errors"]:
-        extra = ", ".join(
-            "ResponseSpec("
-            f"ErrorModel, status_code=HTTPStatus.{HTTP_NAMES[code]})"
-            for code in op["errors"]
-        )
+        extra = ", ".join(_header_spec_lines(op))
         lines.append(f"extra_responses=[{extra}]")
     body = "\n".join(f"        {line}," for line in lines)
     return f"    @modify(\n{body}\n    )\n"
@@ -288,6 +350,9 @@ def _imports_block(
         },
     )
     has_raw = any(op["raw_media_type"] is not None for op in operations)
+    has_header_specs = any(
+        any(op.get("error_headers", {}).values()) for op in operations
+    )
     has_paginated = any(
         op["returns"]
         and (op["returns"] == "Paginated" or "Paginated[" in op["returns"])
@@ -331,7 +396,14 @@ def _imports_block(
         "import msgspec",
         "from dmr import Body, Controller, Path, Query, ResponseSpec, modify",
         "from dmr.errors import ErrorModel",
-        *(["from dmr.headers import NewHeader"] if has_raw else []),
+        *(
+            _import_from(
+                "dmr.headers",
+                ["HeaderSpec", *(["NewHeader"] if has_raw else [])],
+            )
+            if has_header_specs or has_raw
+            else []
+        ),
         *(["from dmr.pagination import Paginated"] if has_paginated else []),
         "from dmr.plugins.msgspec import MsgspecSerializer",
         "",

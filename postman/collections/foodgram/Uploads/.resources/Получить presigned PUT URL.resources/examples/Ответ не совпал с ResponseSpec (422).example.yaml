@@ -1,0 +1,34 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/uploads/presign/'
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "purpose": "recipe_image",
+        "content_type": "image/jpeg",
+        "size_bytes": 245760
+      }
+response:
+  statusCode: 422
+  statusText: Unprocessable Entity
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "Ответ контроллера не совпал со схемой ResponseSpec.",
+            "type": "response_validation_error",
+            "loc": [
+              "is_favorited"
+            ]
+          }
+        ]
+      }
+order: 4000

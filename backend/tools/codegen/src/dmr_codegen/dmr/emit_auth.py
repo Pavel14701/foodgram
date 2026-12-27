@@ -2,7 +2,7 @@
 
 Конструктор политики (`RUNTIME.TokenAuth`) и модель токена
 (`RUNTIME.AuthToken`) приходят из generated/runtime.py (единый стык
-generated → рукописное).
+generated -> рукописное).
 """
 
 from dmr_codegen.universal.render import RenderConfig
@@ -14,7 +14,7 @@ def gen_auth(
     scheme_name: str,
     header_name: str,
 ) -> str:
-    """auth.py — по синглтону на политику для единственной схемы контракта."""
+    """auth.py - по синглтону на политику для единственной схемы контракта."""
     required_name, optional_name = auth_singleton_names(scheme_name)
     imports = f"from {render.runtime_module} import RUNTIME\n\n\n"
     blocks = [

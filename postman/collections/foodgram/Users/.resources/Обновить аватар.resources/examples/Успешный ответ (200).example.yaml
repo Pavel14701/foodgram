@@ -1,0 +1,32 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/me/avatar/'
+  method: PUT
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "avatar_key": "{{avatarKey}}"
+      }
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 3,
+        "email": "ivan@example.com",
+        "username": "ivan_petrov",
+        "first_name": "Иван",
+        "last_name": "Петров",
+        "is_subscribed": false,
+        "email_confirmed": true,
+        "mailouts_enabled": true,
+        "avatar": "https://storage.example.com/avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png"
+      }
+order: 1000

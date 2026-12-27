@@ -1,0 +1,49 @@
+@use "../../styles/tokens" as t;
+
+// Компактный блок "Почта" в личном кабинете (свой профиль /user/:id):
+// строка статуса, кнопка повторного письма, переключатель рассылок.
+.block {
+  margin-bottom: 36px;
+
+  @media screen and (max-width: t.$bp-tablet) {
+    margin-bottom: 24px;
+  }
+}
+
+.status {
+  font-size: 16px;
+  line-height: 120%;
+  color: t.$color-text-secondary;
+  margin: 0 0 8px;
+}
+
+.resendButton {
+  margin-top: 4px;
+}
+
+.note {
+  font-size: 14px;
+  line-height: 130%;
+  color: t.$color-muted;
+  margin: 8px 0 0;
+}
+
+.mailouts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 16px 0 0;
+}
+
+.pillDisabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.hint {
+  font-size: 14px;
+  line-height: 130%;
+  color: t.$color-muted;
+  margin: 0;
+}

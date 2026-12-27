@@ -1,8 +1,8 @@
-"""Конфигурация логирования — единая точка (structlog поверх stdlib).
+"""Конфигурация логирования - единая точка (structlog поверх stdlib).
 
-dev (`DEBUG=1`) — цветной консольный вывод; прод — JSON-строки для
+dev (`DEBUG=1`) - цветной консольный вывод; прод - JSON-строки для
 `docker logs`. Request-id попадает в каждую запись через
-`merge_contextvars` (bind — в `api/request_log.py`); сторонние логгеры
+`merge_contextvars` (bind - в `api/request_log.py`); сторонние логгеры
 (`django.request`, `django_redis.cache`) проходят через
 `ProcessorFormatter` с тем же `foreign_pre_chain` и получают тот же
 формат. Вызывается из `settings.py` до инициализации django-логгеров.

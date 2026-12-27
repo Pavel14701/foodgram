@@ -1,21 +1,21 @@
 export type Styles = {
+  bubble: string;
+  bubbleLinkApply: string;
+  bubbleLinkCancel: string;
+  bubbleLinkError: string;
+  bubbleLinkInput: string;
+  bubbleLinkRemove: string;
+  bubbleLinkRow: string;
+  bubbleTool: string;
+  bubbleToolActive: string;
+  bubbleToolText: string;
   editor: string;
   editorArea: string;
   editorBox: string;
   "is-editor-empty": string;
-  linkApply: string;
-  linkCancel: string;
-  linkError: string;
-  linkInput: string;
-  linkRemove: string;
-  linkRow: string;
-  tool: string;
-  toolActive: string;
   toolBold: string;
   toolItalic: string;
   toolStrike: string;
-  toolText: string;
-  toolbar: string;
 };
 
 export type ClassNames = keyof Styles;

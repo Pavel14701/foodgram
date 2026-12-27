@@ -1,0 +1,35 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/ingredients/?page=1&limit=6&name=капуста'
+  method: GET
+  headers:
+    Accept: application/json
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "count": 12,
+        "num_pages": 2,
+        "per_page": 6,
+        "page": {
+          "number": 1,
+          "object_list": [
+            {
+              "id": 104,
+              "name": "Капуста белокочанная",
+              "measurement_unit": "кг"
+            },
+            {
+              "id": 101,
+              "name": "Картофель",
+              "measurement_unit": "шт"
+            }
+          ]
+        }
+      }
+order: 1000

@@ -1,6 +1,6 @@
 @use "../styles/tokens" as t;
 
-// Информационные страницы («О проекте», «Технологии»)
+// Информационные страницы ("О проекте", "Технологии")
 // без собственного max-width: контейнер 1200 совпадает с сеткой шапки и подвала
 
 .hero {
@@ -51,6 +51,27 @@
   }
 }
 
+// Кнопка-действие стоит под плашкой героя: чёрная кнопка на чёрной
+// плашке не видна, ряд центрируется между плашкой и сеткой карточек
+.heroActions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 36px;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    margin-bottom: 24px;
+  }
+}
+
+// Размер кнопки как у primary-кнопок страниц-состояний
+.heroButton {
+  height: 52px;
+  padding: 4px 36px;
+}
+
 .grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -63,15 +84,6 @@
   @media screen and (max-width: t.$bp-mobile) {
     grid-template-columns: 1fr;
     gap: 16px;
-  }
-}
-
-// Сетка «Технологий»: 2×2, чтобы карточки не оставались в одиночном ряду
-.grid2 {
-  grid-template-columns: repeat(2, 1fr);
-
-  @media screen and (max-width: t.$bp-mobile) {
-    grid-template-columns: 1fr;
   }
 }
 
@@ -109,23 +121,15 @@
   overflow-wrap: break-word;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-start;
-  gap: 10px;
-}
+// Одна строка под сеткой "Технологий" со ссылкой на документацию
+.docNote {
+  font-size: 15px;
+  line-height: 1.5;
+  margin: 24px 0 0;
+  color: t.$color-text-secondary;
+  overflow-wrap: break-word;
 
-.chip {
-  display: inline-block;
-  padding: 7px 16px;
-  border-radius: t.$radius-pill;
-  background: t.$color-white;
-  border: 1px solid t.$color-border;
-  color: t.$color-black;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.3;
-  white-space: nowrap;
-  max-width: 100%;
+  a {
+    color: t.$color-accent;
+  }
 }

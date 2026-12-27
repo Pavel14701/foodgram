@@ -1,16 +1,20 @@
 name: docker
 
 on:
+  # backend/tests/** в образ не влияет (рантайм их не использует) - правки
+  # только тестов образ не пересобирают и прод не обновляют
   push:
     branches: [main]
     paths:
       - "backend/**"
+      - "!backend/tests/**"
       - "frontend/**"
       - "infra/**"
       - ".github/workflows/docker.yaml"
   pull_request:
     paths:
       - "backend/**"
+      - "!backend/tests/**"
       - "frontend/**"
       - "infra/**"
       - ".github/workflows/docker.yaml"
@@ -132,7 +136,10 @@ jobs:
     needs: deploy
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
+      # уведомление не влияет на деплой: недоступный Telegram не должен
+      # краснить сборку, которая прошла
       - name: Send Telegram message
+        continue-on-error: true
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_TO: ${{ secrets.TELEGRAM_TO }}
@@ -142,5 +149,5 @@ jobs:
               -d chat_id="$TELEGRAM_TO" \
               -d text="foodgram: deploy ${GITHUB_SHA::7} completed successfully"
           else
-            echo "TELEGRAM_TOKEN / TELEGRAM_TO not set — notification skipped"
+            echo "TELEGRAM_TOKEN / TELEGRAM_TO not set - notification skipped"
           fi

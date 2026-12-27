@@ -1,7 +1,7 @@
 """Сигналы инвалидации кэша каталога (B1).
 
-Константы и функции инвалидации — в ``recipes.cache`` (сигналы не
-импортируют доменную логику; константы — общий слой приложения).
+Константы и функции инвалидации - в ``recipes.repositories.cache``
+(сигналы не импортируют доменную логику; кэш - слой repositories).
 """
 
 from typing import Any
@@ -10,11 +10,11 @@ from django.core.cache import cache
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
-from recipes.cache import (
+from recipes.models import Ingredient, Tag
+from recipes.repositories.cache import (
     TAGS_CACHE_KEY,
     invalidate_ingredients_cache,
 )
-from recipes.models import Ingredient, Tag
 
 
 @receiver([post_save, post_delete], sender=Tag)

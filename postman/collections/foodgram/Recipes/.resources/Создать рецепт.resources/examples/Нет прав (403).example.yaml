@@ -1,0 +1,58 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/recipes/'
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "name": "Оливье классический",
+        "image_key": "{{imageKey}}",
+        "tags": [
+          "lunch",
+          "dinner"
+        ],
+        "cooking_time": 60,
+        "ingredients": [
+          {
+            "id": {{ingredientId1}},
+            "amount": 4
+          },
+          {
+            "id": {{ingredientId2}},
+            "amount": 2
+          },
+          {
+            "id": {{ingredientId3}},
+            "amount": 4
+          }
+        ],
+        "blocks": [
+          {
+            "kind": "text",
+            "text": "Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте."
+          }
+        ]
+      }
+response:
+  statusCode: 403
+  statusText: Forbidden
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "image key belongs to another user",
+            "type": "permission_denied",
+            "loc": [
+              "avatar_key"
+            ]
+          }
+        ]
+      }
+order: 4000

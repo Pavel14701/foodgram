@@ -1,22 +1,22 @@
 """Сборка монолитного бандла OpenAPI из модульных исходников.
 
 Читает модульные исходники из ``postman/specs/`` и собирает
-самодостаточный монолит ``postman/specs/openapi.yaml`` — единственный
+самодостаточный монолит ``postman/specs/openapi.yaml`` - единственный
 вход для потребителей контракта: кодогенератора (backend/tools/codegen,
 читает через msgspec.yaml), vacuum-линтера (docker), Postman и Swagger
 UI. Бандл лежит рядом с исходниками намеренно: потребители указывают на
 один стабильный путь postman/specs/openapi.yaml.
 
 Структура дерева исходников (``postman/specs/``):
-- ``root.yaml`` — openapi, info, tags, servers,
+- ``root.yaml`` - openapi, info, tags, servers,
   components.securitySchemes; секций ``paths`` в нём нет;
-- ``paths/*.yaml`` — отображения путь → path-item (без обёртки
+- ``paths/*.yaml`` - отображения путь -> path-item (без обёртки
   ``paths:``); сливаются в бандл под ``paths`` в фиксированном порядке:
-  auth, users, subscriptions, uploads, recipes, catalog;
-- ``schemas/*.yaml`` — отображения имя → схема (без обёртки
+  auth, users, subscriptions, mailings, uploads, recipes, catalog;
+- ``schemas/*.yaml`` - отображения имя -> схема (без обёртки
   ``components:``); сливаются под ``components.schemas`` в порядке:
-  common, auth, users, recipes, uploads;
-- ``parameters.yaml`` / ``responses.yaml`` — отображения имя → объект,
+  common, auth, users, mailings, recipes, uploads;
+- ``parameters.yaml`` / ``responses.yaml`` - отображения имя -> объект,
   становятся ``components.parameters`` / ``components.responses``.
 
 Порядок верхнего уровня в бандле: открытый из root.yaml, но ``paths``
@@ -24,28 +24,28 @@ UI. Бандл лежит рядом с исходниками намеренн�
 securitySchemes (из root.yaml), parameters, responses, schemas.
 
 Политика ссылок:
-- перекрёстные ссылки в исходниках — относительные POSIX-пути
+- перекрёстные ссылки в исходниках - относительные POSIX-пути
   (``../schemas/users.yaml#/UserPublicOut``) с указателем-именем узла;
   при сборке они ПЕРЕЗАПИСЫВАЮТСЯ на локальные указатели бандла
   (``#/components/schemas/UserPublicOut``);
-- внутрифайловые ссылки — ``#/Имя`` относительно своего файла;
+- внутрифайловые ссылки - ``#/Имя`` относительно своего файла;
   перезаписываются с учётом места файла в структуре;
 - URL-ссылки (любой scheme://), абсолютные пути, ссылки вне
   ``postman/specs/``, файлы вне структуры (свой бандл openapi.yaml
   разрешён), дубли ключей при
   слиянии, битые файлы и указатели, оставшиеся внешние ссылки и циклы
-  в собранном бандле — громкие ошибки (``BundleSpecError``, русский
+  в собранном бандле - громкие ошибки (``BundleSpecError``, русский
   текст);
 - якоря/алиасы YAML в исходниках раскрываются: бандл самодостаточен;
 - порядок ключей сохраняется из исходников; вывод детерминирован:
-  один дампер, фиксированные опции, UTF-8 и LF — пересборка тех же
+  один дампер, фиксированные опции, UTF-8 и LF - пересборка тех же
   исходников даёт побайтово тот же файл (на этом стоит CI-проверка).
 
 Запуск:
     python -m scripts.bundle_spec          # пересобрать и записать
     python -m scripts.bundle_spec --check  # сверить без записи (CI)
 
-Код возврата: 0 — бандл записан/актуален, 1 — ошибка или расхождение.
+Код возврата: 0 - бандл записан/актуален, 1 - ошибка или расхождение.
 """
 
 from __future__ import annotations
@@ -72,15 +72,16 @@ PARAMETERS_SOURCE = "parameters.yaml"
 RESPONSES_SOURCE = "responses.yaml"
 # Артефакт сборки лежит рядом с исходниками по дизайну: потребители
 # (кодоген, vacuum, Postman) указывают на один стабильный путь. Поэтому
-# собственный бандл исключается из проверки посторонних файлов — по
+# собственный бандл исключается из проверки посторонних файлов - по
 # точному совпадению имени в корне дерева исходников.
 BUNDLE_SOURCE_NAME = "openapi.yaml"
-# Фиксированный порядок слияния — часть контракта сборки: он задаёт
+# Фиксированный порядок слияния - часть контракта сборки: он задаёт
 # порядок ключей секций бандла (порядок ВНУТРИ файлов сохраняется).
 PATHS_SOURCES: tuple[str, ...] = (
     "auth.yaml",
     "users.yaml",
     "subscriptions.yaml",
+    "mailings.yaml",
     "uploads.yaml",
     "recipes.yaml",
     "catalog.yaml",
@@ -89,6 +90,7 @@ SCHEMAS_SOURCES: tuple[str, ...] = (
     "common.yaml",
     "auth.yaml",
     "users.yaml",
+    "mailings.yaml",
     "recipes.yaml",
     "uploads.yaml",
 )
@@ -106,7 +108,7 @@ BUNDLE_LABEL = f"{BUNDLE_REL.as_posix()} (бандл)"
 
 
 class BundleSpecError(Exception):
-    """Громкая ошибка сборки бандла (сообщение — по-русски)."""
+    """Громкая ошибка сборки бандла (сообщение - по-русски)."""
 
 
 def _validate_file_part(file_part: str, ref: str) -> None:
@@ -150,7 +152,7 @@ def _pointer_segments(pointer: str, ref: str) -> tuple[str, ...]:
 
 
 def _resolve_pointer(document: Any, pointer: str, where: str, ref: str) -> Any:
-    """Проходит JSON Pointer по документу; ошибка — если узла нет."""
+    """Проходит JSON Pointer по документу; ошибка - если узла нет."""
     current = document
     for token in _pointer_segments(pointer, ref):
         current = _pointer_step(current, token, pointer, where, ref)
@@ -347,7 +349,7 @@ class _Assembler:
             merged[key] = self._rewrite_value(value, origin)
 
     def _load_map(self, relative: str) -> dict[str, Any]:
-        """Загружает файл-отображение (имя → объект)."""
+        """Загружает файл-отображение (имя -> объект)."""
         path = self._sources_root / relative
         document = self._loader.load(path, relative)
         if not isinstance(document, dict):
@@ -385,13 +387,13 @@ class _Assembler:
                 raise BundleSpecError(msg)
             target = (origin.parent / file_part).resolve()
         # Сначала границы и существование: load проверяет, что цель
-        # внутри дерева исходников (вне корня — громкая ошибка до
+        # внутри дерева исходников (вне корня - громкая ошибка до
         # вычисления префикса).
         document = self._loader.load(target, ref)
         relative = PurePosixPath(
             target.relative_to(self._sources_root).as_posix()
         )
-        # Указатель обязан существовать в исходном файле — иначе битая
+        # Указатель обязан существовать в исходном файле - иначе битая
         # ссылка всплыла бы уже в собранном бандле.
         _resolve_pointer(document, pointer, target.name, ref)
         segments = _merge_prefix(relative) + _pointer_segments(pointer, ref)
@@ -418,7 +420,7 @@ def _collect_refs(node: Any) -> list[str]:
 
 
 def _local_pointer(ref: str) -> str:
-    """Отделяет указатель локальной ссылки; внешние — громкая ошибка."""
+    """Отделяет указатель локальной ссылки; внешние - громкая ошибка."""
     if not ref.startswith(LOCAL_REF_PREFIX):
         msg = f"В бандле осталась внешняя ссылка: {ref!r}"
         raise BundleSpecError(msg)
@@ -430,7 +432,7 @@ def _validate_bundle(bundle: dict[str, Any]) -> None:
 
     Обход по графу ссылок: каждая локальная ссылка обязана указывать
     на существующий узел бандла; повторный вход в узел с текущей
-    цепочки обхода — цикл (громкая ошибка).
+    цепочки обхода - цикл (громкая ошибка).
     """
     stack: list[str] = []
     done: set[str] = set()
@@ -457,10 +459,10 @@ def _validate_bundle(bundle: dict[str, Any]) -> None:
 
 
 def _represent_str(dumper: _BundleDumper, data: str) -> Any:
-    """Многострочные строки — литеральным блоком (стиль ``|`` монолита).
+    """Многострочные строки - литеральным блоком (стиль ``|`` монолита).
 
     Если блок небезопасен (например, есть пробелы в концах строк),
-    эмиттер сам откатится на double-quoted — parsed-equality не меняется.
+    эмиттер сам откатится на double-quoted - parsed-equality не меняется.
     """
     style = "|" if "\n" in data else None
     return dumper.represent_scalar("tag:yaml.org,2002:str", data, style=style)
@@ -476,7 +478,7 @@ class _BundleDumper(yaml.SafeDumper):
         self, flow: bool = False, indentless: bool = False
     ) -> None:
         # Дефолтный PyYAML печатает элементы списков без отступа под
-        # ключом (indentless); стиль монолита — с отступом.
+        # ключом (indentless); стиль монолита - с отступом.
         super().increase_indent(flow, False)
 
 
@@ -499,8 +501,8 @@ def _check_no_stray_files(sources_root: Path) -> None:
     """YAML-файлы вне структуры исходников запрещены (защита от опечаток).
 
     Файл с опечаткой в имени (например, ``paths/recipess.yaml``) иначе
-    молча не попал бы в бандл — часть операций контракта пропала бы.
-    Исключение — собственный бандл ``openapi.yaml``: артефакт сборки
+    молча не попал бы в бандл - часть операций контракта пропала бы.
+    Исключение - собственный бандл ``openapi.yaml``: артефакт сборки
     лежит в корне дерева исходников рядом с ними по дизайну, потребители
     указывают на один стабильный путь (точное совпадение имени файла).
     """
@@ -552,7 +554,7 @@ def write_bundle(sources_root: Path, bundle_path: Path) -> int:
 def check_bundle(sources_root: Path, bundle_path: Path) -> str | None:
     """Сверяет пересобранный бандл с закоммиченным файлом.
 
-    Возвращает None при побайтовом совпадении, иначе — короткую
+    Возвращает None при побайтовом совпадении, иначе - короткую
     сводку отличий для CI.
     """
     rebuilt = build_bundle(sources_root)
@@ -612,7 +614,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 
 def _run_check() -> int:
-    """Режим --check: сверка без записи; 0 — актуален, 1 — разошёлся."""
+    """Режим --check: сверка без записи; 0 - актуален, 1 - разошёлся."""
     summary = check_bundle(SOURCES_ROOT, BUNDLE_PATH)
     if summary is None:
         print(

@@ -43,9 +43,29 @@ router = Router(
             name="resetPassword",
         ),
         path(
+            "api/v1/users/confirm_email/",
+            controllers.ConfirmEmailController.as_view(),
+            name="confirmEmail",
+        ),
+        path(
+            "api/v1/users/resend_email_confirm/",
+            controllers.ResendEmailConfirmController.as_view(),
+            name="resendEmailConfirm",
+        ),
+        path(
+            "api/v1/users/reset_password/confirm/",
+            controllers.ResetPasswordConfirmController.as_view(),
+            name="resetPasswordConfirm",
+        ),
+        path(
             "api/v1/users/subscriptions/",
             controllers.ListSubscriptionsController.as_view(),
             name="listSubscriptions",
+        ),
+        path(
+            "api/v1/mailings/unsubscribe/",
+            controllers.UnsubscribeFromMailingsController.as_view(),
+            name="unsubscribeFromMailings",
         ),
         path(
             "api/v1/uploads/presign/",

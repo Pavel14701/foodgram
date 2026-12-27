@@ -1,22 +1,25 @@
 $kind: http-request
-description: |
-  Повторный POST → 400.
-  В ответе is_favorited всегда true — фронт может обновить карточку без рефетча.
-url: "{{baseUrl}}/api/v1/recipes/:recipe_id/favorite/"
+description: |-
+  Добавляет рецепт в избранное текущего пользователя. Повторный
+  вызов даёт 400. В ответе is_favorited=true: карточку можно
+  обновить без повторного GET.
+url: '{{baseUrl}}/api/v1/recipes/{{recipeId}}/favorite/'
 method: POST
 headers:
   Accept: application/json
-pathVariables:
-  - key: recipe_id
-    value: "1921"
-    disabled: false
-    description: "(Required) "
 auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Добавить в избранное: статус 201", function () {
+          pm.expect([201]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Добавить в избранное.resources/examples
-order: 7000
+order: 5000

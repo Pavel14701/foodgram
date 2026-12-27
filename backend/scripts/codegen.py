@@ -2,7 +2,7 @@
 
 Вся реализация живёт в tools/codegen (uv-workspace пакет dmr_codegen);
 здесь только делегирование, чтобы ``python -m scripts.codegen``
-продолжал работать (CI backend.yml и документация). Канонический вход —
+продолжал работать (CI backend.yml и документация). Основной вход -
 консольный скрипт ``foodgram-codegen`` (backend pyproject
 [project.scripts]) или ``python -m dmr_codegen.foodgram.entry``.
 """

@@ -1,16 +1,20 @@
 /**
  * Блоковый редактор рецепта: редакторское состояние блоков и чистые
  * утилиты над ним (перемещение, удаление, сборка payload, валидация
- * «нет блоков-пустышек», prefill из детального ответа, view-модели
+ * "нет блоков-пустышек", prefill из детального ответа, view-модели
  * для единого рендерера).
  *
  * Контракт блоков (payload создания/обновления): text | image | video |
  * video_link | gallery; порядок массива = порядок блоков; минимум 1 блок.
- * Полей text/attachments в payload больше нет.
+ * Полей text/attachments в payload больше нет. У image-блока есть
+ * опциональный `layout` (вариант разметки, дефолт normal).
  */
 import { uploadKeyFromUrl } from "../api/adapters/recipes";
 import type { RecipeBlockInput } from "../api/adapters/recipes";
 import type { RecipeBlockOut } from "../api/adapters/recipes";
+import type { RecipeGalleryLayout } from "../api/adapters/recipes";
+import type { RecipeImageLayout } from "../api/adapters/recipes";
+import type { RecipeLayout } from "../api/adapters/recipes";
 
 /** Статус загрузки файла блока (фото/видео/галерея) через presign. */
 export type BlockUploadStatus = "pending" | "uploading" | "done" | "error";
@@ -18,7 +22,7 @@ export type BlockUploadStatus = "pending" | "uploading" | "done" | "error";
 /** Черновик одной картинки внутри блока-галереи. */
 export interface GalleryImageDraft {
   localId: string;
-  /** null — картинка уже на сервере (prefill), файла локально нет. */
+  /** null: картинка уже на сервере (prefill), файла локально нет. */
   file: File | null;
   uploadKey: string | null;
   /** object URL локального файла или готовый url с сервера. */
@@ -35,8 +39,8 @@ interface RecipeBlockDraftBase {
 
 /**
  * Черновик блока в редакторе. kind="video" хранит переключатель
- * «Файл | Ссылка» в `source`: файл → payload {kind:"video", upload_key},
- * ссылка → payload {kind:"video_link", url}.
+ * "Файл | Ссылка" в `source`: файл -> payload {kind:"video", upload_key},
+ * ссылка -> payload {kind:"video_link", url}.
  */
 export type RecipeBlockDraft = RecipeBlockDraftBase &
   (
@@ -50,6 +54,8 @@ export type RecipeBlockDraft = RecipeBlockDraftBase &
         status: BlockUploadStatus;
         progress: number;
         errorMessage: string;
+        /** Вариант разметки фото (переключается в редакторе после загрузки). */
+        layout: RecipeImageLayout;
       }
     | {
         kind: "video";
@@ -61,11 +67,16 @@ export type RecipeBlockDraft = RecipeBlockDraftBase &
         status: BlockUploadStatus;
         progress: number;
         errorMessage: string;
-        /** Для source="link" — введённый URL. */
+        /** Для source="link": введённый URL. */
         url: string;
       }
     | { kind: "video_link"; url: string }
-    | { kind: "gallery"; entries: GalleryImageDraft[] }
+    | {
+        kind: "gallery";
+        entries: GalleryImageDraft[];
+        /** Вариант показа галереи (переключается в редакторе). */
+        layout: RecipeGalleryLayout;
+      }
   );
 
 /** Подписи видов блоков для карточек редактора и ошибок валидации. */
@@ -76,6 +87,84 @@ export const BLOCK_KIND_LABELS: Record<RecipeBlockDraft["kind"], string> = {
   video_link: "Видео-ссылка",
   gallery: "Галерея",
 };
+
+/** Подписи вариантов разметки фото-блока (pill-переключатель и бейдж). */
+export const IMAGE_LAYOUT_LABELS: Record<RecipeImageLayout, string> = {
+  normal: "Обычная",
+  wide: "Широкая",
+  float_left: "Слева",
+  float_right: "Справа",
+};
+
+/**
+ * Пояснения вариантов разметки для title/tooltip кнопок переключателя
+ * (вторичные пояснения: в тултипах, не на странице).
+ */
+export const IMAGE_LAYOUT_TITLES: Record<RecipeImageLayout, string> = {
+  normal: "Компактнее — в колонке текста",
+  wide: "Баннер на всю ширину — фото обрежется по высоте",
+  float_left: "Фото слева, текст обтекает справа",
+  float_right: "Фото справа, текст обтекает слева",
+};
+
+/** Порядок вариантов разметки фото в переключателе редактора. */
+export const IMAGE_LAYOUT_OPTIONS: readonly RecipeImageLayout[] = [
+  "normal",
+  "wide",
+  "float_left",
+  "float_right",
+];
+
+/**
+ * Guard значения layout фото-блока: поле `layout` в ответе общее с
+ * gallery-блоками, чужое/старое значение -> normal (дефолт разметки).
+ */
+function isImageLayout(candidate: unknown): candidate is RecipeImageLayout {
+  return (
+    typeof candidate === "string" &&
+    IMAGE_LAYOUT_OPTIONS.includes(candidate as RecipeImageLayout)
+  );
+}
+
+/** Подписи вариантов показа галереи (pill-переключатель). */
+export const GALLERY_LAYOUT_LABELS: Record<RecipeGalleryLayout, string> = {
+  normal: "Ряд",
+  strip: "Лента",
+  carousel: "Карусель",
+  collage: "Коллаж",
+};
+
+/**
+ * Пояснения вариантов показа галереи для title/tooltip кнопок
+ * переключателя (вторичные пояснения: в тултипах, не на странице).
+ */
+export const GALLERY_LAYOUT_TITLES: Record<RecipeGalleryLayout, string> = {
+  normal: "Ряд — фото по центру, переносятся на новую строку",
+  strip: "Лента — одна строка, листается вбок",
+  carousel: "Карусель — по одному фото со стрелками",
+  collage: "Коллаж — сетка с крупным первым фото",
+};
+
+/** Порядок вариантов показа галереи в переключателе редактора. */
+export const GALLERY_LAYOUT_OPTIONS: readonly RecipeGalleryLayout[] = [
+  "normal",
+  "strip",
+  "carousel",
+  "collage",
+];
+
+/**
+ * Guard значения layout галереи: в ответе бэка поле общее с image-блоками,
+ * чужое/старое значение -> normal (дефолт показа).
+ */
+export function isGalleryLayout(
+  candidate: unknown,
+): candidate is RecipeGalleryLayout {
+  return (
+    typeof candidate === "string" &&
+    GALLERY_LAYOUT_OPTIONS.includes(candidate as RecipeGalleryLayout)
+  );
+}
 
 export function createTextBlockDraft(): Extract<
   RecipeBlockDraft,
@@ -98,6 +187,7 @@ export function createImageBlockDraft(): Extract<
     status: "pending",
     progress: 0,
     errorMessage: "",
+    layout: "normal",
   };
 }
 
@@ -124,10 +214,15 @@ export function createGalleryBlockDraft(): Extract<
   RecipeBlockDraft,
   { kind: "gallery" }
 > {
-  return { localId: crypto.randomUUID(), kind: "gallery", entries: [] };
+  return {
+    localId: crypto.randomUUID(),
+    kind: "gallery",
+    entries: [],
+    layout: "normal",
+  };
 }
 
-/** Неблочный вид «видео по ссылке» убран: ссылка — отдельный kind. */
+/** Неблочный вид "видео по ссылке" убран: ссылка: отдельный kind. */
 export function isHttpsUrl(candidate: string): boolean {
   try {
     return new URL(candidate).protocol === "https:";
@@ -136,7 +231,7 @@ export function isHttpsUrl(candidate: string): boolean {
   }
 }
 
-/** Блок заполнен и готов к публикации (не «пустышка», загрузки завершены). */
+/** Блок заполнен и готов к публикации (не "пустышка", загрузки завершены). */
 export function isBlockReady(block: RecipeBlockDraft): boolean {
   switch (block.kind) {
     case "text":
@@ -160,7 +255,7 @@ export function isBlockReady(block: RecipeBlockDraft): boolean {
   }
 }
 
-/** Первый незаполненный блок (для сообщения валидации); все готовы → null. */
+/** Первый незаполненный блок (для сообщения валидации); все готовы -> null. */
 export function findFirstIncompleteBlock(
   blocks: readonly RecipeBlockDraft[],
 ): RecipeBlockDraft | null {
@@ -169,7 +264,7 @@ export function findFirstIncompleteBlock(
 
 /**
  * Конкретное сообщение о незаполненном блоке для валидации:
- * «Блок N: заполните текст / загрузите файл / укажите ссылку».
+ * "Блок N: заполните текст / загрузите файл / укажите ссылку".
  */
 export function blockIncompleteMessage(
   block: RecipeBlockDraft,
@@ -216,7 +311,7 @@ export function isBlockFailed(block: RecipeBlockDraft): boolean {
 
 /**
  * Payload blocks из редакторского состояния. Есть хотя бы один блок-пустышка
- * (или список пуст) → null: публикацию нужно заблокировать валидацией.
+ * (или список пуст) -> null: публикацию нужно заблокировать валидацией.
  * Блоки с ошибкой загрузки/незавершённой загрузкой тоже не проходят.
  */
 export function buildRecipeBlocksPayload(
@@ -235,7 +330,12 @@ export function buildRecipeBlocksPayload(
         payload.push({ kind: "text", text: block.text });
         break;
       case "image":
-        payload.push({ kind: "image", upload_key: block.uploadKey ?? "" });
+        // layout опционален по контракту: normal (дефолт бэка) не отправляем.
+        payload.push({
+          kind: "image",
+          upload_key: block.uploadKey ?? "",
+          ...(block.layout !== "normal" ? { layout: block.layout } : {}),
+        });
         break;
       case "video":
         if (block.source === "link") {
@@ -252,7 +352,12 @@ export function buildRecipeBlocksPayload(
         for (const entry of block.entries) {
           uploadKeys.push(entry.uploadKey ?? "");
         }
-        payload.push({ kind: "gallery", items: uploadKeys });
+        // layout опционален по контракту: normal (дефолт бэка) не отправляем.
+        payload.push({
+          kind: "gallery",
+          items: uploadKeys,
+          ...(block.layout !== "normal" ? { layout: block.layout } : {}),
+        });
         break;
       }
     }
@@ -260,7 +365,7 @@ export function buildRecipeBlocksPayload(
   return payload;
 }
 
-/** Перемещение блока на одну позицию вверх/вниз; на границе — без изменений. */
+/** Перемещение блока на одну позицию вверх/вниз; на границе: без изменений. */
 export function moveRecipeBlock<T extends RecipeBlockDraft>(
   blocks: readonly T[],
   localId: string,
@@ -322,6 +427,8 @@ export function blocksDraftsFromRecipe(
           status: "done",
           progress: 100,
           errorMessage: "",
+          // layout общий с gallery-блоками: чужое значение -> normal.
+          layout: isImageLayout(block.layout) ? block.layout : "normal",
         };
       }
       case "video": {
@@ -360,12 +467,14 @@ export function blocksDraftsFromRecipe(
             progress: 100,
             errorMessage: "",
           })),
+          // layout общий с image-блоками: чужое значение -> normal.
+          layout: isGalleryLayout(block.layout) ? block.layout : "normal",
         };
     }
   });
 }
 
-// ── View-модели единого рендерера (страница рецепта и предпросмотр) ──────
+// -- View-модели единого рендерера (страница рецепта и предпросмотр) --
 
 /** Одна картинка галереи для рендера. */
 export interface GalleryImageView {
@@ -381,12 +490,18 @@ export interface GalleryImageView {
 export interface RecipeBlockView {
   key: string;
   kind: "text" | "image" | "video" | "video_link" | "gallery";
-  /** kind="text" — исходный markdown. */
+  /** kind="text": исходный markdown. */
   text: string;
-  /** kind="image"|"video"|"video_link" — готовый src (url/object URL). */
+  /** kind="image"|"video"|"video_link": готовый src (url/object URL). */
   url: string;
-  /** kind="gallery" — картинки в порядке следования. */
+  /** kind="gallery": картинки в порядке следования. */
   galleryUrls: GalleryImageView[];
+  /**
+   * Вариант разметки: у image: RecipeImageLayout (рендерер выбирает им
+   * классы normal/wide/float_left/float_right), у gallery: вариант показа
+   * (normal/strip/carousel/collage); у остальных видов: normal.
+   */
+  layout: RecipeLayout;
 }
 
 /** View-модели из blocks детального ответа (сортировка по `order`). */
@@ -405,6 +520,7 @@ export function blockViewsFromOuts(
           text: block.text ?? "",
           url: "",
           galleryUrls: [],
+          layout: "normal",
         };
       case "image":
         return {
@@ -413,6 +529,7 @@ export function blockViewsFromOuts(
           text: "",
           url: block.url ?? "",
           galleryUrls: [],
+          layout: block.layout ?? "normal",
         };
       case "video":
         return {
@@ -421,6 +538,7 @@ export function blockViewsFromOuts(
           text: "",
           url: block.url ?? "",
           galleryUrls: [],
+          layout: "normal",
         };
       case "video_link":
         return {
@@ -429,6 +547,7 @@ export function blockViewsFromOuts(
           text: "",
           url: block.url ?? "",
           galleryUrls: [],
+          layout: "normal",
         };
       case "gallery":
         return {
@@ -440,6 +559,7 @@ export function blockViewsFromOuts(
             key: `gallery-${String(entry.id)}`,
             url: entry.url,
           })),
+          layout: isGalleryLayout(block.layout) ? block.layout : "normal",
         };
     }
   });
@@ -464,6 +584,7 @@ export function blockViewsFromDrafts(
           text: block.text,
           url: "",
           galleryUrls: [],
+          layout: "normal",
         });
         break;
       case "image": {
@@ -476,6 +597,7 @@ export function blockViewsFromDrafts(
           text: "",
           url,
           galleryUrls: [],
+          layout: block.layout,
         });
         break;
       }
@@ -489,6 +611,7 @@ export function blockViewsFromDrafts(
             text: "",
             url: candidate,
             galleryUrls: [],
+            layout: "normal",
           });
           break;
         }
@@ -501,6 +624,7 @@ export function blockViewsFromDrafts(
           text: "",
           url,
           galleryUrls: [],
+          layout: "normal",
         });
         break;
       }
@@ -513,6 +637,7 @@ export function blockViewsFromDrafts(
           text: "",
           url: candidate,
           galleryUrls: [],
+          layout: "normal",
         });
         break;
       }
@@ -531,6 +656,7 @@ export function blockViewsFromDrafts(
           text: "",
           url: "",
           galleryUrls: readyUrls,
+          layout: block.layout,
         });
         break;
       }

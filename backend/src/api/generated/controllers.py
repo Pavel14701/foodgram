@@ -6,7 +6,10 @@ from typing import Annotated, ClassVar, Final, Literal, final
 import msgspec
 from dmr import Body, Controller, Path, Query, ResponseSpec, modify
 from dmr.errors import ErrorModel
-from dmr.headers import NewHeader
+from dmr.headers import (
+    HeaderSpec,
+    NewHeader,
+)
 from dmr.pagination import Paginated
 from dmr.plugins.msgspec import MsgspecSerializer
 
@@ -21,6 +24,7 @@ from api.generated.contracts import (
     CartServicePort,
     CatalogServicePort,
     ChangePasswordCommand,
+    ConfirmEmailCommand,
     CreateIngredientCommand,
     CreatePresignedUploadCommand,
     CreateRecipeCommand,
@@ -37,17 +41,22 @@ from api.generated.contracts import (
     RegisterUserCommand,
     RemoveFavoriteCommand,
     RemoveFromShoppingCartCommand,
+    ResendEmailConfirmCommand,
     ResetPasswordCommand,
+    ResetPasswordConfirmCommand,
     SearchIngredientsCommand,
     SubscribeCommand,
     UnsubscribeCommand,
+    UnsubscribeFromMailingsCommand,
     UpdateAvatarCommand,
+    UpdateMeCommand,
     UpdateRecipeCommand,
     to_missing,
 )
 from api.generated.runtime import RUNTIME
 from api.generated.schemas import (
     AvatarIn,
+    EmailConfirmIn,
     IngredientCreateIn,
     IngredientOut,
     LinkOut,
@@ -59,13 +68,17 @@ from api.generated.schemas import (
     RecipeListOut,
     RecipeOut,
     RecipeUpdateIn,
+    ResendEmailConfirmIn,
+    ResetPasswordConfirmIn,
     ResetPasswordIn,
     TagCreateIn,
     TagOut,
     TokenLoginOut,
+    UnsubscribeIn,
     UserCreateIn,
     UserPrivateOut,
     UserPublicOut,
+    UserUpdateIn,
     UserWithRecipesPublicOut,
 )
 
@@ -223,7 +236,24 @@ class LoginController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.OK,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.TOO_MANY_REQUESTS),
         ],
     )
@@ -246,7 +276,24 @@ class LogoutController(Controller[MsgspecSerializer]):
         auth=[token_auth_required],
         status_code=HTTPStatus.NO_CONTENT,
         extra_responses=[
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED)
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            )
         ],
     )
     def post(self) -> None:
@@ -288,7 +335,24 @@ class RegisterUserController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.OK,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
         ],
     )
     def get(
@@ -305,7 +369,7 @@ class RegisterUserController(Controller[MsgspecSerializer]):
 
 @final
 class GetCurrentUserController(Controller[MsgspecSerializer]):
-    """Операции: "getCurrentUser"."""
+    """Операции: "getCurrentUser", "updateMe"."""
 
     @modify(
         operation_id="getCurrentUser",
@@ -313,12 +377,64 @@ class GetCurrentUserController(Controller[MsgspecSerializer]):
         auth=[token_auth_required],
         status_code=HTTPStatus.OK,
         extra_responses=[
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED)
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            )
         ],
     )
     def get(self) -> UserPrivateOut:
         return RUNTIME.resolve(AuthUsersServicePort).get_current_user(
             actor=RUNTIME.build_auth_actor(self.request),
+        )
+
+    @modify(
+        operation_id="updateMe",
+        tags=["Users"],
+        auth=[token_auth_required],
+        status_code=HTTPStatus.OK,
+        extra_responses=[
+            ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
+        ],
+    )
+    def patch(self, parsed_body: Body[UserUpdateIn]) -> UserPrivateOut:
+        return RUNTIME.resolve(AuthUsersServicePort).update_me(
+            actor=RUNTIME.build_auth_actor(self.request),
+            command=UpdateMeCommand(
+                mailouts_enabled=to_missing(parsed_body.mailouts_enabled),
+            ),
         )
 
 
@@ -333,7 +449,24 @@ class ChangePasswordController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.NO_CONTENT,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
         ],
     )
     def post(self, parsed_body: Body[PasswordChangeIn]) -> None:
@@ -357,7 +490,24 @@ class UpdateAvatarController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.OK,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.FORBIDDEN),
         ],
     )
@@ -375,7 +525,24 @@ class UpdateAvatarController(Controller[MsgspecSerializer]):
         auth=[token_auth_required],
         status_code=HTTPStatus.NO_CONTENT,
         extra_responses=[
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED)
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            )
         ],
     )
     def delete(self) -> None:
@@ -408,6 +575,74 @@ class ResetPasswordController(Controller[MsgspecSerializer]):
 
 
 @final
+class ConfirmEmailController(Controller[MsgspecSerializer]):
+    """Операции: "confirmEmail"."""
+
+    @modify(
+        operation_id="confirmEmail",
+        tags=["Users"],
+        auth=[],
+        security=[],
+        status_code=HTTPStatus.NO_CONTENT,
+        extra_responses=[
+            ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST)
+        ],
+    )
+    def post(self, parsed_body: Body[EmailConfirmIn]) -> None:
+        RUNTIME.resolve(AuthUsersServicePort).confirm_email(
+            command=ConfirmEmailCommand(
+                token=parsed_body.token,
+            ),
+        )
+
+
+@final
+class ResendEmailConfirmController(Controller[MsgspecSerializer]):
+    """Операции: "resendEmailConfirm"."""
+
+    @modify(
+        operation_id="resendEmailConfirm",
+        tags=["Users"],
+        auth=[],
+        security=[],
+        status_code=HTTPStatus.NO_CONTENT,
+        extra_responses=[
+            ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
+            ResponseSpec(ErrorModel, status_code=HTTPStatus.TOO_MANY_REQUESTS),
+        ],
+    )
+    def post(self, parsed_body: Body[ResendEmailConfirmIn]) -> None:
+        RUNTIME.resolve(AuthUsersServicePort).resend_email_confirm(
+            command=ResendEmailConfirmCommand(
+                email=parsed_body.email,
+            ),
+        )
+
+
+@final
+class ResetPasswordConfirmController(Controller[MsgspecSerializer]):
+    """Операции: "resetPasswordConfirm"."""
+
+    @modify(
+        operation_id="resetPasswordConfirm",
+        tags=["Users"],
+        auth=[],
+        security=[],
+        status_code=HTTPStatus.NO_CONTENT,
+        extra_responses=[
+            ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST)
+        ],
+    )
+    def post(self, parsed_body: Body[ResetPasswordConfirmIn]) -> None:
+        RUNTIME.resolve(AuthUsersServicePort).reset_password_confirm(
+            command=ResetPasswordConfirmCommand(
+                token=parsed_body.token,
+                new_password=parsed_body.new_password,
+            ),
+        )
+
+
+@final
 class GetUserController(Controller[MsgspecSerializer]):
     """Операции: "getUser"."""
 
@@ -417,7 +652,24 @@ class GetUserController(Controller[MsgspecSerializer]):
         auth=[token_auth_optional],
         status_code=HTTPStatus.OK,
         extra_responses=[
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.NOT_FOUND),
         ],
     )
@@ -441,7 +693,24 @@ class ListSubscriptionsController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.OK,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
         ],
     )
     def get(
@@ -468,7 +737,24 @@ class SubscribeController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.CREATED,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.NOT_FOUND),
         ],
     )
@@ -492,7 +778,24 @@ class SubscribeController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.NO_CONTENT,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.NOT_FOUND),
         ],
     )
@@ -501,6 +804,28 @@ class SubscribeController(Controller[MsgspecSerializer]):
             actor=RUNTIME.build_auth_actor(self.request),
             command=UnsubscribeCommand(
                 user_id=parsed_path.user_id,
+            ),
+        )
+
+
+@final
+class UnsubscribeFromMailingsController(Controller[MsgspecSerializer]):
+    """Операции: "unsubscribeFromMailings"."""
+
+    @modify(
+        operation_id="unsubscribeFromMailings",
+        tags=["Mailings"],
+        auth=[],
+        security=[],
+        status_code=HTTPStatus.NO_CONTENT,
+        extra_responses=[
+            ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST)
+        ],
+    )
+    def post(self, parsed_body: Body[UnsubscribeIn]) -> None:
+        RUNTIME.resolve(AuthUsersServicePort).unsubscribe_from_mailings(
+            command=UnsubscribeFromMailingsCommand(
+                token=parsed_body.token,
             ),
         )
 
@@ -516,7 +841,24 @@ class CreatePresignedUploadController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.OK,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
         ],
     )
     def post(self, parsed_body: Body[PresignUploadIn]) -> PresignUploadOut:
@@ -541,7 +883,24 @@ class ListRecipesController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.OK,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
         ],
     )
     def get(
@@ -566,7 +925,24 @@ class ListRecipesController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.CREATED,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.FORBIDDEN),
         ],
     )
@@ -599,7 +975,24 @@ class DownloadShoppingCartController(Controller[MsgspecSerializer]):
             )
         },
         extra_responses=[
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED)
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            )
         ],
     )
     def get(self) -> bytes:
@@ -619,7 +1012,24 @@ class GetRecipeController(Controller[MsgspecSerializer]):
         auth=[token_auth_optional],
         status_code=HTTPStatus.OK,
         extra_responses=[
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.NOT_FOUND),
         ],
     )
@@ -638,7 +1048,24 @@ class GetRecipeController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.OK,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.FORBIDDEN),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.NOT_FOUND),
         ],
@@ -667,7 +1094,24 @@ class GetRecipeController(Controller[MsgspecSerializer]):
         auth=[token_auth_required],
         status_code=HTTPStatus.NO_CONTENT,
         extra_responses=[
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.FORBIDDEN),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.NOT_FOUND),
         ],
@@ -692,7 +1136,24 @@ class AddFavoriteController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.CREATED,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.NOT_FOUND),
         ],
     )
@@ -711,7 +1172,24 @@ class AddFavoriteController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.NO_CONTENT,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.NOT_FOUND),
         ],
     )
@@ -757,7 +1235,24 @@ class AddToShoppingCartController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.CREATED,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.NOT_FOUND),
         ],
     )
@@ -776,7 +1271,24 @@ class AddToShoppingCartController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.NO_CONTENT,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
             ResponseSpec(ErrorModel, status_code=HTTPStatus.NOT_FOUND),
         ],
     )
@@ -821,7 +1333,24 @@ class SearchIngredientsController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.CREATED,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
         ],
     )
     def post(self, parsed_body: Body[IngredientCreateIn]) -> IngredientOut:
@@ -855,7 +1384,24 @@ class ListTagsController(Controller[MsgspecSerializer]):
         status_code=HTTPStatus.CREATED,
         extra_responses=[
             ResponseSpec(ErrorModel, status_code=HTTPStatus.BAD_REQUEST),
-            ResponseSpec(ErrorModel, status_code=HTTPStatus.UNAUTHORIZED),
+            ResponseSpec(
+                ErrorModel,
+                status_code=HTTPStatus.UNAUTHORIZED,
+                headers={
+                    "WWW-Authenticate": HeaderSpec(
+                        description=(
+                            'Вызов авторизации по RFC 9110 (challenge "T'
+                            'oken"). Фреймворк\nдобавляет заголовок на к'
+                            "аждый 401 (токена нет, он просрочен или\nчуж"
+                            "ой, в том числе на эндпоинтах с опциональной"
+                            " авторизацией);\nклиенты используют его для "
+                            "старта авторизации.\n"
+                        ),
+                        example="Token",
+                        required=False,
+                    )
+                },
+            ),
         ],
     )
     def post(self, parsed_body: Body[TagCreateIn]) -> TagOut:

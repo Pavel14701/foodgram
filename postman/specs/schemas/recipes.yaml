@@ -23,10 +23,11 @@ TagOut:
 TagCreateIn:
   type: object
   description: |
-    Данные для создания тега (POST /api/tags/ — только для авторизованных).
-    Get-or-create: тег с таким name (case-insensitive) уже есть —
-    возвращается существующий (201). slug генерирует бэкенд: транслит
-    имени; пустой/занятый slug — суффикс uuid4.hex[:8].
+    Данные для создания тега. Запрос POST /api/v1/tags/, только для
+    авторизованных. Get-or-create: если тег с таким name уже есть
+    (сравнение без учёта регистра), возвращается существующий (201).
+    slug генерирует бэкенд: транслит имени; при пустом или занятом
+    slug добавляется суффикс uuid4.hex[:8].
   additionalProperties: false
   required:
   - name
@@ -63,10 +64,10 @@ IngredientOut:
 IngredientCreateIn:
   type: object
   description: |
-    Создание ингредиента. POST /api/ingredients/ (только авторизованные),
-    get-or-create: ингредиент с таким именем (сравнение case-insensitive)
-    уже есть — возвращается существующий (201), иначе создаётся новый
-    (created_by = автор запроса).
+    Создание ингредиента. POST /api/v1/ingredients/ (только
+    авторизованные), get-or-create: если ингредиент с таким именем уже
+    есть (сравнение без учёта регистра), возвращается существующий
+    (201), иначе создаётся новый (created_by равен автору запроса).
   additionalProperties: false
   required:
   - name
@@ -97,7 +98,8 @@ RecipeIngredientInput:
       type: integer
       minimum: 1
       description: |
-        id ИНГРЕДИЕНТА (не recipe_ingredient). Дубликаты id в ingredients → 400.
+        id ингредиента из справочника (не строки recipe_ingredient).
+        Дубликаты id в ingredients дают 400.
       example: 101
     amount:
       type: integer
@@ -107,12 +109,13 @@ RecipeIngredientInput:
       type: string
       pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
       description: |
-        Optional uuid-строка группы ВЗАИМОЗАМЕНЯЕМЫХ альтернатив: строки
-        ingredients с одинаковой group в одном рецепте — «или то, или то».
-        Первая по pk строка группы — основная, остальные отдаются в
-        alternatives. В одной группе должно быть ≥ 2 строки (меньше → 400,
-        ErrorDetail.loc = ["ingredients"]). Строка без group — обычный
-        ингредиент (alternatives: []).
+        Необязательная uuid-строка группы взаимозаменяемых альтернатив:
+        строки ingredients с одинаковой group в одном рецепте означают
+        «или то, или то». Первая по pk строка группы считается основной,
+        остальные попадают в alternatives. В одной группе должно быть
+        не меньше 2 строк (меньше даёт 400 с ErrorDetail.loc =
+        ["ingredients"]). Строка без group - обычный ингредиент
+        (alternatives: []).
       example: 5f0d8f6e-1c2b-4a3d-9e8f-0a1b2c3d4e5f
   examples:
   - id: 101
@@ -132,7 +135,7 @@ RecipeIngredientAlternativeOut:
   properties:
     id:
       type: integer
-      description: id ИНГРЕДИЕНТА (не recipe_ingredient).
+      description: id ингредиента из справочника (не строки recipe_ingredient).
       example: 102
     name:
       type: string
@@ -153,8 +156,9 @@ RecipeIngredientOut:
   type: object
   description: |
     Ингредиент в ответе (с name, measurement_unit и alternatives).
-    alternatives — остальные строки той же группы (взаимозаменяемые
-    «или то, или то»); пустой список для обычного ингредиента.
+    alternatives содержит остальные строки той же группы
+    (взаимозаменяемые альтернативы «или то, или то»); для обычного
+    ингредиента список пустой.
   additionalProperties: false
   required:
   - id
@@ -165,7 +169,7 @@ RecipeIngredientOut:
   properties:
     id:
       type: integer
-      description: id ИНГРЕДИЕНТА (не recipe_ingredient).
+      description: id ингредиента из справочника (не строки recipe_ingredient).
       example: 101
     name:
       type: string
@@ -182,7 +186,7 @@ RecipeIngredientOut:
       items:
         $ref: '#/RecipeIngredientAlternativeOut'
       description: |
-        Остальные строки той же группы (порядок — по pk, основная строка
+        Остальные строки той же группы (порядок по pk, основная строка
         не включается). Пустой список, если у ингредиента нет группы.
       example:
       - id: 102
@@ -202,16 +206,18 @@ RecipeIngredientOut:
 RecipeBlockInput:
   type: object
   description: |
-    Блок контента рецепта в теле запроса (создание/обновление). Payload
-    определяется полем kind:
-    - kind=text → обязателен text (markdown, непустой);
-    - kind=image|video → обязателен upload_key (object_key из POST
-      /api/uploads/presign/, purpose=recipe_attachment);
-    - kind=video_link → обязателен url со схемой https;
-    - kind=gallery → обязателен непустой items (upload_key изображений).
-    Нарушение соответствия kind⇄payload → 400 (ErrorDetail.loc =
-    ["blocks"]); чужой префикс upload_key → 403; объекта нет в storage →
-    400. Порядок массива blocks = порядок блоков (order с 0).
+    Блок контента рецепта в теле запроса (создание/обновление).
+    Обязательные поля определяются значением kind:
+    - kind=text: обязателен text (markdown, непустой);
+    - kind=image и kind=video: обязателен upload_key (object_key из
+      POST /api/v1/uploads/presign/, purpose=recipe_attachment);
+    - kind=video_link: обязателен url со схемой https;
+    - kind=gallery: обязателен непустой items (upload_key изображений);
+      layout задаёт вариант показа (normal, strip, carousel, collage).
+    Несоответствие между kind и остальными полями даёт 400 с
+    ErrorDetail.loc = ["blocks"]; чужой префикс upload_key даёт 403;
+    объекта нет в хранилище, 400. Порядок массива blocks задаёт порядок
+    блоков (order начинается с 0).
   additionalProperties: false
   required:
   - kind
@@ -225,12 +231,34 @@ RecipeBlockInput:
       - video_link
       - gallery
       example: text
+    layout:
+      type: string
+      enum:
+      - normal
+      - wide
+      - float_left
+      - float_right
+      - strip
+      - carousel
+      - collage
+      description: |
+        Вариант показа блока на странице; необязателен, по умолчанию
+        normal. kind=image: normal (обычный), wide (баннер на всю
+        ширину), float_left и float_right (обтекание текстом).
+        kind=gallery: normal (ряд по центру с переносом), strip
+        (горизонтальная лента с прокруткой), carousel (карусель по
+        одному фото), collage (коллаж-сетка). Для остальных kind
+        игнорируется. Значение из чужого набора (например, wide для
+        gallery или carousel для image) даёт 400 с ErrorDetail.loc =
+        ["layout"].
+      example: normal
     text:
       type: string
       minLength: 1
       description: |
         Только для kind=text: markdown-текст блока. Превью рецепта
-        (RecipeOut.text) — конкатенация текстов text-блоков через пустую строку.
+        (RecipeOut.text) собирается из текстов text-блоков, склеенных
+        пустой строкой.
       example: Отварите картофель, морковь и яйца.
     upload_key:
       type: string
@@ -238,17 +266,18 @@ RecipeBlockInput:
       maxLength: 200
       pattern: ^recipes/[1-9][0-9]*/attachments/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|avif|mp4|webm)$
       description: |
-        Только для kind=image|video. object_key из presign
+        Только для kind=image и kind=video. object_key из presign
         (purpose=recipe_attachment), формат
         recipes/{user_id}/attachments/{uuid}.{ext}. Префикс
-        recipes/{user_id}/ проверяется на бэке: чужой → 403.
+        recipes/{user_id}/ проверяется на бэкенде: чужой префикс
+        даёт 403.
       example: recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.mp4
     url:
       type: string
       format: uri
       description: |
         Только для kind=video_link: внешняя ссылка (видео и т.п.), схема
-        https (не-https → 400).
+        https; ссылка с другой схемой даёт 400.
       example: https://www.youtube.com/watch?v=gKQHCU-8Hgw
     items:
       type: array
@@ -260,7 +289,8 @@ RecipeBlockInput:
         pattern: ^recipes/[1-9][0-9]*/attachments/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|avif|mp4|webm)$
       description: |
         Только для kind=gallery: упорядоченный список upload_key
-        изображений галереи (порядок массива = порядок показа, с 0).
+        изображений галереи (порядок массива задаёт порядок показа,
+        начиная с 0).
       example:
       - recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
       - recipes/42/attachments/2b3c4d5e-6f70-4a1b-8c9d-2e3f4a5b6c7d.webp
@@ -269,11 +299,13 @@ RecipeBlockInput:
     text: Отварите картофель, морковь и яйца.
   - kind: image
     upload_key: recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
+    layout: wide
   - kind: video
     upload_key: recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.mp4
   - kind: video_link
     url: https://www.youtube.com/watch?v=gKQHCU-8Hgw
   - kind: gallery
+    layout: collage
     items:
     - recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
     - recipes/42/attachments/2b3c4d5e-6f70-4a1b-8c9d-2e3f4a5b6c7d.webp
@@ -297,7 +329,7 @@ RecipeGalleryItemOut:
     order:
       type: integer
       minimum: 0
-      description: Порядок показа внутри блока (как в items запроса, с 0).
+      description: Порядок показа внутри блока (соответствует items запроса, начиная с 0).
       example: 0
   examples:
   - id: 11
@@ -306,12 +338,13 @@ RecipeGalleryItemOut:
 RecipeBlockOut:
   type: object
   description: |
-    Блок контента рецепта в ответе. Отдаётся ТОЛЬКО в детальном просмотре
-    (GET /api/recipes/{recipe_id}/) и в ответах создания/обновления/
-    favorite/shopping_cart; в списке рецептов блоки НЕ отдаются.
-    Payload зависит от kind: text → text; image|video|video_link → url
-    (для image|video — публичный URL объекта в storage, для video_link —
-    сама ссылка); gallery → items (изображения блока).
+    Блок контента рецепта в ответе. Отдаётся только в детальном просмотре
+    (GET /api/v1/recipes/{recipe_id}/) и в ответах создания, обновления,
+    добавления в избранное и корзину; в списке рецептов блоков нет.
+    Поля зависят от kind: у text приходит text; у image, video и
+    video_link приходит url (для image и video это публичный URL объекта
+    в хранилище, для video_link сама ссылка); у gallery приходят items
+    (изображения блока) и layout (вариант показа галереи).
   additionalProperties: false
   required:
   - id
@@ -333,11 +366,30 @@ RecipeBlockOut:
     order:
       type: integer
       minimum: 0
-      description: Порядок блока (как в массиве blocks запроса, с 0).
+      description: Порядок блока (соответствует массиву blocks запроса, начиная с 0).
       example: 0
+    layout:
+      type: string
+      enum:
+      - normal
+      - wide
+      - float_left
+      - float_right
+      - strip
+      - carousel
+      - collage
+      description: |
+        Вариант показа блока на странице; необязателен, по умолчанию
+        normal. kind=image: normal (обычный), wide (баннер на всю
+        ширину), float_left и float_right (обтекание текстом).
+        kind=gallery: normal (ряд по центру с переносом), strip
+        (горизонтальная лента с прокруткой), carousel (карусель по
+        одному фото), collage (коллаж-сетка). У блоков kind=text,
+        kind=video и kind=video_link ключ отсутствует.
+      example: normal
     text:
       type: string
-      description: Только для kind=text — markdown-текст блока.
+      description: Только для kind=text, markdown-текст блока.
       example: Отварите картофель, морковь и яйца.
     url:
       type: string
@@ -348,7 +400,7 @@ RecipeBlockOut:
       type: array
       items:
         $ref: '#/RecipeGalleryItemOut'
-      description: Только для kind=gallery — изображения галереи (order, id).
+      description: Только для kind=gallery, изображения галереи (id, url, order).
       example:
       - id: 11
         url: https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
@@ -361,6 +413,7 @@ RecipeBlockOut:
   - id: 3
     kind: image
     order: 1
+    layout: normal
     url: https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
   - id: 4
     kind: video_link
@@ -369,6 +422,7 @@ RecipeBlockOut:
   - id: 5
     kind: gallery
     order: 3
+    layout: collage
     items:
     - id: 11
       url: https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
@@ -377,10 +431,10 @@ RecipeShortOut:
   type: object
   additionalProperties: false
   description: |
-    Компактная форма рецепта для списков (подписки, recipes_limit).
-    НЕ содержит is_favorited/is_in_shopping_cart и не содержит ingredients/text.
+    Компактная форма рецепта для списков (подписки, срез recipes_limit).
+    Не содержит is_favorited, is_in_shopping_cart, ingredients и text.
     Для отображения состояния карточки фронт делает отдельный запрос к
-    GET /api/recipes/{recipe_id}/.
+    GET /api/v1/recipes/{recipe_id}/.
   required:
   - id
   - name
@@ -409,11 +463,11 @@ RecipeShortOut:
 RecipeOut:
   type: object
   description: |
-    Полное представление рецепта. Детальный просмотр и ответы
-    создания/обновления/favorite/shopping_cart; содержит blocks (блоки
-    контента), в списке рецептов отдаётся RecipeListOut — без них.
-    text — денормализованное превью: конкатенация текстов text-блоков
-    через пустую строку.
+    Полное представление рецепта. Возвращается в детальном просмотре и в
+    ответах создания, обновления, добавления в избранное и корзину;
+    содержит blocks (блоки контента). В списке рецептов отдаётся
+    RecipeListOut, без блоков. text - денормализованное превью: бэкенд
+    склеивает тексты text-блоков пустой строкой.
   additionalProperties: false
   required:
   - id
@@ -440,7 +494,7 @@ RecipeOut:
       example: https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
     text:
       type: string
-      description: Денормализованное превью (тексты text-блоков через пустую строку).
+      description: Денормализованное превью из текстов text-блоков, склеенных пустой строкой.
       example: Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.
     cooking_time:
       type: integer
@@ -483,8 +537,9 @@ RecipeOut:
       items:
         $ref: '#/RecipeBlockOut'
       description: |
-        Упорядоченные блоки контента (текст/фото/видео-файл/видео-ссылка/
-        галерея); в списке не отдаются. Порядок = order (с 0).
+        Упорядоченные блоки контента (текст, фото, видеофайл,
+        видео-ссылка, галерея); в списке рецептов не отдаются.
+        Порядок задаёт order (начиная с 0).
       example:
       - id: 1
         kind: text
@@ -497,12 +552,14 @@ RecipeOut:
     is_favorited:
       type: boolean
       description: |
-        В ответе addFavorite всегда true (только что добавили).
+        В ответе addFavorite всегда true: рецепт только что добавили
+        в избранное.
       example: false
     is_in_shopping_cart:
       type: boolean
       description: |
-        В ответе addToShoppingCart всегда true (только что добавили).
+        В ответе addToShoppingCart всегда true: рецепт только что
+        добавили в корзину.
       example: false
   examples:
   - id: 7
@@ -544,9 +601,9 @@ RecipeOut:
 RecipeListOut:
   type: object
   description: |
-    Рецепт в списке (listRecipes). То же, что RecipeOut, но БЕЗ
-    blocks — блоки контента отдаются только в детальном просмотре
-    (GET /api/recipes/{recipe_id}/). text — денормализованное превью.
+    Рецепт в списке (listRecipes). То же, что RecipeOut, но без blocks:
+    блоки контента отдаются только в детальном просмотре
+    (GET /api/v1/recipes/{recipe_id}/). text - денормализованное превью.
   additionalProperties: false
   required:
   - id
@@ -652,11 +709,14 @@ RecipeCreateIn:
       type: string
       minLength: 1
       maxLength: 100
-      pattern: ^recipes/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif)$
+      pattern: ^recipes/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif|avif)$
       description: |
-        object_key из POST /api/uploads/presign/ (purpose=recipe_image).
-        Префикс recipes/{user_id}/ проверяется на бэке: чужой префикс → 403.
-        HeadObject: нет объекта → 400, ErrorDetail.loc = ["image_key"].
+        object_key из POST /api/v1/uploads/presign/ (purpose=recipe_image).
+        Префикс recipes/{user_id}/ проверяется на бэкенде: чужой префикс
+        даёт 403. Если объекта в хранилище нет, даёт 400 с
+        ErrorDetail.loc = ["image_key"].
+        После привязки ключа бэкенд асинхронно конвертирует обложку в
+        AVIF: URL может сменить расширение на .avif через несколько секунд.
       example: recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg
     tags:
       type: array
@@ -667,8 +727,9 @@ RecipeCreateIn:
         minLength: 1
         pattern: ^[a-z0-9-]+$
       description: |
-        Список slug'ов тегов. uniqueItems — документация; msgspec не умеет
-        констрейнт, проверку дубликатов делает сервис.
+        Список slug'ов тегов. uniqueItems описан для документации:
+        msgspec не поддерживает такой констрейнт, проверку дубликатов
+        выполняет сервис.
       example:
       - lunch
       - dinner
@@ -682,10 +743,10 @@ RecipeCreateIn:
       items:
         $ref: '#/RecipeIngredientInput'
       description: |
-        Дубликаты id в ingredients → 400 (уникальность пары
-        (recipe, ingredient) в модели). Проверяется на бэке. Строки с
-        одинаковой group — взаимозаменяемые альтернативы (≥ 2 строки в
-        группе, иначе 400).
+        Дубликаты id в ingredients дают 400 (в модели уникальна пара
+        (recipe, ingredient), проверка на бэкенде). Строки с одинаковой
+        group образуют взаимозаменяемые альтернативы (в группе не меньше
+        2 строк, иначе 400).
       example:
       - id: 101
         amount: 4
@@ -699,11 +760,12 @@ RecipeCreateIn:
       items:
         $ref: '#/RecipeBlockInput'
       description: |
-        Контент рецепта: упорядоченные блоки (минимум 1 — иначе 400).
-        Порядок массива = порядок блоков (order с 0). Текста text у
-        payload'а больше нет: текст живёт только в text-блоках, а
-        RecipeOut.text — денормализованное превью (конкатенация текстов
-        text-блоков через пустую строку), собираемое бэком автоматически.
+        Контент рецепта: упорядоченные блоки, минимум 1 (иначе 400).
+        Порядок массива задаёт порядок блоков (order начинается с 0).
+        Отдельного поля text в запросе нет: текст живёт только в
+        text-блоках, а RecipeOut.text - денормализованное превью
+        (тексты text-блоков, склеенные пустой строкой), бэкенд собирает
+        его автоматически.
       example:
       - kind: text
         text: Отварите картофель, морковь и яйца.
@@ -730,9 +792,10 @@ RecipeUpdateIn:
   type: object
   additionalProperties: false
   description: |
-    PATCH: только переданные поля. null-значения запрещены (nullable не
-    указан) — чтобы «очистить» поле, просто не включайте его в JSON.
-    Пустой `{}` — no-op, возвращает текущий рецепт.
+    PATCH меняет только переданные поля. Значения null запрещены
+    (nullable не указан): чтобы очистить поле, просто не включайте его
+    в JSON. Пустой объект {} ничего не меняет и возвращает текущий
+    рецепт.
   properties:
     name:
       type: string
@@ -743,8 +806,11 @@ RecipeUpdateIn:
       type: string
       minLength: 1
       maxLength: 100
-      pattern: ^recipes/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif)$
-      description: Optional. Если не передан — картинка не меняется.
+      pattern: ^recipes/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif|avif)$
+      description: |
+        Необязательное поле. Если не передано, картинка не меняется.
+        Новая обложка конвертируется в AVIF асинхронно: URL может
+        сменить расширение на .avif через несколько секунд.
       example: recipes/42/3d4e5f6a-7b8c-4d9e-af01-4b5c6d7e8f9a.jpg
     tags:
       type: array
@@ -765,7 +831,7 @@ RecipeUpdateIn:
       minItems: 1
       items:
         $ref: '#/RecipeIngredientInput'
-      description: Дубликаты id в ingredients → 400.
+      description: Дубликаты id в ingredients дают 400.
       example:
       - id: 101
         amount: 4
@@ -779,9 +845,9 @@ RecipeUpdateIn:
       items:
         $ref: '#/RecipeBlockInput'
       description: |
-        Optional. Если не передан — блоки не меняются. Если передан —
-        список блоков заменяется ЦЕЛИКОМ (старые блоки и строки галерей
-        удаляются); превью text пересчитывается.
+        Необязательное поле. Если не передано, блоки не меняются.
+        Если передано, список блоков заменяется целиком (старые блоки и
+        строки галерей удаляются); превью text пересчитывается.
       example:
       - kind: text
         text: Новый текст рецепта.

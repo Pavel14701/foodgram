@@ -1,0 +1,32 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/me/'
+  method: PATCH
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "mailouts_enabled": false
+      }
+response:
+  statusCode: 400
+  statusText: Bad Request
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "size_bytes exceeds the per-purpose limit",
+            "type": "value_error",
+            "loc": [
+              "size_bytes"
+            ]
+          }
+        ]
+      }
+order: 2000

@@ -1,20 +1,22 @@
 $kind: http-request
-description: Не в избранном → 400.
-url: "{{baseUrl}}/api/v1/recipes/:recipe_id/favorite/"
+description: Удаляет рецепт из избранного. Если рецепта там не было, даёт 400.
+url: '{{baseUrl}}/api/v1/recipes/{{recipeId}}/favorite/'
 method: DELETE
 headers:
   Accept: application/json
-pathVariables:
-  - key: recipe_id
-    value: "1921"
-    disabled: false
-    description: "(Required) "
 auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Удалить из избранного: статус 204", function () {
+          pm.expect([204]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Удалить из избранного.resources/examples
-order: 8000
+order: 6000

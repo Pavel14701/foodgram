@@ -1,0 +1,36 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/recipes/{{recipeId}}/'
+  method: PATCH
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "name": "Оливье классический по-домашнему",
+        "cooking_time": 45,
+        "tags": [
+          "lunch"
+        ]
+      }
+response:
+  statusCode: 422
+  statusText: Unprocessable Entity
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "Ответ контроллера не совпал со схемой ResponseSpec.",
+            "type": "response_validation_error",
+            "loc": [
+              "is_favorited"
+            ]
+          }
+        ]
+      }
+order: 6000

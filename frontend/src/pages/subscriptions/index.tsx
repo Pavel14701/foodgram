@@ -5,6 +5,7 @@ import {
 } from "@tanstack/react-query";
 import { useState } from "react";
 import type { ReactElement } from "react";
+import { useSearchParams } from "react-router";
 import { api } from "../../api";
 import {
   Container,
@@ -17,6 +18,7 @@ import {
 import { getErrorMessage } from "../../configs/errors";
 import { queryKeys, STALE } from "../../di/query-cache";
 import { queryClient } from "../../di/QueryProvider";
+import { readPageParam, writePageParam } from "../../utils/page-param";
 import styles from "../pages.module.scss";
 
 export interface SubscriptionsProps {
@@ -24,8 +26,22 @@ export interface SubscriptionsProps {
 }
 
 export function Subscriptions(): ReactElement {
-  const [subscriptionsPage, setSubscriptionsPage] = useState(1);
+  // Страница подписок живёт в URL: переживает refresh и "назад".
+  const [searchParams, setSearchParams] = useSearchParams();
+  const subscriptionsPage = readPageParam(searchParams);
   const [mutationError, setMutationError] = useState("");
+
+  const handlePageChange = (nextPage: number): void => {
+    if (nextPage === subscriptionsPage) {
+      return;
+    }
+    // Обычная запись (push): "назад" вернёт к прежней странице списка.
+    const next = new URLSearchParams(searchParams);
+    writePageParam(next, nextPage);
+    setSearchParams(next);
+    // Скролл: только на явный клик пользователя, не на монтирование.
+    window.scrollTo(0, 0);
+  };
 
   const subscriptionsQuery = useQuery({
     queryKey: queryKeys.subscriptions(subscriptionsPage),
@@ -87,7 +103,7 @@ export function Subscriptions(): ReactElement {
           count={subscriptionsCount}
           limit={6}
           page={subscriptionsPage}
-          onPageChange={setSubscriptionsPage}
+          onPageChange={handlePageChange}
         />
       </Container>
     </Main>

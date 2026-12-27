@@ -1,0 +1,14 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/{{userId}}/subscribe/'
+  method: DELETE
+  headers:
+    Accept: application/json
+response:
+  statusCode: 204
+  statusText: No Content
+  headers: {}
+  body:
+    type: text
+    content: ''
+order: 1000

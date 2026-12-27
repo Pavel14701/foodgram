@@ -1,0 +1,27 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/ingredients/'
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "name": "Капуста белокочанная",
+        "measurement_unit": "кг"
+      }
+response:
+  statusCode: 201
+  statusText: Created
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 104,
+        "name": "Капуста белокочанная",
+        "measurement_unit": "кг"
+      }
+order: 1000

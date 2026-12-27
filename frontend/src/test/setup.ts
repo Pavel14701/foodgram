@@ -9,7 +9,7 @@ import "@testing-library/jest-dom/vitest";
 // не тот экземпляр expect, поэтому матчеры добавляем вручную.
 expect.extend(jestDomMatchers);
 
-// Автоочистка RTL включается только при vitest globals — у нас явные импорты.
+// Автоочистка RTL включается только при vitest globals: у нас явные импорты.
 afterEach(() => {
   cleanup();
 });
@@ -61,5 +61,21 @@ if (typeof docWithHit.elementFromPoint !== "function") {
 if (typeof Element.prototype.scrollIntoView !== "function") {
   Element.prototype.scrollIntoView = function scrollIntoView(): void {
     // no-op: геометрии в jsdom нет
+  };
+}
+
+// ResizeObserver (показ тултипа react-tooltip через floating-ui autoUpdate -
+// клик по кнопке "в избранное") в jsdom нет; колбэк в тестах не нужен: no-op.
+if (typeof globalThis.ResizeObserver !== "function") {
+  globalThis.ResizeObserver = class ResizeObserverStub {
+    observe(): void {
+      // no-op: наблюдение за размером в тестах не используется
+    }
+    unobserve(): void {
+      // no-op
+    }
+    disconnect(): void {
+      // no-op
+    }
   };
 }

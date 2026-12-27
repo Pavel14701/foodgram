@@ -1,11 +1,11 @@
 name: mutation-nightly
 
-# Ночной mutation-прогон mutmut (см. [mutmut] в backend/setup.cfg —
+# Ночной mutation-прогон mutmut (см. [mutmut] в backend/setup.cfg -
 # mutmut 3.x читает конфиг только из pyproject.toml или setup.cfg,
 # а pyproject занят другими разделами). Мутируется доменная логика
 # (logic.py приложений: src/{foodgram,recipes,cart}) и codegen-wiring
 # (tools/codegen/src/dmr_codegen/dmr/{wiring,operations}.py,
-# universal/pymap.py); тест-раннер — pytest.
+# universal/pymap.py); тест-раннер - pytest.
 #
 # Non-blocking: провал (выжившие мутанты) не падает джобой и ничего
 # не выгружает. Результаты смотрят вручную (workflow_dispatch) по
@@ -22,7 +22,7 @@ permissions:
 jobs:
   mutmut:
     runs-on: ubuntu-latest
-    # Ночной прогон не блокирует CI: выжившие мутанты — сигнал для
+    # Ночной прогон не блокирует CI: выжившие мутанты - сигнал для
     # усиления тестов, а не красный ворот (TODO: переключить в
     # блокирующий режим после стабилизации показателя).
     continue-on-error: true

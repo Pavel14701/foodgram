@@ -4,17 +4,20 @@
     - Recipes
     summary: Список рецептов
     description: |
-      tags: AND между slug'ами. author + tags — AND.
-      Несуществующий author / slug → 200 {page: {number: 1, object_list: []}}.
-      is_favorited=1 / is_in_shopping_cart=1 без Authorization →
-      200 {page: {number: 1, object_list: []}}.
-      Невалидный токен → 401 (на любом запросе, не только с фильтрами).
-      Без токена → 200, is_favorited/is_in_shopping_cart = false.
+      Пагинированный список рецептов. Фильтры соединяются по AND:
+      несколько slug'ов в tags дают условие «есть все эти теги»,
+      author и tags работают вместе.
+      Несуществующий author или slug и фильтры is_favorited=1 /
+      is_in_shopping_cart=1 без Authorization дают не ошибку, а пустую
+      страницу: 200 {page: {number: 1, object_list: []}}. Невалидный
+      токен даёт 401 на любом запросе этого эндпоинта, не только с
+      фильтрами. Без токена ответ 200, is_favorited и
+      is_in_shopping_cart равны false.
 
-      Элементы списка — RecipeListOut: как RecipeOut, но БЕЗ blocks
-      (блоки контента отдаются только в детальном просмотре). text —
-      денормализованное превью. Ingredients в списке отдаются с
-      alternatives.
+      Элементы списка имеют тип RecipeListOut: как RecipeOut, но без
+      blocks (блоки контента отдаются только в детальном просмотре).
+      text - денормализованное превью. Ингредиенты в списке приходят
+      с alternatives.
     operationId: listRecipes
     security:
     - {}
@@ -25,7 +28,7 @@
     - name: is_favorited
       in: query
       required: false
-      description: 1 — только избранные viewer'а; 0 — без фильтра.
+      description: 1 показывает только избранные рецепты текущего пользователя, 0 отключает фильтр.
       schema:
         type: integer
         enum:
@@ -36,7 +39,7 @@
     - name: is_in_shopping_cart
       in: query
       required: false
-      description: 1 — только в корзине viewer'а; 0 — без фильтра.
+      description: 1 показывает только рецепты из корзины текущего пользователя, 0 отключает фильтр.
       schema:
         type: integer
         enum:
@@ -55,7 +58,7 @@
     - name: tags
       in: query
       required: false
-      description: slug'и тегов; AND между slug'ами.
+      description: Список slug'ов тегов; рецепт должен иметь все перечисленные теги.
       style: form
       explode: true
       schema:
@@ -136,24 +139,30 @@
     - Recipes
     summary: Создать рецепт
     description: |
-      image_key — из POST /api/uploads/presign/ (purpose=recipe_image). Бэкенд
-      проверяет префикс recipes/{user_id}/ (чужой → 403) и делает HeadObject
-      (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
+      Создаёт рецепт. image_key берётся из POST /api/v1/uploads/presign/
+      (purpose=recipe_image). Бэкенд проверяет, что префикс
+      recipes/{user_id}/ принадлежит текущему пользователю (чужой
+      префикс даёт 403), и проверяет наличие объекта в хранилище
+      (нет объекта, 400 с ErrorDetail.loc = ["image_key"]).
 
-      ingredients: строки с одинаковой group (uuid-строка) — взаимозаменяемые
-      альтернативы («или то, или то»); в одной группе ≥ 2 строки (иначе 400),
-      строка без group — обычный ингредиент. В ответе у основной строки
-      группы alternatives = остальные строки той же группы.
+      ingredients: строки с одинаковой group (uuid-строка) образуют
+      группу взаимозаменяемых альтернатив («или то, или то»); в одной
+      группе должно быть не меньше 2 строк (иначе 400), строка без
+      group - обычный ингредиент. В ответе у основной строки группы
+      alternatives содержит остальные строки той же группы.
 
-      blocks: обязательны, минимум 1. {kind: text, text} | {kind: image|video,
-      upload_key} (object_key из presign, purpose=recipe_attachment; чужой
-      префикс → 403, нет объекта → 400) | {kind: video_link, url} (схема
-      https) | {kind: gallery, items: [upload_key, ...]}. Нарушение
-      kind⇄payload → 400, ErrorDetail.loc = ["blocks"]. Порядок массива =
-      порядок блоков (order с 0); RecipeOut.text — превью из text-блоков.
+      blocks: обязательны, минимум 1. Возможные элементы:
+      {kind: text, text}; {kind: image или video, upload_key}
+      (object_key из presign с purpose=recipe_attachment; чужой префикс
+      даёт 403, нет объекта даёт 400); {kind: video_link, url} (схема
+      https); {kind: gallery, items: [upload_key, ...]}. Несоответствие
+      между kind и остальными полями даёт 400 с ErrorDetail.loc =
+      ["blocks"]. Порядок в массиве задаёт порядок блоков (order с 0);
+      RecipeOut.text собирается из текстов text-блоков.
 
-      В ответе is_favorited=false, is_in_shopping_cart=false (никто не мог
-      добавить только что созданный рецепт), blocks — созданные блоки.
+      В ответе is_favorited=false и is_in_shopping_cart=false: никто не
+      мог добавить только что созданный рецепт; blocks содержит
+      созданные блоки.
     operationId: createRecipe
     security:
     - tokenAuth: []
@@ -248,15 +257,22 @@
     - Recipes
     summary: Скачать список покупок (PDF)
     description: |
-      application/pdf; Content-Disposition: attachment; filename="shopping-list.pdf".
+      Отдаёт список покупок как PDF: application/pdf, заголовок
+      Content-Disposition: attachment; filename="shopping-list.pdf".
       Одинаковые ингредиенты из разных рецептов суммируются.
-      Пустой список → 200 с валидным пустым PDF-документом (или сообщением «Список покупок пуст»).
+      Листы 1..k занимают ингредиенты («Список покупок»); дальше с нового
+      листа идёт раздел «Рецепты»: по одному горизонтальному блоку на
+      рецепт, слева название, автор и кликабельная ссылка на страницу
+      рецепта ({BASE_URL}/recipes/{id}/), справа QR-код с той же ссылкой.
+      Шапка с логотипом и футер с нумерацией повторяются на каждом листе.
+      Пустой список даёт 200 с валидным пустым PDF-документом (или
+      сообщением «Список покупок пуст»).
     operationId: downloadShoppingCart
     security:
     - tokenAuth: []
     responses:
       '200':
-        description: PDF-файл со списком покупок
+        description: PDF-файл с листами «Список покупок» и отдельным листом «Рецепты» с QR-кодами
         headers:
           Content-Disposition:
             schema:
@@ -276,9 +292,9 @@
     - Recipes
     summary: Рецепт по id
     description: |
-      Полный рецепт (в отличие от списка — с blocks). Флаги
-      is_favorited и is_in_shopping_cart зависят от viewer'а при валидном
-      токене; для анонима оба — false.
+      Полный рецепт, в отличие от элемента списка, с blocks. Флаги
+      is_favorited и is_in_shopping_cart вычисляются для владельца
+      валидного токена; для анонима оба false.
     operationId: getRecipe
     parameters:
     - $ref: ../parameters.yaml#/RecipeId
@@ -353,22 +369,24 @@
     - Recipes
     summary: Обновить рецепт
     description: |
-      image_key — optional. Если не передан — картинка не меняется.
-      Если передан: проверка префикса recipes/{user_id}/ (чужой → 403) + HeadObject
-      (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
+      Обновляет рецепт. image_key необязателен: если не передан,
+      картинка не меняется. Если передан, бэкенд проверяет префикс
+      recipes/{user_id}/ (чужой даёт 403) и наличие объекта в хранилище
+      (нет объекта, 400 с ErrorDetail.loc = ["image_key"]).
 
-      blocks — optional. Если не передан — блоки не меняются; если
-      передан — список заменяется ЦЕЛИКОМ (старые блоки и строки галерей
-      удаляются), превью text пересчитывается.
-      Условия по kind — как в POST /api/recipes/.
+      blocks необязателен. Если не передан, блоки не меняются; если
+      передан, список заменяется целиком (старые блоки и строки галерей
+      удаляются), превью text пересчитывается. Условия по kind те же,
+      что в POST /api/v1/recipes/.
 
-      ingredients — group как в POST /api/recipes/ (взаимозаменяемые
-      альтернативы, ≥ 2 строки в группе).
+      ingredients: group работает как в POST /api/v1/recipes/
+      (взаимозаменяемые альтернативы, не меньше 2 строк в группе).
 
-      null-значения в полях запрещены (nullable не указан) — чтобы «очистить»
-      поле, просто не включайте его в JSON. Сбросить tags / ingredients / blocks
-      в пустой массив через PATCH нельзя (minItems: 1); для этого пересоздайте
-      рецепт. Пустой PATCH `{}` — no-op, возвращает текущий рецепт.
+      Значения null в полях запрещены (nullable не указан): чтобы
+      очистить поле, просто не включайте его в JSON. Сбросить tags,
+      ingredients или blocks в пустой массив через PATCH нельзя
+      (minItems: 1); для этого пересоздайте рецепт. Пустой PATCH {}
+      ничего не меняет и возвращает текущий рецепт.
     operationId: updateRecipe
     security:
     - tokenAuth: []
@@ -452,10 +470,11 @@
     - Recipes
     summary: Удалить рецепт
     description: |
-      Удаляет рецепт; объект в storage удаляется после коммита транзакции.
-      Блоки контента (строки RecipeBlock и их строки галерей) удаляются
-      каскадом вместе с рецептом; сами объекты storage не чистятся.
-      Только автор → иначе 403.
+      Удаляет рецепт; объект обложки в хранилище удаляется после коммита
+      транзакции. Блоки контента (строки RecipeBlock и их строки
+      галерей) удаляются каскадом вместе с рецептом; сами объекты
+      хранилища для блоков не чистятся. Удалить может только автор,
+      иначе 403.
     operationId: deleteRecipe
     security:
     - tokenAuth: []
@@ -476,8 +495,9 @@
     - Recipes
     summary: Добавить в избранное
     description: |
-      Помечает рецепт избранным для viewer'а. Повторный вызов — 400.
-      В ответе is_favorited=true — карточка обновляется без повторного GET.
+      Добавляет рецепт в избранное текущего пользователя. Повторный
+      вызов даёт 400. В ответе is_favorited=true: карточку можно
+      обновить без повторного GET.
     operationId: addFavorite
     security:
     - tokenAuth: []
@@ -543,7 +563,7 @@
     - Recipes
     summary: Удалить из избранного
     description: |
-      Снимает рецепт с избранного. Если рецепт не в избранном — 400.
+      Удаляет рецепт из избранного. Если рецепта там не было, даёт 400.
     operationId: removeFavorite
     security:
     - tokenAuth: []
@@ -565,8 +585,8 @@
     summary: Каноническая ссылка
     description: |
       Возвращает абсолютный URL канонической страницы рецепта:
-      {BASE_URL}/recipes/{recipe_id}/. Не bit.ly-шорт-линк. Открывается без
-      авторизации. Публичный эндпоинт (security: []).
+      {BASE_URL}/recipes/{recipe_id}/. Ссылка не сокращается, страница
+      открывается без авторизации. Публичный эндпоинт (security: []).
     operationId: getRecipeLink
     security: []
     parameters:
@@ -590,8 +610,9 @@
     - Recipes
     summary: Добавить в корзину
     description: |
-      Кладёт рецепт в список покупок. Повторный вызов — 400.
-      В ответе is_in_shopping_cart=true — карточка обновляется без повторного GET.
+      Добавляет рецепт в корзину покупок. Повторный вызов даёт 400.
+      В ответе is_in_shopping_cart=true: карточку можно обновить без
+      повторного GET.
     operationId: addToShoppingCart
     security:
     - tokenAuth: []
@@ -657,7 +678,8 @@
     - Recipes
     summary: Удалить из корзины
     description: |
-      Убирает рецепт из списка покупок. Если рецепта там нет — 400.
+      Убирает рецепт из корзины покупок. Если рецепта там не было,
+      даёт 400.
     operationId: removeFromShoppingCart
     security:
     - tokenAuth: []

@@ -13,8 +13,16 @@ vi.mock("../client", () => ({
   request: (...args: unknown[]) => requestMock(...args),
 }));
 
-const { changePassword, login, logout, register, resetPassword } =
-  await import("./auth");
+const {
+  changePassword,
+  confirmEmail,
+  login,
+  logout,
+  register,
+  resendEmailConfirm,
+  resetPassword,
+  resetPasswordConfirm,
+} = await import("./auth");
 
 describe("auth adapter", () => {
   beforeEach(() => {
@@ -42,7 +50,7 @@ describe("auth adapter", () => {
     expect(clearTokenMock).toHaveBeenCalledTimes(1);
   });
 
-  it("register — POST /api/users/ без авторизации", async () => {
+  it("register: POST /api/users/ без авторизации", async () => {
     requestMock.mockResolvedValue({ id: 1 });
     await register({
       email: "me@example.com",
@@ -60,7 +68,7 @@ describe("auth adapter", () => {
     expect(options.auth).toBe(false);
   });
 
-  it("resetPassword — публичный эндпоинт", async () => {
+  it("resetPassword: публичный эндпоинт", async () => {
     requestMock.mockResolvedValue(undefined);
     await resetPassword({ email: "me@example.com" });
     const [path, options] = requestMock.mock.calls[0] as [
@@ -81,5 +89,48 @@ describe("auth adapter", () => {
     expect(path).toBe("/api/v1/users/set_password/");
     expect(options.method).toBe("POST");
     expect(options.auth).toBeUndefined();
+  });
+
+  it("confirmEmail: публичный POST с токеном из письма", async () => {
+    requestMock.mockResolvedValue(undefined);
+    await confirmEmail({ token: "abc" });
+    const [path, options] = requestMock.mock.calls[0] as [
+      string,
+      { method: string; body: { token: string }; auth: boolean },
+    ];
+    expect(path).toBe("/api/v1/users/confirm_email/");
+    expect(options.method).toBe("POST");
+    expect(options.body.token).toBe("abc");
+    expect(options.auth).toBe(false);
+  });
+
+  it("resendEmailConfirm: публичный POST с email", async () => {
+    requestMock.mockResolvedValue(undefined);
+    await resendEmailConfirm({ email: "me@example.com" });
+    const [path, options] = requestMock.mock.calls[0] as [
+      string,
+      { method: string; body: { email: string }; auth: boolean },
+    ];
+    expect(path).toBe("/api/v1/users/resend_email_confirm/");
+    expect(options.method).toBe("POST");
+    expect(options.body.email).toBe("me@example.com");
+    expect(options.auth).toBe(false);
+  });
+
+  it("resetPasswordConfirm: публичный POST с токеном и новым паролем", async () => {
+    requestMock.mockResolvedValue(undefined);
+    await resetPasswordConfirm({ token: "abc", new_password: "parol_5678" });
+    const [path, options] = requestMock.mock.calls[0] as [
+      string,
+      {
+        method: string;
+        body: { token: string; new_password: string };
+        auth: boolean;
+      },
+    ];
+    expect(path).toBe("/api/v1/users/reset_password/confirm/");
+    expect(options.method).toBe("POST");
+    expect(options.body).toEqual({ token: "abc", new_password: "parol_5678" });
+    expect(options.auth).toBe(false);
   });
 });

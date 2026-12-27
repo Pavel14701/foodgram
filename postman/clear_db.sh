@@ -97,16 +97,57 @@ TEST_USERNAMES = (
     "TooLongLastName",
     "InvalidU$ername",
     "EmailInUse",
+    # Пользователи, которые создаёт автопрогон Postman-коллекции
+    # (postman/collections/foodgram): вход выполняется от postman-runner,
+    # запрос "Регистрация" создаёт postman-user.
+    "postman-runner",
+    "postman-user",
+)
+
+# Данные, которые автопрогон коллекции оставляет помимо пользователей:
+# ингредиенты, созданные его запросами (created_by), и тег из запроса
+# "Создать тег" (get-or-create; у тега ссылки на автора нет).
+POSTMAN_INGREDIENT_NAMES = (
+    "Капуста белокочанная",
+)
+POSTMAN_TAG_NAMES = (
+    "Завтраки на скорую руку",
 )
 
 User = get_user_model()
+
+try:
+    from recipes.models import Ingredient, Tag
+
+    extra_ingredients = Ingredient.objects.filter(
+        created_by__username__in=TEST_USERNAMES
+    )
+    extra_tags = Tag.objects.filter(name__in=POSTMAN_TAG_NAMES)
+except Exception:
+    # Приложения recipes может не быть в тестовом окружении clear_db.
+    extra_ingredients = Ingredient = None
+    extra_tags = Tag = None
+
 qs = User.objects.filter(username__in=TEST_USERNAMES)
 
 if os.environ.get("DRY_RUN") == "1":
     print(f"DRY-RUN: найдено пользователей к удалению: {qs.count()}")
     for name in qs.values_list("username", flat=True):
         print(f"  - {name}")
+    if extra_ingredients is not None:
+        print(f"DRY-RUN: ингредиентов коллекции: {extra_ingredients.count()}")
+        print(f"DRY-RUN: тегов коллекции: {extra_tags.count()}")
 else:
+    # Ингредиенты удаляем до пользователей: их created_by обнуляется
+    # (SET_NULL), и после удаления пользователей их уже не найти.
+    if extra_ingredients is not None:
+        ing_deleted, _ = extra_ingredients.delete()
+        tag_deleted, _ = extra_tags.delete()
+        if ing_deleted or tag_deleted:
+            print(
+                f"Удалены артефакты коллекции: ингредиентов {ing_deleted},"
+                f" тегов {tag_deleted}."
+            )
     # delete() возвращает число строк включая каскады (рецепты, теги,
     # подписки, корзина и т.п.) — цифры с count() несопоставимы.
     deleted_rows, _ = qs.delete()

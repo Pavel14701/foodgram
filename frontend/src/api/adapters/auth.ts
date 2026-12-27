@@ -56,3 +56,33 @@ export async function resetPassword(
     auth: false,
   });
 }
+
+export async function resetPasswordConfirm(
+  body: Schemas["ResetPasswordConfirmIn"],
+): Promise<void> {
+  return request<undefined>("/api/v1/users/reset_password/confirm/", {
+    method: "POST",
+    body,
+    auth: false,
+  });
+}
+
+export async function confirmEmail(
+  body: Schemas["EmailConfirmIn"],
+): Promise<void> {
+  return request<undefined>("/api/v1/users/confirm_email/", {
+    method: "POST",
+    body,
+    auth: false,
+  });
+}
+
+export async function resendEmailConfirm(
+  body: Schemas["ResendEmailConfirmIn"],
+): Promise<void> {
+  return request<undefined>("/api/v1/users/resend_email_confirm/", {
+    method: "POST",
+    body,
+    auth: false,
+  });
+}

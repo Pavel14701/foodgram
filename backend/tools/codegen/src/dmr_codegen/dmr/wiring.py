@@ -1,20 +1,20 @@
-"""Связка «параметры метода сервиса → данные команды + тип актора».
+"""Связка "параметры метода сервиса -> данные команды + тип актора".
 
-Единственный источник правды — сигнатура метода (gen.introspect).
+Единственный источник правды - сигнатура метода (gen.introspect).
 Правила по имени параметра:
 
-- ``command``       ← все поля тела, query и path операции сразу
-- ``payload``       ← все поля тела ``parsed_body`` (тело запроса; ровно одно)
-- ``actor``         ← Actor по auth-режиму операции: ``AUTH_REQUIRED`` →
+- ``command``       <- все поля тела, query и path операции сразу
+- ``payload``       <- все поля тела ``parsed_body`` (тело запроса; ровно одно)
+- ``actor``         <- Actor по auth-режиму операции: ``AUTH_REQUIRED`` ->
                       ``AuthActor``, иначе ``AnonActor``
-- ``user``          ← явный ``AuthActor`` (независимо от режима)
-- ``viewer``        ← явный ``AnonActor``
-- ``current_token`` ← явный ``AnonActor``
-- прочие            ← одноимённый query/path-параметр; query без default
+- ``user``          <- явный ``AuthActor`` (независимо от режима)
+- ``viewer``        <- явный ``AnonActor``
+- ``current_token`` <- явный ``AnonActor``
+- прочие            <- одноимённый query/path-параметр; query без default
                       (Unset-поле структуры) помечается ``needs_missing=True``
 
 Каждый параметр метода обязан получить источник, каждый query/path
-параметр операции и тело — быть потреблёнными. Отступление — ошибка
+параметр операции и тело - быть потреблёнными. Отступление - ошибка
 генерации с явным именем параметра.
 """
 
@@ -43,7 +43,7 @@ class WiredParam:
 
 @dataclass(frozen=True)
 class WiredCall:
-    """Результат связки: поля данных и режим актора (None — без actor)."""
+    """Результат связки: поля данных и режим актора (None - без actor)."""
 
     data_params: tuple[WiredParam, ...]
     actor: ActorMode | None
@@ -171,7 +171,7 @@ def _unset_query_names(
     spec: dict[str, Any],
     op: dict[str, Any],
 ) -> set[str]:
-    """Query-параметры без default и не-массивные → Unset-поля структуры."""
+    """Query-параметры без default и не-массивные -> Unset-поля структуры."""
     result: set[str] = set()
     for parameter in op["query_params"]:
         schema = resolve_ref(spec, parameter["schema"])

@@ -1,11 +1,11 @@
-"""Маппинг JSON Schema → Python: типы и констрейнты (универсальный модуль).
+"""Маппинг JSON Schema -> Python: типы и констрейнты (универсальный модуль).
 
-``py_type`` — тип-аннотация по схеме ($ref → имя, enum → Literal,
+``py_type`` - тип-аннотация по схеме ($ref -> имя, enum -> Literal,
 union из type-списка / anyOf / oneOf, массивы с констрейнтами на элементах);
-``annotated_type`` — тип с ``msgspec.Meta`` (корректно ставит Meta внутрь
-``T | None`` и на ветки union'а); ``meta_kwargs`` — аргументы ``msgspec.Meta``.
+``annotated_type`` - тип с ``msgspec.Meta`` (корректно ставит Meta внутрь
+``T | None`` и на ветки union'а); ``meta_kwargs`` - аргументы ``msgspec.Meta``.
 Неподдерживаемые ключи JSON Schema (allOf/not/patternProperties) или
-неоднозначные для msgspec union'ы — ошибка генерации, не тихий пропуск.
+неоднозначные для msgspec union'ы - ошибка генерации, не тихий пропуск.
 """
 
 import re
@@ -258,7 +258,7 @@ def item_type(
     where: str = "items",
     constants: NumericConstants | None = None,
 ) -> str:
-    """Тип элементов массива; констрейнты items → Annotated[..., Meta]."""
+    """Тип элементов массива; констрейнты items -> Annotated[..., Meta]."""
     items = schema.get("items", {})
     return annotated_type(
         spec,

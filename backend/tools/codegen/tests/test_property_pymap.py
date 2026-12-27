@@ -1,4 +1,4 @@
-"""Property-based тесты маппинга JSON Schema → Python (hypothesis).
+"""Property-based тесты маппинга JSON Schema -> Python (hypothesis).
 
 Стратегии генерируют схемы строго из поддерживаемого
 universal.pymap подмножества: примитивы (с format), массивы с
@@ -184,7 +184,7 @@ def _supported_schemas(
 ) -> dict[str, Any]:
     """Схема из поддерживаемого universal.pymap подмножества JSON Schema.
 
-    ``depth=0`` — только плоские схемы (примитив/enum/$ref); при
+    ``depth=0`` - только плоские схемы (примитив/enum/$ref); при
     ``allow_refs=False`` ссылки исключены (для проверок компиляции).
     """
     flat = ["primitive", "enum"]
@@ -230,7 +230,7 @@ def _constraint_schema(draw: st.DrawFn) -> dict[str, Any]:
     """Плоская схема констрейнтов одной однородной группы (для meta_kwargs).
 
     msgspec.Meta запрещает смешивать числовые (ge/le) и строковые
-    (min_length/max_length/pattern) констрейнты, поэтому группа одна —
+    (min_length/max_length/pattern) констрейнты, поэтому группа одна -
     как у реальных схем, где констрейнты соответствуют типу узла.
     """
     group = draw(st.sampled_from(("numeric", "length", "items")))
@@ -317,7 +317,7 @@ def _meta_from_expr(expr: str) -> msgspec.Meta:
 def _runtime_expr(expr: str) -> Any:
     """Собирает typing-объект из строки dmr_codegen.universal.pymap без eval.
 
-    Грамматика — ровно та, что эмитит генератор на поддерживаемом
+    Грамматика - ровно та, что эмитит генератор на поддерживаемом
     подмножестве: примитивы, Literal, list[...], Annotated[...], union'ы.
     """
     if expr == "None":
@@ -351,7 +351,7 @@ def _runtime_expr(expr: str) -> Any:
 @PROPERTY
 @given(schema=_supported_schemas())
 def test_py_type_and_meta_are_deterministic(schema: dict[str, Any]) -> None:
-    """Одинаковая схема — идентичный вывод py_type/annotated_type/Meta."""
+    """Одинаковая схема - идентичный вывод py_type/annotated_type/Meta."""
     spec = _spec_for(schema)
     assert py_type(spec, schema, where="s") == py_type(spec, schema, where="s")
 
@@ -478,7 +478,7 @@ def test_assert_supported_accepts_supported_subset(
 
 @st.composite
 def _poisoned_schema(draw: st.DrawFn) -> tuple[dict[str, Any], str]:
-    """Поддерживаемая схема с «ядом» (allOf/not/patternProperties) внутри."""
+    """Поддерживаемая схема с "ядом" (allOf/not/patternProperties) внутри."""
     bad_key = draw(st.sampled_from(("allOf", "not", "patternProperties")))
     poison: dict[str, Any] = {bad_key: []}
     location = draw(st.sampled_from(_WRAPPER_KINDS))
@@ -502,7 +502,7 @@ def _poisoned_schema(draw: st.DrawFn) -> tuple[dict[str, Any], str]:
 def test_assert_supported_rejects_unsupported_at_any_depth(
     data: tuple[dict[str, Any], str],
 ) -> None:
-    """allOf/not/patternProperties на любой глубине — громкий ValueError."""
+    """allOf/not/patternProperties на любой глубине - громкий ValueError."""
     schema, bad_key = data
     with pytest.raises(ValueError, match=bad_key):
         assert_supported(schema, "s")
@@ -516,4 +516,4 @@ def test_valid_pattern_returns_compilable_or_raises(pattern: str) -> None:
         result = valid_pattern(pattern, "where")
     except ValueError:
         return
-    re.compile(result)  # вне try: re.error здесь — падение теста
+    re.compile(result)  # вне try: re.error здесь - падение теста

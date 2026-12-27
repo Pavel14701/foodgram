@@ -10,6 +10,7 @@ export { ChangePasswordText } from "./change-password-text";
 export { Checkbox } from "./checkbox";
 export { CheckboxGroup } from "./checkbox-group";
 export { Container } from "./container";
+export { EmailSettings } from "./email-settings";
 export { ErrorText } from "./error-text";
 export { FileInput } from "./file-input";
 export { Footer } from "./footer";

@@ -1,10 +1,10 @@
 """Property-based тесты автосвязки параметров (dmr.wiring, hypothesis).
 
 Стратегии собирают случайные, но валидные по конвенции комбинации
-«операция + сигнатура сервиса» и проверяют: каждый параметр получает
-ровно один источник (kind/needs_missing — по конвенции), зарезервированные
+"операция + сигнатура сервиса" и проверяют: каждый параметр получает
+ровно один источник (kind/needs_missing - по конвенции), зарезервированные
 имена (actor/viewer/user/current_token) никогда не попадают в query/path,
-а любое отклонение от конвенции — громкий ValueError, никогда тихий None.
+а любое отклонение от конвенции - громкий ValueError, никогда тихий None.
 """
 
 from dataclasses import dataclass
@@ -164,7 +164,7 @@ def _broken_scenarios(draw: st.DrawFn) -> tuple[_Scenario, str]:
 
 
 def _needs_missing(schema: dict[str, Any]) -> bool:
-    """Query-параметр без default и не массивный → Unset-поле команды."""
+    """Query-параметр без default и не массивный -> Unset-поле команды."""
     return "default" not in schema and schema.get("type") != "array"
 
 
@@ -227,7 +227,7 @@ def _spec(scenario: _Scenario) -> dict[str, Any]:
 
 
 def _op(scenario: _Scenario) -> dict[str, Any]:
-    """Операция в формате gen-конвейера (spec.op_parameters → emit)."""
+    """Операция в формате генератора (spec.op_parameters -> emit)."""
     return {
         "op": "checkOp",
         "auth": scenario.auth,
@@ -278,7 +278,7 @@ def test_wire_resolves_every_param_exactly_once(scenario: _Scenario) -> None:
 def test_wire_fails_loudly_on_convention_violations(
     data: tuple[_Scenario, str],
 ) -> None:
-    """Любое отклонение от конвенции — ValueError, никогда тихий результат."""
+    """Любое отклонение от конвенции - ValueError, никогда тихий результат."""
     scenario, fragment = data
     with pytest.raises(ValueError, match=fragment):
         wire_call_args(_spec(scenario), _op(scenario), _method(scenario))

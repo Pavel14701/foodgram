@@ -1,5 +1,18 @@
-# Конфиг gitleaks (дефолтные правила). Секретов в истории нет —
+# Конфиг gitleaks (дефолтные правила). Секретов в истории нет -
 # исторические ключи Garage вычищены из истории и отозваны.
 
 [extend]
 useDefault = true
+
+# Примеры токенов (подтверждение email / сброс пароля / отписка) в контракте
+# OpenAPI и его сгенерированных копиях (документация, Postman-коллекция,
+# типы фронтенда): это документация, не секреты. Коллекция генерируется
+# из контракта командой scripts.postman_collection, руками её не правят.
+[allowlist]
+description = "example tokens in the OpenAPI contract and generated copies"
+paths = [
+    '''postman/specs/.*''',
+    '''postman/collections/.*''',
+    '''docs/openapi\.yaml''',
+    '''frontend/src/api/generated/types\.ts''',
+]

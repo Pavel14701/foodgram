@@ -1,0 +1,30 @@
+/api/v1/mailings/unsubscribe/:
+  post:
+    tags:
+    - Mailings
+    summary: Отписаться от рассылок
+    description: |
+      Отключает массовые рассылки (новый рецепт автора, newsletter,
+      дайджест) для владельца токена из ссылки письма
+      ({BASE_URL}/unsubscribe?token=...). Токен подписан без срока
+      жизни; ответ всегда 204, в том числе для мусорного или
+      поддельного токена (валидность не раскрывается). Транзакционные
+      письма (подтверждение email, сброс пароля) отписка не отменяет.
+      Вернуть рассылки можно запросом PATCH /api/v1/users/me/
+      (mailouts_enabled=true).
+    operationId: unsubscribeFromMailings
+    security: []
+    requestBody:
+      description: Токен отписки из ссылки письма.
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/mailings.yaml#/UnsubscribeIn
+          example:
+            token: 1ZyXwVuTsRqPoNmLkJiHgFeDcBa-0123456789abcdef
+    responses:
+      '204':
+        description: Запрос принят (отписка выполнена, если токен валиден)
+      '400':
+        $ref: ../responses.yaml#/BadRequest

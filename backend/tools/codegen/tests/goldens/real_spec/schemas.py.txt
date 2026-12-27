@@ -9,8 +9,10 @@ _AVATARIN_AVATAR_KEY_MIN_LENGTH_1: Final = 1
 _AVATARIN_AVATAR_KEY_PATTERN: Final = (
     "^avatars/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a"
     "-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(png|jpe?g|webp|g"
-    "if)$"
+    "if|avif)$"
 )
+_EMAILCONFIRMIN_TOKEN_MAX_LENGTH_256: Final = 256
+_EMAILCONFIRMIN_TOKEN_MIN_LENGTH_1: Final = 1
 _INGREDIENTCREATEIN_MEASUREMENT_UNIT_MAX_LENGTH_64: Final = 64
 _INGREDIENTCREATEIN_MEASUREMENT_UNIT_MIN_LENGTH_1: Final = 1
 _INGREDIENTCREATEIN_NAME_MAX_LENGTH_128: Final = 128
@@ -43,7 +45,7 @@ _RECIPECREATEIN_IMAGE_KEY_MIN_LENGTH_1: Final = 1
 _RECIPECREATEIN_IMAGE_KEY_PATTERN: Final = (
     "^recipes/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a"
     "-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(png|jpe?g|webp|g"
-    "if)$"
+    "if|avif)$"
 )
 _RECIPECREATEIN_INGREDIENTS_MIN_LENGTH_1: Final = 1
 _RECIPECREATEIN_NAME_MAX_LENGTH_100: Final = 100
@@ -59,9 +61,16 @@ _RECIPELISTOUT_COOKING_TIME_GE_1: Final = 1
 _RECIPEOUT_COOKING_TIME_GE_1: Final = 1
 _RECIPESHORTOUT_COOKING_TIME_GE_1: Final = 1
 _RECIPEUPDATEIN_TAGS_ITEM_MIN_LENGTH_1: Final = 1
+_RESENDEMAILCONFIRMIN_EMAIL_MAX_LENGTH_254: Final = 254
+_RESETPASSWORDCONFIRMIN_NEW_PASSWORD_MAX_LENGTH_128: Final = 128
+_RESETPASSWORDCONFIRMIN_NEW_PASSWORD_MIN_LENGTH_8: Final = 8
+_RESETPASSWORDCONFIRMIN_TOKEN_MAX_LENGTH_256: Final = 256
+_RESETPASSWORDCONFIRMIN_TOKEN_MIN_LENGTH_1: Final = 1
 _RESETPASSWORDIN_EMAIL_MAX_LENGTH_254: Final = 254
 _TAGCREATEIN_NAME_MAX_LENGTH_64: Final = 64
 _TAGCREATEIN_NAME_MIN_LENGTH_1: Final = 1
+_UNSUBSCRIBEIN_TOKEN_MAX_LENGTH_512: Final = 512
+_UNSUBSCRIBEIN_TOKEN_MIN_LENGTH_1: Final = 1
 _USERCREATEIN_EMAIL_MAX_LENGTH_254: Final = 254
 _USERCREATEIN_FIRST_NAME_MAX_LENGTH_150: Final = 150
 _USERCREATEIN_LAST_NAME_MAX_LENGTH_150: Final = 150
@@ -99,7 +108,7 @@ class TokenLoginOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
 
 @final
 class UserCreateIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
-    """Данные регистрации — email, пароль, username, имя, фамилия."""
+    """Данные регистрации (email, пароль, username, имя, фамилия)."""
 
     email: Annotated[
         str, msgspec.Meta(max_length=_USERCREATEIN_EMAIL_MAX_LENGTH_254)
@@ -131,7 +140,7 @@ class UserCreateIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
 class PasswordChangeIn(
     msgspec.Struct, frozen=True, forbid_unknown_fields=True
 ):
-    """Смена пароля — текущий и новый."""
+    """Смена пароля (текущий и новый)."""
 
     current_password: str
     new_password: Annotated[
@@ -145,7 +154,7 @@ class PasswordChangeIn(
 
 @final
 class ResetPasswordIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
-    """Email для запроса сброса пароля (no-op без SMTP)."""
+    """Email для запроса сброса пароля (письмо со ссылкой)."""
 
     email: Annotated[
         str, msgspec.Meta(max_length=_RESETPASSWORDIN_EMAIL_MAX_LENGTH_254)
@@ -167,6 +176,18 @@ class AvatarIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
 
 
 @final
+class UserUpdateIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Частичное обновление личного профиля (PATCH /api/v1/users/me/).
+
+    mailouts_enabled - согласие на массовые рассылки; выключить рассылки можно
+    и ссылкой из письма ({BASE_URL}/unsubscribe?token=...). Неизвестное поле
+    даёт 400 (ErrorModel).
+    """
+
+    mailouts_enabled: bool | msgspec.UnsetType = msgspec.UNSET
+
+
+@final
 class UserPublicOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     """Публичный профиль (без email).
 
@@ -183,9 +204,12 @@ class UserPublicOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
 
 @final
 class UserPrivateOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
-    """Приватный профиль (с email).
+    """Личный профиль (с email).
 
-    Только для /api/users/me/, registerUser и updateAvatar.
+    Возвращается только /api/v1/users/me/, registerUser и updateAvatar.
+    email_confirmed - подтверждён ли email ссылкой из письма; mailouts_enabled
+    - согласие на массовые рассылки (транзакционные письма, подтверждение и
+    сброс пароля, отправляются независимо от него).
     """
 
     id: int
@@ -196,7 +220,89 @@ class UserPrivateOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     first_name: str
     last_name: str
     is_subscribed: bool
+    email_confirmed: bool
+    mailouts_enabled: bool
     avatar: str | None
+
+
+@final
+class EmailConfirmIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Одноразовый токен подтверждения email из письма.
+
+    Ссылка в письме ведёт на {BASE_URL}/email-confirm?token=... Повторный
+    переход, просрочка (EMAIL_CONFIRM_TTL_MINUTES) и токен от ссылки другого
+    типа дают один и тот же 400 без деталей.
+    """
+
+    token: Annotated[
+        str,
+        msgspec.Meta(
+            min_length=_EMAILCONFIRMIN_TOKEN_MIN_LENGTH_1,
+            max_length=_EMAILCONFIRMIN_TOKEN_MAX_LENGTH_256,
+        ),
+    ]
+
+
+@final
+class ResendEmailConfirmIn(
+    msgspec.Struct, frozen=True, forbid_unknown_fields=True
+):
+    """Email для повторной отправки письма подтверждения.
+
+    Ответ всегда 204: существование учётной записи не раскрывается. 429
+    означает, что превышен лимит повторных отправок с одного email
+    (AUTH_THROTTLE_RESEND_*).
+    """
+
+    email: Annotated[
+        str,
+        msgspec.Meta(max_length=_RESENDEMAILCONFIRMIN_EMAIL_MAX_LENGTH_254),
+    ]
+
+
+@final
+class ResetPasswordConfirmIn(
+    msgspec.Struct, frozen=True, forbid_unknown_fields=True
+):
+    """Установка нового пароля по ссылке из письма.
+
+    Токен берётся из ссылки {BASE_URL}/reset-password/confirm?token=..., он
+    одноразовый (срок жизни EMAIL_RESET_TTL_MINUTES); после успеха все токены
+    авторизации пользователя отзываются (выход на всех устройствах).
+    Ограничения new_password те же, что в PasswordChangeIn.
+    """
+
+    token: Annotated[
+        str,
+        msgspec.Meta(
+            min_length=_RESETPASSWORDCONFIRMIN_TOKEN_MIN_LENGTH_1,
+            max_length=_RESETPASSWORDCONFIRMIN_TOKEN_MAX_LENGTH_256,
+        ),
+    ]
+    new_password: Annotated[
+        str,
+        msgspec.Meta(
+            min_length=_RESETPASSWORDCONFIRMIN_NEW_PASSWORD_MIN_LENGTH_8,
+            max_length=_RESETPASSWORDCONFIRMIN_NEW_PASSWORD_MAX_LENGTH_128,
+        ),
+    ]
+
+
+@final
+class UnsubscribeIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Токен отписки из ссылки рассылки ({BASE_URL}/unsubscribe?token=...).
+
+    Значение подписано и не имеет срока жизни; ответ всегда 204, валидность
+    токена не раскрывается (мусорный или поддельный токен тоже даёт 204).
+    """
+
+    token: Annotated[
+        str,
+        msgspec.Meta(
+            min_length=_UNSUBSCRIBEIN_TOKEN_MIN_LENGTH_1,
+            max_length=_UNSUBSCRIBEIN_TOKEN_MAX_LENGTH_512,
+        ),
+    ]
 
 
 @final
@@ -210,11 +316,12 @@ class TagOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
 
 @final
 class TagCreateIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
-    """Данные для создания тега (POST /api/tags/ — только для авторизованных).
+    """Данные для создания тега.
 
-    Get-or-create: тег с таким name (case-insensitive) уже есть — возвращается
-    существующий (201). slug генерирует бэкенд: транслит имени; пустой/занятый
-    slug — суффикс uuid4.hex[:8].
+    Запрос POST /api/v1/tags/, только для авторизованных. Get-or-create: если
+    тег с таким name уже есть (сравнение без учёта регистра), возвращается
+    существующий (201). slug генерирует бэкенд: транслит имени; при пустом или
+    занятом slug добавляется суффикс uuid4.hex[:8].
     """
 
     name: Annotated[
@@ -241,9 +348,10 @@ class IngredientCreateIn(
 ):
     """Создание ингредиента.
 
-    POST /api/ingredients/ (только авторизованные), get-or-create: ингредиент с
-    таким именем (сравнение case-insensitive) уже есть — возвращается
-    существующий (201), иначе создаётся новый (created_by = автор запроса).
+    POST /api/v1/ingredients/ (только авторизованные), get-or-create: если
+    ингредиент с таким именем уже есть (сравнение без учёта регистра),
+    возвращается существующий (201), иначе создаётся новый (created_by равен
+    автору запроса).
     """
 
     name: Annotated[
@@ -293,16 +401,30 @@ class RecipeBlockInput(
 ):
     """Блок контента рецепта в теле запроса (создание/обновление).
 
-    Payload определяется полем kind: - kind=text → обязателен text (markdown,
-    непустой); - kind=image|video → обязателен upload_key (object_key из POST
-    /api/uploads/presign/, purpose=recipe_attachment); - kind=video_link →
-    обязателен url со схемой https; - kind=gallery → обязателен непустой items
-    (upload_key изображений). Нарушение соответствия kind⇄payload → 400
-    (ErrorDetail.loc = ["blocks"]); чужой префикс upload_key → 403; объекта нет
-    в storage → 400. Порядок массива blocks = порядок блоков (order с 0).
+    Обязательные поля определяются значением kind: - kind=text: обязателен text
+    (markdown, непустой); - kind=image и kind=video: обязателен upload_key
+    (object_key из POST /api/v1/uploads/presign/, purpose=recipe_attachment); -
+    kind=video_link: обязателен url со схемой https; - kind=gallery: обязателен
+    непустой items (upload_key изображений); layout задаёт вариант показа
+    (normal, strip, carousel, collage). Несоответствие между kind и остальными
+    полями даёт 400 с ErrorDetail.loc = ["blocks"]; чужой префикс upload_key
+    даёт 403; объекта нет в хранилище, 400. Порядок массива blocks задаёт
+    порядок блоков (order начинается с 0).
     """
 
     kind: Literal["text", "image", "video", "video_link", "gallery"]
+    layout: (
+        Literal[
+            "normal",
+            "wide",
+            "float_left",
+            "float_right",
+            "strip",
+            "carousel",
+            "collage",
+        ]
+        | msgspec.UnsetType
+    ) = msgspec.UNSET
     text: str | msgspec.UnsetType = msgspec.UNSET
     upload_key: str | msgspec.UnsetType = msgspec.UNSET
     url: str | msgspec.UnsetType = msgspec.UNSET
@@ -334,11 +456,11 @@ class RecipeGalleryItemOut(
 
 @final
 class RecipeShortOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
-    """Компактная форма рецепта для списков (подписки, recipes_limit).
+    """Компактная форма рецепта для списков (подписки, срез recipes_limit).
 
-    НЕ содержит is_favorited/is_in_shopping_cart и не содержит
-    ingredients/text. Для отображения состояния карточки фронт делает отдельный
-    запрос к GET /api/recipes/{recipe_id}/.
+    Не содержит is_favorited, is_in_shopping_cart, ingredients и text. Для
+    отображения состояния карточки фронт делает отдельный запрос к GET
+    /api/v1/recipes/{recipe_id}/.
     """
 
     id: int
@@ -420,8 +542,8 @@ class RecipeIngredientOut(
 ):
     """Ингредиент в ответе (с name, measurement_unit и alternatives).
 
-    alternatives — остальные строки той же группы (взаимозаменяемые «или то,
-    или то»); пустой список для обычного ингредиента.
+    alternatives содержит остальные строки той же группы (взаимозаменяемые
+    альтернативы «или то, или то»); для обычного ингредиента список пустой.
     """
 
     id: int
@@ -435,17 +557,29 @@ class RecipeIngredientOut(
 class RecipeBlockOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     """Блок контента рецепта в ответе.
 
-    Отдаётся ТОЛЬКО в детальном просмотре (GET /api/recipes/{recipe_id}/) и в
-    ответах создания/обновления/ favorite/shopping_cart; в списке рецептов
-    блоки НЕ отдаются. Payload зависит от kind: text → text;
-    image|video|video_link → url (для image|video — публичный URL объекта в
-    storage, для video_link — сама ссылка); gallery → items (изображения
-    блока).
+    Отдаётся только в детальном просмотре (GET /api/v1/recipes/{recipe_id}/) и
+    в ответах создания, обновления, добавления в избранное и корзину; в списке
+    рецептов блоков нет. Поля зависят от kind: у text приходит text; у image,
+    video и video_link приходит url (для image и video это публичный URL
+    объекта в хранилище, для video_link сама ссылка); у gallery приходят items
+    (изображения блока) и layout (вариант показа галереи).
     """
 
     id: int
     kind: Literal["text", "image", "video", "video_link", "gallery"]
     order: Annotated[int, msgspec.Meta(ge=_RECIPEBLOCKOUT_ORDER_GE_0)]
+    layout: (
+        Literal[
+            "normal",
+            "wide",
+            "float_left",
+            "float_right",
+            "strip",
+            "carousel",
+            "collage",
+        ]
+        | msgspec.UnsetType
+    ) = msgspec.UNSET
     text: str | msgspec.UnsetType = msgspec.UNSET
     url: str | msgspec.UnsetType = msgspec.UNSET
     items: list[RecipeGalleryItemOut] | msgspec.UnsetType = msgspec.UNSET
@@ -497,11 +631,11 @@ class RecipeCreateIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
 
 @final
 class RecipeUpdateIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
-    """PATCH: только переданные поля.
+    """PATCH меняет только переданные поля.
 
-    null-значения запрещены (nullable не указан) — чтобы «очистить» поле,
-    просто не включайте его в JSON. Пустой `{}` — no-op, возвращает текущий
-    рецепт.
+    Значения null запрещены (nullable не указан): чтобы очистить поле, просто
+    не включайте его в JSON. Пустой объект {} ничего не меняет и возвращает
+    текущий рецепт.
     """
 
     name: str | msgspec.UnsetType = msgspec.UNSET
@@ -529,10 +663,11 @@ class RecipeUpdateIn(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
 class RecipeOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     """Полное представление рецепта.
 
-    Детальный просмотр и ответы создания/обновления/favorite/shopping_cart;
-    содержит blocks (блоки контента), в списке рецептов отдаётся RecipeListOut
-    — без них. text — денормализованное превью: конкатенация текстов
-    text-блоков через пустую строку.
+    Возвращается в детальном просмотре и в ответах создания, обновления,
+    добавления в избранное и корзину; содержит blocks (блоки контента). В
+    списке рецептов отдаётся RecipeListOut, без блоков. text -
+    денормализованное превью: бэкенд склеивает тексты text-блоков пустой
+    строкой.
     """
 
     id: int
@@ -552,8 +687,8 @@ class RecipeOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
 class RecipeListOut(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
     """Рецепт в списке (listRecipes).
 
-    То же, что RecipeOut, но БЕЗ blocks — блоки контента отдаются только в
-    детальном просмотре (GET /api/recipes/{recipe_id}/). text —
+    То же, что RecipeOut, но без blocks: блоки контента отдаются только в
+    детальном просмотре (GET /api/v1/recipes/{recipe_id}/). text -
     денормализованное превью.
     """
 

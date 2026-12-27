@@ -1,14 +1,21 @@
 $kind: http-request
-description: ""
-url: "{{baseUrl}}/api/v1/recipes/:recipe_id/get-link/"
+description: |-
+  Возвращает абсолютный URL канонической страницы рецепта:
+  {BASE_URL}/recipes/{recipe_id}/. Ссылка не сокращается, страница
+  открывается без авторизации. Публичный эндпоинт (security: []).
+url: '{{baseUrl}}/api/v1/recipes/{{recipeId}}/get-link/'
 method: GET
 headers:
   Accept: application/json
-pathVariables:
-  - key: recipe_id
-    value: "1921"
-    disabled: false
-    description: "(Required) "
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Каноническая ссылка: статус 200", function () {
+          pm.expect([200]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Каноническая ссылка.resources/examples
 order: 9000

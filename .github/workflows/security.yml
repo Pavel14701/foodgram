@@ -1,6 +1,6 @@
 name: security
 
-# Репозиторий-скоп сканеры (gitleaks — вся история, trivy — весь репо):
+# Репозиторий-скоп сканеры (gitleaks - вся история, trivy - весь репо):
 # без path-фильтров, чтобы ни один push с секретом/уязвимостью не проскочил.
 on:
   push:
@@ -25,14 +25,14 @@ jobs:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --locked
-        # pip-audit не имеет фильтра severity: любой найденный advisory —
+        # pip-audit не имеет фильтра severity: любой найденный advisory -
         # известная уязвимость в залоченных зависимостях, job падает.
         # Игнорировать конкретный CVE можно только через --ignore-vuln
         # после разбора (осознанно, не молча).
       # CVE-2026-137940 (pillow 13.0.0, транзитив через fpdf2): integer
       # overflow в ImageMath, severity MODERATE, фикса апстрим ещё не выпустил
       # (последняя версия 13.0.0, OSV last_affected без fixed). Осознанное
-      # исключение от 2026-12-24 — снять, как только выйдет pillow с фиксом:
+      # исключение от 2026-12-24 - снять, как только выйдет pillow с фиксом:
       # uv lock --upgrade-package pillow и удалить --ignore-vuln.
       - run: >-
           uv run --locked pip-audit
@@ -53,7 +53,7 @@ jobs:
       - run: uv sync --locked
         # -ll: сообщать только medium и выше. tests/ не сканируется
         # сознательно (исключение по пути, не по правилу): там фейковые
-        # пароли/токены тестовых фикстур — ожидаемый шум.
+        # пароли/токены тестовых фикстур - ожидаемый шум.
       - run: uv run --locked bandit -r src/api src/foodgram scripts -ll
 
   gitleaks:
@@ -65,7 +65,7 @@ jobs:
           fetch-depth: 0
         # gitleaks/gitleaks-action@v2 больше не работает на
         # GitHub-hosted раннерах (Node 20 удалён 2026-09-16);
-        # @v3 — та же логика/входы на Node 24. GITLEAKS_LICENSE не
+        # @v3 - та же логика/входы на Node 24. GITLEAKS_LICENSE не
         # нужен: личный аккаунт, не организация.
       - uses: gitleaks/gitleaks-action@v3
         env:

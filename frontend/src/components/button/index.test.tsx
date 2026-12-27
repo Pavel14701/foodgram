@@ -11,7 +11,7 @@ describe("Button", () => {
     expect(button).toHaveClass("button_style_dark");
   });
 
-  it("по умолчанию type=button, при type=submit — submit", () => {
+  it("по умолчанию type=button, при type=submit: submit", () => {
     render(
       <>
         <Button>Обычная</Button>

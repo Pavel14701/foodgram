@@ -1,0 +1,21 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/reset_password/confirm/'
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "token": "{{confirmToken}}",
+        "new_password": "{{testPassword}}"
+      }
+response:
+  statusCode: 204
+  statusText: No Content
+  headers: {}
+  body:
+    type: text
+    content: ''
+order: 1000

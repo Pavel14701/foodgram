@@ -1,0 +1,13 @@
+Здравствуйте, {{ name }}!
+
+За неделю на Foodgram появились новые рецепты:
+
+{% for item in items %}— {{ item.name }} ({{ item.author }}): {{ item.url }}
+{% endfor %}{% if extra_count %}
+И ещё {{ extra_count }} — смотрите в каталоге: {{ catalog_url }}
+{% endif %}
+Это еженедельный дайджест Foodgram. Отписаться от рассылок — по ссылке:
+{{ unsubscribe_url }}
+
+С уважением,
+команда Foodgram

@@ -1,20 +1,24 @@
 $kind: http-request
-description: Не в корзине → 400.
-url: "{{baseUrl}}/api/v1/recipes/:recipe_id/shopping_cart/"
+description: |-
+  Убирает рецепт из корзины покупок. Если рецепта там не было,
+  даёт 400.
+url: '{{baseUrl}}/api/v1/recipes/{{recipeId}}/shopping_cart/'
 method: DELETE
 headers:
   Accept: application/json
-pathVariables:
-  - key: recipe_id
-    value: "1921"
-    disabled: false
-    description: "(Required) "
 auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Удалить из корзины: статус 204", function () {
+          pm.expect([204]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Удалить из корзины.resources/examples
-order: 11000
+order: 8000

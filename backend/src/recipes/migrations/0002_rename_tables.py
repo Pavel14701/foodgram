@@ -1,11 +1,11 @@
-"""Переименование таблиц recipes: foodgram_* → recipes_.
+"""Переименование таблиц recipes: foodgram_* -> recipes_.
 
 Штатный AlterModelTable здесь не годится для реального DDL: auto-m2m
 ``Recipe.tags`` исторически живёт в таблице ``foodgram_recipe_tags``, а
 имя through-таблицы в состоянии всегда выводится из текущего app_label
-(= recipes_recipe_tags) — AlterModelTable не увидит старого имени.
+(= recipes_recipe_tags) - AlterModelTable не увидит старого имени.
 Поэтому rename-ы выполняет RunSQL (Postgres и SQLite одинаково
-обновляют FK-ссылки при RENAME), порядок — по зависимостям FK,
+обновляют FK-ссылки при RENAME), порядок - по зависимостям FK,
 through-таблица последней. В обратную сторону не мигрирует (см.
 users.0002_rename_tables).
 """
@@ -30,7 +30,7 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.SeparateDatabaseAndState(
-            # state: db_table сбрасывается в None (= «по умолчанию», как
+            # state: db_table сбрасывается в None (= "по умолчанию", как
             # у реальных моделей без Meta.db_table), иначе autodetector
             # примет явное имя за очередной переезд.
             state_operations=[

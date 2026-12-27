@@ -1,0 +1,26 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/{{userId}}/subscribe/?recipes_limit=5'
+  method: POST
+  headers:
+    Accept: application/json
+response:
+  statusCode: 422
+  statusText: Unprocessable Entity
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "Ответ контроллера не совпал со схемой ResponseSpec.",
+            "type": "response_validation_error",
+            "loc": [
+              "is_favorited"
+            ]
+          }
+        ]
+      }
+order: 5000

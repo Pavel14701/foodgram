@@ -1,0 +1,32 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/resend_email_confirm/'
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "email": "{{testEmail}}"
+      }
+response:
+  statusCode: 429
+  statusText: Too Many Requests
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "size_bytes exceeds the per-purpose limit",
+            "type": "value_error",
+            "loc": [
+              "size_bytes"
+            ]
+          }
+        ]
+      }
+order: 3000

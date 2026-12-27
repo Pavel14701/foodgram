@@ -1,8 +1,8 @@
 """Generic header-token authorization (``Authorization: Token <key>``).
 
 Framework-level runtime glue (the only non-generated auth code in the project):
-one class with a required/optional policy; specific values — header name,
-scheme name (from the contract spec), prefix, token model — are passed in by
+one class with a required/optional policy; specific values - header name,
+scheme name (from the contract spec), prefix, token model - are passed in by
 generated singletons (``api/generated/auth.py``).
 """
 
@@ -21,8 +21,8 @@ if TYPE_CHECKING:
 class TokenAuth(HeaderTokenSyncAuth):
     """Header-токен: валидный токен обязателен или аноним разрешён.
 
-    ``required=True`` — нет заголовка тоже 401; ``required=False`` —
-    аноним проходит, невалидный токен — 401.
+    ``required=True`` - нет заголовка тоже 401; ``required=False`` -
+    аноним проходит, невалидный токен - 401.
     """
 
     def __init__(

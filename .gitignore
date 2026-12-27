@@ -147,9 +147,11 @@ dmypy.json
 
 static/
 media/
+# ...кроме приложения media (AVIF-конвертация через Celery): это код, не загрузки
+!backend/src/media/
 
 
-# Артефакты sass-компиляции (источники — .scss; типы .scss.d.ts генерит gen:scss)
+# Артефакты sass-компиляции (источники - .scss; типы .scss.d.ts генерит gen:scss)
 frontend/src/**/*.module.css
 frontend/src/**/*.module.css.map
 frontend/src/styles/global.css*

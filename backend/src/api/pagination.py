@@ -1,38 +1,37 @@
-"""Пагинация Foodgram: envelope Paginated + параметры page/limit."""
+"""Пагинация Foodgram: единый строитель страницы Paginated.
 
-from collections.abc import Callable, Sequence
-from typing import Any
+Один типизированный строитель поверх django Paginator для всех
+списков (пользователи, подписки, ингредиенты) и один пустой envelope
+для заведомо пустых выдач. Раньше сборка envelope дублировалась в
+foodgram.dto, recipes.queries и recipes.catalog - теперь элемент-тип
+задаёт вызывающий код через generic-параметры, без доменной
+привязки. Лента рецептов (recipes.queries.feed) сознательно возвращает
+django-страницу моделей: маппинг её строк в Out-схемы требует
+viewer_id/storage и живёт в recipes.dto (recipe_list_page).
+"""
+
+from collections.abc import Callable
 
 from django.core.paginator import Paginator
+from django.db.models import Model, QuerySet
 from dmr.pagination import Page, Paginated
 
-PAGE_SIZE = 6
-# ?limit=N из контракта: min 1, max 100, default 6
-PAGE_SIZE_QUERY_PARAM = "limit"
-MAX_PAGE_SIZE = 100
 
-
-def clamp_limit(limit: int) -> int:
-    """Limit из query → [1, MAX_PAGE_SIZE]."""
-    return max(1, min(limit, MAX_PAGE_SIZE))
-
-
-def build_page(
-    queryset: Sequence[Any],
-    page: int,
-    limit: int,
+def build_page[ModelT: Model, OutT](
+    queryset: QuerySet[ModelT],
     *,
-    map_item: Callable[[Any], Any] | None = None,
-) -> Paginated:  # type: ignore[type-arg]
+    limit: int,
+    page: int,
+    map_item: Callable[[ModelT], OutT],
+) -> Paginated[OutT]:
     """Envelope Paginated поверх django Paginator.
 
-    Item-тип задаёт вызывающий сервис (RecipeOut/UserPublicOut/...).
+    Лимит и номер страницы приходят из команды, элементы - через
+    mapper (своя карточка у каждого списка).
     """
-    paginator: Paginator[Any] = Paginator(queryset, clamp_limit(limit))
+    paginator = Paginator(queryset, limit)
     page_obj = paginator.get_page(page)
-    items = list(page_obj.object_list)
-    if map_item is not None:
-        items = [map_item(item) for item in items]
+    items = [map_item(item) for item in page_obj.object_list]
     return Paginated(
         count=paginator.count,
         num_pages=paginator.num_pages,
@@ -41,11 +40,20 @@ def build_page(
     )
 
 
-def empty_page(limit: int) -> Paginated:  # type: ignore[type-arg]
-    """Пустой page (is_favorited/is_in_shopping_cart без viewer)."""
+def empty_page[OutT](
+    limit: int,
+    *,
+    item_type: type[OutT],
+) -> Paginated[OutT]:
+    """Пустой page (фильтры без viewer'а заведомо ничего не вернут).
+
+    item_type - тип элемента списка вызывающего сервиса: TypeVar нельзя
+    вывести из пустого object_list, поэтому элемент-тип задаётся явно
+    (у RecipesService это RecipeListOut).
+    """
     return Paginated(
         count=0,
         num_pages=1,
-        per_page=clamp_limit(limit),
+        per_page=limit,
         page=Page(number=1, object_list=[]),
     )

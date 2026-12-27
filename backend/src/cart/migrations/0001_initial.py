@@ -2,10 +2,10 @@
 
 Состояние моделей (Favorite/ShoppingCart) дословно повторяет то, которое
 оставил foodgram.0001 (включая уникальности с новыми именами
-``cart_favorite_uq``/``cart_shoppingcart_uq`` — шаблон
+``cart_favorite_uq``/``cart_shoppingcart_uq`` - шаблон
 ``%(app_label)s_%(class)s_uq`` абстрактной базы разрешается по
 app_label), но с ``db_table`` = старыми таблицами ``foodgram_*``:
-физически их создаёт старая история, поэтому все операции —
+физически их создаёт старая история, поэтому все операции -
 ``SeparateDatabaseAndState`` с пустыми ``database_operations``.
 Таблицы переименует cart.0002_rename_tables.
 """
@@ -22,7 +22,7 @@ class Migration(migrations.Migration):
     dependencies = [
         ("foodgram", "0002_auth_token_expiry"),
         ("recipes", "0001_initial"),
-        # FK user — на пользователя (settings.AUTH_USER_MODEL).
+        # FK user - на пользователя (settings.AUTH_USER_MODEL).
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

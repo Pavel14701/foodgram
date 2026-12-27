@@ -2,7 +2,7 @@
 
 Шаблонные пути между собой идут в порядке спеки: при текущих конвертерах
 `<int:...>` это безопасно (int не матчит нечисловые сегменты); если
-когда-нибудь появятся конфликтующие шаблонные пути разной специфичности —
+когда-нибудь появятся конфликтующие шаблонные пути разной специфичности -
 усложняйте ключ сортировки осознанно.
 """
 
@@ -16,7 +16,7 @@ def gen_urls(
     operations: list[dict[str, Any]],
     render: RenderConfig,
 ) -> str:
-    """urls.py — Router; concrete-пути идут раньше шаблонных (§8 контракта)."""
+    """urls.py - Router; concrete-пути идут раньше шаблонных (§8 контракта)."""
     group_order, groups = group_ops(operations)
     concrete_first = sorted(group_order, key=lambda url: "<" in url)
     routes = "\n".join(

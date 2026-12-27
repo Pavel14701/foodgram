@@ -1,8 +1,8 @@
 """Чтение OpenAPI-спеки и базовые операции над ней (универсальный модуль).
 
 Ничего не знает ни о фреймворке, ни о проекте: пути, $ref, security,
-параметры операций. Конвенция auth (пустой security — публичный,
-``[{}, {tokenAuth}]`` — опциональный) задокументирована в контракте
+параметры операций. Конвенция auth (пустой security - публичный,
+``[{}, {tokenAuth}]`` - опциональный) задокументирована в контракте
 foodgram; при другом контракте правится только :func:`auth_mode`.
 """
 
@@ -42,7 +42,7 @@ def resolve_ref(spec: dict[str, Any], node: dict[str, Any]) -> dict[str, Any]:
 
 
 def auth_mode(op: dict[str, Any]) -> str:
-    """Пустой security — public; с пустым dict — optional; иначе required."""
+    """Пустой security - public; с пустым dict - optional; иначе required."""
     security = op.get("security", [])
     if not security:
         return AUTH_PUBLIC
@@ -66,8 +66,8 @@ def op_parameters(
 def header_token_scheme(spec: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     """Единственная apiKey-in-header схема из securitySchemes.
 
-    Возвращает (имя схемы, схема); header-имя токена — ``scheme["name"]``.
-    Ноль схем, лишние схемы другого типа — ошибка: auth-синглтоны генерируются
+    Возвращает (имя схемы, схема); header-имя токена - ``scheme["name"]``.
+    Ноль схем, лишние схемы другого типа - ошибка: auth-синглтоны генерируются
     строго из того, что заявлено контрактом.
     """
     schemes: dict[str, Any] = spec.get("components", {}).get(
@@ -88,7 +88,7 @@ def header_token_scheme(spec: dict[str, Any]) -> tuple[str, dict[str, Any]]:
 
 
 def auth_singleton_names(scheme_name: str) -> tuple[str, str]:
-    """Имена auth-синглтонов: tokenAuth → token_auth_required/optional."""
+    """Имена auth-синглтонов: tokenAuth -> token_auth_required/optional."""
     base = snake_case(scheme_name)
     names = (f"{base}_required", f"{base}_optional")
     if bad := [name for name in names if not name.isidentifier()]:

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { DefaultOptions } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
 
-/** Фабрика для тестов и singleton ниже — дефолты по утверждённой схеме. */
+/** Фабрика для тестов и singleton ниже: дефолты по утверждённой схеме. */
 export function makeQueryClient(overrides?: DefaultOptions): QueryClient {
   return new QueryClient({
     defaultOptions: {

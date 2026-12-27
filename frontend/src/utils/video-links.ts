@@ -1,16 +1,16 @@
 /**
  * Разбор ссылок на видео (YouTube / Vimeo) для вложений типа "link":
- * если ссылка опознана — возвращаем приватный (nocookie/player) embed-URL
- * для iframe; иначе `null` — ссылка показывается обычной карточкой.
+ * если ссылка опознана: возвращаем закрытый (nocookie/player) embed-URL
+ * для iframe; иначе `null`: ссылка показывается обычной карточкой.
  */
 
 export type VideoProvider = "youtube" | "vimeo";
 
 export interface VideoEmbed {
   provider: VideoProvider;
-  /** URL для src приватного iframe-плеера. */
+  /** URL для src закрытого iframe-плеера. */
   embedUrl: string;
-  /** Исходная ссылка (для «Смотреть видео» на площадке). */
+  /** Исходная ссылка (для "Смотреть видео" на площадке). */
   originalUrl: string;
 }
 
@@ -31,7 +31,7 @@ const VIMEO_ID_PATTERN = /^(\d{6,12})$/;
 function toYouTubeEmbed(videoId: string, originalUrl: string): VideoEmbed {
   return {
     provider: "youtube",
-    // Приватный плеер: youtube-nocookie.com не ставит трекинговые cookie.
+    // Закрытый плеер: youtube-nocookie.com не ставит трекинговые cookie.
     embedUrl: `https://www.youtube-nocookie.com/embed/${videoId}`,
     originalUrl,
   };
@@ -45,7 +45,7 @@ function toVimeoEmbed(videoId: string, originalUrl: string): VideoEmbed {
   };
 }
 
-/** Разбирает https-ссылку на YouTube/Vimeo; не видео-URL → null. */
+/** Разбирает https-ссылку на YouTube/Vimeo; не видео-URL -> null. */
 export function parseVideoUrl(rawUrl: string): VideoEmbed | null {
   let url: URL;
   try {

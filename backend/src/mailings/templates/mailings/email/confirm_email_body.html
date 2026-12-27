@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Подтверждение email — Foodgram</title>
+</head>
+<body style="margin:0;padding:0;background:#f5f5f5;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f5f5f5;padding:24px 0;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:100%;background:#ffffff;border-radius:8px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#000000;">
+          <tr>
+            <td style="padding:32px 40px 0 40px;">
+              <span style="font-size:20px;font-weight:700;letter-spacing:1px;color:#000000;">Foodgram</span>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 40px 0 40px;font-size:16px;line-height:1.5;">
+              <p style="margin:0 0 16px 0;">Здравствуйте, {{ name }}!</p>
+              <p style="margin:0 0 16px 0;">
+                Добро пожаловать в Foodgram. Подтвердите, пожалуйста,
+                адрес электронной почты — по кнопке или ссылке ниже.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:8px 40px 24px 40px;">
+              <a href="{{ link }}" style="display:inline-block;background-color:#000000;color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;padding:12px 32px;border-radius:6px;">Подтвердить email</a>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0 40px 24px 40px;font-size:14px;line-height:1.5;word-break:break-all;">
+              Если кнопка не работает, откройте ссылку вручную:
+              <a href="{{ link }}" style="color:#000000;">{{ link }}</a>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:0 40px 32px 40px;font-size:13px;line-height:1.5;color:#000000;">
+              <p style="margin:0 0 8px 0;">
+                Ссылка действует {{ ttl_hours }} ч. и сработает один раз.
+              </p>
+              <p style="margin:0;">
+                Если вы не регистрировались в Foodgram, просто
+                проигнорируйте это письмо.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

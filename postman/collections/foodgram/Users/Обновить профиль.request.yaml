@@ -1,0 +1,36 @@
+$kind: http-request
+description: |-
+  Частичное обновление личного профиля. Сейчас поддерживается
+  только mailouts_enabled, согласие на массовые рассылки (новые
+  рецепты авторов, дайджест, новости). Транзакционные письма
+  (подтверждение email, сброс пароля) от этого флага не зависят;
+  массовые письма уходят только на подтверждённый email. Пустой
+  объект {} даёт 200 с профилем без изменений; неизвестное поле
+  даёт 400.
+url: '{{baseUrl}}/api/v1/users/me/'
+method: PATCH
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "mailouts_enabled": false
+    }
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: '{{apiKey}}'
+    in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Обновить профиль: статус 200", function () {
+          pm.expect([200]).to.include(pm.response.code);
+      });
+settings: {}
+examples: ./.resources/Обновить профиль.resources/examples
+order: 5000

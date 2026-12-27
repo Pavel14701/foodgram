@@ -11,7 +11,7 @@ from api.generated.urls import router
 schema = build_schema(router)
 
 urlpatterns = [
-    # Админка — staff-only (вход через bootstrap_admin), см. README.
+    # Админка - staff-only (вход через bootstrap_admin), см. README.
     # Стоит до API-роутера: у него все пути конкретные (/api/...),
     # префиксов-перехватчиков нет.
     path("admin/", admin.site.urls),

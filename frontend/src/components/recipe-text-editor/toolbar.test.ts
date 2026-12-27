@@ -9,16 +9,21 @@ import {
   activeLinkHref,
   applyTextLink,
   editorToMarkdown,
+  isBubbleVisible,
   removeTextLink,
   runTextToolbarAction,
 } from "./toolbar";
 
 /**
  * Headless-редактор с той же конфигурацией расширений, что и в
- * RecipeTextEditor (H1 в схеме нет — только H2/H3).
+ * RecipeTextEditor (H1 в схеме нет: только H2/H3).
  */
 function createEditor(content: string): Editor {
+  // прикрепляем к документу: hasFocus/события фокуса требуют живого DOM
+  const host = document.createElement("div");
+  document.body.appendChild(host);
   return new Editor({
+    element: host,
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3] } }),
       Link.configure({ openOnClick: false, autolink: true }),
@@ -29,11 +34,14 @@ function createEditor(content: string): Editor {
   });
 }
 
-const createdEditors: Editor[] = [];
+const createdEditors: { editor: Editor; host: HTMLElement }[] = [];
 
 function trackedEditor(content: string): Editor {
   const editor = createEditor(content);
-  createdEditors.push(editor);
+  createdEditors.push({
+    editor,
+    host: editor.options.element as HTMLElement,
+  });
   return editor;
 }
 
@@ -46,13 +54,14 @@ function selectAll(editor: Editor): void {
 }
 
 afterEach(() => {
-  for (const editor of createdEditors) {
+  for (const { editor, host } of createdEditors) {
     editor.destroy();
+    host.remove();
   }
   createdEditors.length = 0;
 });
 
-describe("тулбар текст-блока (кнопка → команда → markdown)", () => {
+describe("тулбар текст-блока (кнопка -> команда -> markdown)", () => {
   it("список действий тулбара без H1 и ссылок", () => {
     expect(TEXT_TOOLBAR_ACTIONS.map((action) => action.id)).toEqual([
       "bold",
@@ -78,7 +87,7 @@ describe("тулбар текст-блока (кнопка → команда �
     ]);
   });
 
-  it("Ж (bold) — активное состояние и сериализация", () => {
+  it("Ж (bold): активное состояние и сериализация", () => {
     const editor = trackedEditor("слово");
     selectAll(editor);
     expect(runTextToolbarAction(editor, "bold")).toBe(true);
@@ -100,7 +109,7 @@ describe("тулбар текст-блока (кнопка → команда �
     expect(editorToMarkdown(strike)).toBe("~~слово~~");
   });
 
-  it("H2/H3 — заголовки, H1 в схеме нет", () => {
+  it("H2/H3: заголовки, H1 в схеме нет", () => {
     const h2 = trackedEditor("слово");
     selectAll(h2);
     runTextToolbarAction(h2, "h2");
@@ -127,7 +136,7 @@ describe("тулбар текст-блока (кнопка → команда �
     selectAll(bullets);
     runTextToolbarAction(bullets, "bulletList");
     expect(bullets.isActive("bulletList")).toBe(true);
-    // prosemirror-markdown нормализует маркер в «*» — это валидный markdown
+    // prosemirror-markdown нормализует маркер в "*": это валидный markdown
     expect(editorToMarkdown(bullets)).toBe("* слово");
 
     const ordered = trackedEditor("слово");
@@ -177,7 +186,7 @@ describe("тулбар текст-блока (кнопка → команда �
     expect(flow.getHTML()).toContain("<h2><strong>");
     expect(editorToMarkdown(flow)).toBe("## **Шаг**");
 
-    // Prefill markdown с жирным в заголовке — round-trip без порчи текста
+    // Prefill markdown с жирным в заголовке: round-trip без порчи текста
     const prefill = trackedEditor("## Слово **жирное**");
     expect(editorToMarkdown(prefill)).toBe("## Слово **жирное**");
     const fullBold = trackedEditor("## **слово**");
@@ -226,47 +235,98 @@ describe("ссылки (инлайн-инпут URL)", () => {
 });
 
 describe("editorToMarkdown (isEmpty-валидация и round-trip)", () => {
-  it("пустой редактор → «» (валидация «нет пустышек»)", () => {
+  it("пустой редактор -> «» (валидация «нет пустышек»)", () => {
     const empty = trackedEditor("");
     expect(empty.isEmpty).toBe(true);
     expect(editorToMarkdown(empty)).toBe("");
   });
 
-  it("непустой редактор → markdown", () => {
+  it("непустой редактор -> markdown", () => {
     const editor = trackedEditor("Жарить блины");
     expect(editor.isEmpty).toBe(false);
     expect(editorToMarkdown(editor)).toBe("Жарить блины");
   });
 
-  it("prefill markdown → содержимое → тот же markdown (round-trip)", () => {
+  it("prefill markdown -> содержимое -> тот же markdown (round-trip)", () => {
     const markdown =
       "## Шаг 1\n\nЖарим **лук** и *морковь*.\n\n- пункт\n\n> цитата";
     const editor = trackedEditor(markdown);
-    // маркер списка нормализуется в «*» — семантика та же
+    // маркер списка нормализуется в "*": семантика та же
     expect(editorToMarkdown(editor)).toBe(
       markdown.replace("- пункт", "* пункт"),
     );
   });
 
-  it("старые рецепты с простым текстом → обычные абзацы без H1", () => {
+  it("старые рецепты с простым текстом -> обычные абзацы без H1", () => {
     const editor = trackedEditor("Отварите картофель.\n\nНарежьте кубиками.");
     expect(editor.getHTML()).toContain("<p>");
     expect(editor.getHTML()).not.toContain("<h1>");
     expect(editorToMarkdown(editor)).toBe(
       "Отварите картофель.\n\nНарежьте кубиками.",
     );
-    // одиночный перевод строки — это soft break одного абзаца (CommonMark)
+    // одиночный перевод строки: это soft break одного абзаца (CommonMark)
     const softBreak = trackedEditor("Отварите картофель.\nНарежьте кубиками.");
     expect(editorToMarkdown(softBreak)).toBe(
       "Отварите картофель. Нарежьте кубиками.",
     );
   });
 
-  it("bold с пробелами на краях выделения — ограничители выталкиваются", () => {
-    // замыкающий пробел markdown-парсинг обрезает, поэтому края — в середине
+  it("bold с пробелами на краях выделения: ограничители выталкиваются", () => {
+    // замыкающий пробел markdown-парсинг обрезает, поэтому края: в середине
     const editor = trackedEditor("Один два три");
     editor.commands.setTextSelection({ from: 5, to: 10 });
     runTextToolbarAction(editor, "bold");
     expect(editorToMarkdown(editor)).toBe("Один **два** три");
+  });
+});
+
+describe("видимость булбла (isBubbleVisible, по editor-событиям)", () => {
+  /**
+   * Реальный headless-редактор: фокус (FocusEvent: jsdom не диспатчит
+   * его на .focus()) + смена выделения, как в UI.
+   */
+  function visibilityOf(editor: Editor, linkOpen = false): boolean {
+    return isBubbleVisible(editor.view, editor.state, linkOpen);
+  }
+
+  function focusEditor(editor: Editor): void {
+    // jsdom: .focus() ставит activeElement, но не диспатчит событие PM -
+    // дублируем FocusEvent, который слушает view.
+    editor.view.dom.focus({ preventScroll: true });
+    editor.view.dom.dispatchEvent(new FocusEvent("focus"));
+  }
+
+  it("пустое выделение в сфокусированном редакторе: скрыт", () => {
+    const editor = trackedEditor("Жарим лук");
+    focusEditor(editor);
+    editor.commands.setTextSelection(1);
+    expect(editor.view.hasFocus()).toBe(true);
+    expect(visibilityOf(editor)).toBe(false);
+    editor.destroy();
+  });
+
+  it("непустое выделение: виден (булбл всплывает)", () => {
+    const editor = trackedEditor("Жарим лук");
+    focusEditor(editor);
+    editor.commands.selectAll();
+    expect(visibilityOf(editor)).toBe(true);
+    editor.destroy();
+  });
+
+  it("режим правки ссылки держит булбл даже с пустым выделением", () => {
+    const editor = trackedEditor("Жарим лук");
+    focusEditor(editor);
+    editor.commands.setTextSelection(1);
+    expect(visibilityOf(editor, true)).toBe(true);
+    editor.destroy();
+  });
+
+  it("без фокуса: скрыт (клик мимо редактора)", () => {
+    const editor = trackedEditor("Жарим лук");
+    editor.commands.selectAll();
+    // в jsdom фокус не ставился: hasFocus false
+    expect(visibilityOf(editor)).toBe(false);
+    expect(visibilityOf(editor, true)).toBe(true);
+    editor.destroy();
   });
 });

@@ -1,0 +1,26 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/me/'
+  method: GET
+  headers:
+    Accept: application/json
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 42,
+        "email": "anna@example.com",
+        "username": "anna_smirnova",
+        "first_name": "Анна",
+        "last_name": "Смирнова",
+        "is_subscribed": false,
+        "email_confirmed": true,
+        "mailouts_enabled": true,
+        "avatar": "https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png"
+      }
+order: 1000

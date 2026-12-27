@@ -68,7 +68,7 @@ export default defineConfig([
     },
   },
   {
-    // src/di зафиксирован планом миграции — правки стиля в нём не применяем.
+    // src/di зафиксирован планом миграции: правки стиля в нём не применяем.
     files: ["src/di/**"],
     rules: {
       "id-denylist": "off",
@@ -76,14 +76,14 @@ export default defineConfig([
     },
   },
   {
-    // Icons — один файл: компоненты + экспорт объекта иконок.
+    // Icons: один файл: компоненты + экспорт объекта иконок.
     files: ["src/components/icons/index.tsx"],
     rules: {
       "react-refresh/only-export-components": "off",
     },
   },
   {
-    // `value` — публичный контракт: контролируемые инпуты React и форма тегов
+    // `value`: публичный контракт: контролируемые инпуты React и форма тегов
     // из легаси (useTags). Переименование сломало бы API компонентов.
     files: [
       "src/components/checkbox/index.tsx",

@@ -12,7 +12,7 @@ api_bind_addr = "[::]:3900"
 
 [s3_web]
 bind_addr = "[::]:3901"
-root_domain = "web.garage"  # vhost: foodgram.web.garage → bucket
+root_domain = "web.garage"  # vhost: foodgram.web.garage -> bucket
 
 [admin]
 api_bind_addr = "[::]:3903"

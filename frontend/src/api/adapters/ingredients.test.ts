@@ -22,7 +22,7 @@ describe("ingredients adapter", () => {
     clearTokenMock.mockReset();
   });
 
-  it("без параметров — путь без query", async () => {
+  it("без параметров: путь без query", async () => {
     requestMock.mockResolvedValue({ count: 0 });
     await searchIngredients();
     expect(requestMock).toHaveBeenCalledWith("/api/v1/ingredients/");

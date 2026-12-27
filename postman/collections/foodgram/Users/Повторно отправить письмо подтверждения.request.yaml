@@ -1,0 +1,32 @@
+$kind: http-request
+description: |-
+  Ставит в очередь новое письмо подтверждения для существующего
+  пользователя с неподтверждённым email; старые ссылки подтверждения
+  отзываются. Ответ всегда 204: существование учётной записи и статус
+  подтверждения не раскрываются. 429: превышен лимит повторных
+  отправок с одного email (AUTH_THROTTLE_RESEND_*).
+url: '{{baseUrl}}/api/v1/users/resend_email_confirm/'
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "{{testEmail}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // 429 допустим: лимит повторных отправок может быть
+      // исчерпан предыдущими прогонами.
+      pm.test("Повторно отправить письмо подтверждения: статус 204 или 429", function () {
+          pm.expect([204, 429]).to.include(pm.response.code);
+      });
+settings: {}
+examples: ./.resources/Повторно отправить письмо подтверждения.resources/examples
+order: 11000

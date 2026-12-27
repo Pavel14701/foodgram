@@ -27,7 +27,7 @@ def _sorted_channels(raw: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
 def gen_binary_py(spec: dict[str, Any], render: RenderConfig) -> str | None:
     """Генерирует generated/binary_protocol.py из x-binary-channels.
 
-    Секция ``x-binary-channels`` в спеке отсутствует — файл не создаётся:
+    Секция ``x-binary-channels`` в спеке отсутствует - файл не создаётся:
     пустой реестр никем не потребляется.
     """
     raw = _read_binary_section(spec)

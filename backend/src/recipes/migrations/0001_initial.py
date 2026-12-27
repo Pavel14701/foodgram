@@ -4,7 +4,7 @@
 повторяет то, которое оставили foodgram.0001 + foodgram.0002 (включая
 индекс рецепта с новым суффиксом под таблицу recipes_recipe), но с
 ``db_table`` = старыми таблицами ``foodgram_*``: физически их создаёт
-старая история, поэтому все операции — ``SeparateDatabaseAndState`` с
+старая история, поэтому все операции - ``SeparateDatabaseAndState`` с
 пустыми ``database_operations``. Таблицы переименует
 recipes.0002_rename_tables.
 """
@@ -20,7 +20,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("foodgram", "0002_auth_token_expiry"),
-        # FK Recipe.author — на пользователя (settings.AUTH_USER_MODEL).
+        # FK Recipe.author - на пользователя (settings.AUTH_USER_MODEL).
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 

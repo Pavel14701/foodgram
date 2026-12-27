@@ -4,7 +4,7 @@ import { render } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { makeQueryClient } from "../di/QueryProvider";
 
-/** Свежий QueryClient (retry: false) на каждый тест — изоляция кэша. */
+/** Свежий QueryClient (retry: false) на каждый тест: изоляция кэша. */
 export function renderWithQuery(
   ui: ReactElement,
   options?: DefaultOptions,

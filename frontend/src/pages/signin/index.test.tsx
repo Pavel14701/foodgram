@@ -74,4 +74,10 @@ describe("SignIn", () => {
     );
     expect(screen.getByText("Рецепты")).toBeInTheDocument();
   });
+
+  it("ведёт на восстановление пароля по ссылке «Забыли пароль?»", () => {
+    renderSignIn();
+    const link = screen.getByRole("link", { name: "Забыли пароль?" });
+    expect(link).toHaveAttribute("href", "/forgot-password");
+  });
 });

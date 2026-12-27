@@ -2,7 +2,7 @@
 
 Прод = не-DEBUG (gunicorn и тесты). Staff проходит через Django-сессию
 (логин на /admin/login/) или через ``Authorization: Token <key>`` активного
-staff-пользователя. Остальным — 404: не афишируем существование документации.
+staff-пользователя. Остальным - 404: не афишируем существование документации.
 """
 
 from collections.abc import Callable

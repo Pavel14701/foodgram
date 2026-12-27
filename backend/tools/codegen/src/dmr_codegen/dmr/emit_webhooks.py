@@ -22,7 +22,7 @@ def _extract_webhook_ref(hook_name: str, hook_item: dict[str, Any]) -> str:
 def gen_webhooks(spec: dict[str, Any], render: RenderConfig) -> str | None:
     """Генерирует webhooks.py с union-типом и словарём схем событий.
 
-    Раздел webhooks в спеке отсутствует или пуст — файл не создаётся:
+    Раздел webhooks в спеке отсутствует или пуст - файл не создаётся:
     пустой реестр никем не потребляется.
     """
     raw_hooks: dict[str, Any] | None = spec.get("webhooks", {})

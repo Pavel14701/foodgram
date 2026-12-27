@@ -1,0 +1,64 @@
+@use "../styles/tokens" as t;
+
+// Страницы-состояния из ссылок в письмах: подтверждение почты,
+// новый пароль, отписка от рассылок, восстановление пароля.
+// Без карточной рамки: заголовок, одна строка текста, одна primary-кнопка.
+.center {
+  align-self: center;
+  width: 100%;
+}
+
+.title {
+  font-family: t.$font-display;
+  font-style: normal;
+  font-weight: 600;
+  font-size: 34px;
+  line-height: 110%;
+  color: t.$color-black;
+  margin: 0 0 8px;
+  text-align: center;
+  overflow-wrap: break-word;
+
+  @media screen and (max-width: t.$bp-form) {
+    font-size: 22px;
+  }
+}
+
+// Статусный текст поверх фото-баннера: чёрный: светлые оттенки
+// (secondary/white) на оранжевом фоне читаются плохо. Заголовки
+// статусов выше: тоже чёрные.
+.message {
+  font-size: 16px;
+  line-height: 130%;
+  color: t.$color-black;
+  margin: 0 auto 16px;
+  max-width: 560px;
+  text-align: center;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.button {
+  height: 52px;
+  padding: 4px 36px;
+}
+
+.note {
+  font-size: 14px;
+  line-height: 130%;
+  color: t.$color-muted;
+  margin: 8px 0 0;
+  text-align: center;
+}
+
+.form {
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+}

@@ -1,0 +1,34 @@
+$kind: http-request
+description: |-
+  Завершает сброс пароля: поглощает одноразовый токен из письма,
+  устанавливает new_password и отзывает все токены авторизации
+  пользователя (выход на всех устройствах). Недействительный токен
+  даёт 400 с ErrorDetail.loc = ["token"]; new_password не проходит
+  ограничения длины (от 8 до 128), 400 с ErrorDetail.loc =
+  ["new_password"].
+url: '{{baseUrl}}/api/v1/users/reset_password/confirm/'
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "token": "{{confirmToken}}",
+      "new_password": "{{testPassword}}"
+    }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // Токен в письме одноразовый; в автопрогоне confirmToken
+      // пуст, поэтому допустимы оба задокументированных исхода.
+      pm.test("Установить новый пароль по ссылке: статус 204 или 400", function () {
+          pm.expect([204, 400]).to.include(pm.response.code);
+      });
+settings: {}
+examples: ./.resources/Установить новый пароль по ссылке.resources/examples
+order: 12000

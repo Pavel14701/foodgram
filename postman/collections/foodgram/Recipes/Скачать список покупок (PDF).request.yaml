@@ -1,0 +1,32 @@
+$kind: http-request
+description: |-
+  Отдаёт список покупок как PDF: application/pdf, заголовок
+  Content-Disposition: attachment; filename="shopping-list.pdf".
+  Одинаковые ингредиенты из разных рецептов суммируются.
+  Листы 1..k занимают ингредиенты («Список покупок»); дальше с нового
+  листа идёт раздел «Рецепты»: по одному горизонтальному блоку на
+  рецепт, слева название, автор и кликабельная ссылка на страницу
+  рецепта ({BASE_URL}/recipes/{id}/), справа QR-код с той же ссылкой.
+  Шапка с логотипом и футер с нумерацией повторяются на каждом листе.
+  Пустой список даёт 200 с валидным пустым PDF-документом (или
+  сообщением «Список покупок пуст»).
+url: '{{baseUrl}}/api/v1/recipes/download_shopping_cart/'
+method: GET
+headers:
+  Accept: application/pdf
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: '{{apiKey}}'
+    in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Скачать список покупок (PDF): статус 200", function () {
+          pm.expect([200]).to.include(pm.response.code);
+      });
+settings: {}
+examples: ./.resources/Скачать список покупок (PDF).resources/examples
+order: 10000

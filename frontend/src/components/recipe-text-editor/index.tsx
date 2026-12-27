@@ -1,4 +1,5 @@
-import { EditorContent, useEditor } from "@tiptap/react";
+import { BubbleMenu, EditorContent, useEditor } from "@tiptap/react";
+import type { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import Link from "@tiptap/extension-link";
 import Placeholder from "@tiptap/extension-placeholder";
@@ -11,6 +12,7 @@ import {
   activeLinkHref,
   applyTextLink,
   editorToMarkdown,
+  isBubbleVisible,
   isTextToolbarActionActive,
   removeTextLink,
   runTextToolbarAction,
@@ -18,46 +20,65 @@ import {
 import styles from "./recipe-text-editor.module.scss";
 
 export interface RecipeTextEditorProps {
-  /** Markdown на входе (prefill из blocks; простой текст → абзацы). */
+  /** Markdown на входе (prefill из blocks; простой текст -> абзацы). */
   initialMarkdown: string;
   /**
    * Markdown после изменения; "" для пустого редактора (по editor.isEmpty,
-   * не по символам) — валидация «нет пустышек» опирается на это.
+   * не по символам): валидация "нет пустышек" опирается на это.
    */
   onChange: (markdown: string) => void;
   /** aria-label области ввода (доступность + тесты). */
   ariaLabel?: string | undefined;
+  /** Плейсхолдер пустого редактора (первый блок: "Расскажите рецепт..."). */
+  placeholder?: string | undefined;
+  /** Готовый инстанс редактора (интеграции/тесты булбла). */
+  onReady?: (editor: Editor) => void;
 }
 
-const TEXT_PLACEHOLDER = "Расскажите рецепт…";
+const DEFAULT_PLACEHOLDER = "Расскажите рецепт…";
 
 /**
- * WYSIWYG-редактор текст-блока (методика VC.ru): юзер печатает обычный
- * текст, выделяет и жмёт кнопки тулбара; символы разметки не показываются
- * и не требуются. Сериализация в markdown через tiptap-markdown,
+ * WYSIWYG-редактор текст-блока (методика VC.ru / Palta): чистая пишущая
+ * поверхность без хрома; форматирование: плавающим тулбаром при
+ * выделении текста (BubbleMenu), символы разметки не показываются и не
+ * требуются. Сериализация в markdown: editorToMarkdown (эталонный
+ * сериализатор prosemirror-markdown), парсинг: tiptap-markdown;
  * payload блока по-прежнему {kind:"text", text:"<markdown>"}.
  */
 export function RecipeTextEditor({
   initialMarkdown,
   onChange,
   ariaLabel = "Текст блока",
+  placeholder = DEFAULT_PLACEHOLDER,
+  onReady,
 }: RecipeTextEditorProps): ReactElement {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
   const [linkError, setLinkError] = useState("");
   const onChangeRef = useRef(onChange);
+  const onReadyRef = useRef(onReady);
+  const linkOpenRef = useRef(false);
 
   useEffect(() => {
     onChangeRef.current = onChange;
   }, [onChange]);
 
-  // useEditor до монтирования может вернуть false — нормализуем в null.
+  useEffect(() => {
+    onReadyRef.current = onReady;
+  }, [onReady]);
+
+  // Режим правки ссылки: булбл не прячется, пока открыт инлайн-инпут.
+  useEffect(() => {
+    linkOpenRef.current = linkOpen;
+  }, [linkOpen]);
+
+  // useEditor до монтирования может вернуть false: нормализуем в null.
   const editorInstance = useEditor({
     // H1 запрещён: у страницы рецепта есть собственный title.
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3] } }),
       Link.configure({ openOnClick: false, autolink: true }),
-      Placeholder.configure({ placeholder: TEXT_PLACEHOLDER }),
+      Placeholder.configure({ placeholder }),
       Markdown.configure({ html: false, breaks: false }),
     ],
     content: initialMarkdown,
@@ -74,6 +95,12 @@ export function RecipeTextEditor({
     },
   });
   const editor = editorInstance ?? null;
+
+  useEffect(() => {
+    if (editorInstance) {
+      onReadyRef.current?.(editorInstance);
+    }
+  }, [editorInstance]);
 
   const handleToolbarAction = (
     actionId: Parameters<typeof runTextToolbarAction>[1],
@@ -135,93 +162,118 @@ export function RecipeTextEditor({
     }
   };
 
-  return (
-    <div className={styles.editor}>
-      <div
-        className={styles.toolbar}
-        role="toolbar"
-        aria-label="Форматирование текста"
-      >
-        {TEXT_TOOLBAR_ACTIONS.map((action) => (
-          <button
-            key={action.id}
-            type="button"
-            title={action.title}
-            aria-label={action.title}
-            aria-pressed={
-              editor !== null && isTextToolbarActionActive(editor, action.id)
-            }
-            className={cn(styles.tool, {
-              [styles.toolActive]:
-                editor !== null &&
-                isTextToolbarActionActive(editor, action.id),
-              [styles.toolBold]: action.id === "bold",
-              [styles.toolItalic]: action.id === "italic",
-              [styles.toolStrike]: action.id === "strike",
-            })}
-            onClick={() => {
-              handleToolbarAction(action.id);
-            }}
-          >
-            {action.label}
-          </button>
-        ))}
+  /** Булбл виден при выделении; режим правки ссылки держит его открытым. */
+  const shouldShowBubble = ({
+    view,
+    state,
+  }: {
+    view: { hasFocus: () => boolean };
+    state: { selection: { empty: boolean } };
+  }): boolean => isBubbleVisible(view, state, linkOpenRef.current);
+
+  const bubbleTools = (
+    <>
+      {TEXT_TOOLBAR_ACTIONS.map((action) => (
         <button
+          key={action.id}
           type="button"
-          title="Ссылка"
-          aria-label="Ссылка"
-          className={cn(styles.tool, styles.toolText, {
-            [styles.toolActive]: linkOpen || editor?.isActive("link") === true,
+          title={action.title}
+          aria-label={action.title}
+          aria-pressed={
+            editor !== null && isTextToolbarActionActive(editor, action.id)
+          }
+          className={cn(styles.bubbleTool, {
+            [styles.bubbleToolActive]:
+              editor !== null && isTextToolbarActionActive(editor, action.id),
+            [styles.toolBold]: action.id === "bold",
+            [styles.toolItalic]: action.id === "italic",
+            [styles.toolStrike]: action.id === "strike",
           })}
           onClick={() => {
-            handleToggleLink();
+            handleToolbarAction(action.id);
           }}
         >
-          Ссылка
+          {action.label}
         </button>
-      </div>
-      {linkOpen && (
-        <div className={styles.linkRow}>
-          <input
-            className={styles.linkInput}
-            placeholder="https://ссылка на источник"
-            value={linkValue}
-            onChange={handleLinkInputChange}
-            onKeyDown={handleLinkInputKeyDown}
-          />
-          <button
-            type="button"
-            className={styles.linkApply}
-            onClick={() => {
-              handleApplyLink();
-            }}
-          >
-            Применить
-          </button>
-          {editor !== null && editor.isActive("link") && (
-            <button
-              type="button"
-              className={styles.linkRemove}
-              onClick={() => {
-                handleRemoveLink();
-              }}
-            >
-              Убрать ссылку
-            </button>
-          )}
-          <button
-            type="button"
-            className={styles.linkCancel}
-            onClick={() => {
-              setLinkOpen(false);
-              setLinkError("");
-            }}
-          >
-            Отмена
-          </button>
-        </div>
+      ))}
+      <button
+        type="button"
+        title="Ссылка"
+        aria-label="Ссылка"
+        className={cn(styles.bubbleTool, styles.bubbleToolText, {
+          [styles.bubbleToolActive]: linkOpen,
+        })}
+        onClick={() => {
+          handleToggleLink();
+        }}
+      >
+        Ссылка
+      </button>
+    </>
+  );
+
+  const bubbleLinkRow = linkOpen && (
+    <div className={styles.bubbleLinkRow}>
+      <input
+        className={styles.bubbleLinkInput}
+        placeholder="https://ссылка на источник"
+        value={linkValue}
+        autoFocus
+        onChange={handleLinkInputChange}
+        onKeyDown={handleLinkInputKeyDown}
+      />
+      <button
+        type="button"
+        className={styles.bubbleLinkApply}
+        onClick={() => {
+          handleApplyLink();
+        }}
+      >
+        Применить
+      </button>
+      {editor !== null && editor.isActive("link") && (
+        <button
+          type="button"
+          className={styles.bubbleLinkRemove}
+          onClick={() => {
+            handleRemoveLink();
+          }}
+        >
+          Убрать
+        </button>
       )}
-      {linkError && <p className={styles.linkError}>{linkError}</p>}
+      <button
+        type="button"
+        className={styles.bubbleLinkCancel}
+        onClick={() => {
+          setLinkOpen(false);
+          setLinkError("");
+        }}
+      >
+        Отмена
+      </button>
+    </div>
+  );
+
+  return (
+    <div className={styles.editor}>
+      {editor !== null && (
+        <BubbleMenu
+          editor={editorInstance}
+          shouldShow={shouldShowBubble}
+          tippyOptions={{ maxWidth: "none" }}
+        >
+          <div
+            className={styles.bubble}
+            role="toolbar"
+            aria-label="Форматирование текста"
+          >
+            {bubbleTools}
+            {bubbleLinkRow}
+          </div>
+        </BubbleMenu>
+      )}
+      {linkError && <p className={styles.bubbleLinkError}>{linkError}</p>}
       <div className={styles.editorBox}>
         <EditorContent editor={editorInstance} />
       </div>

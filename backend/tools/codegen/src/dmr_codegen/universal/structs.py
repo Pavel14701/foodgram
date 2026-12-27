@@ -18,8 +18,13 @@ _PATTERN_CHUNK = 50
 
 
 def json_dumps(value: Any) -> str:
-    """Компактный json для вставки в код."""
-    return json.dumps(value)
+    r"""Компактный json для вставки в код (юникод - как есть, не \uXXXX).
+
+    ``ensure_ascii=False``: русские описания из спеки (например,
+    description заголовка WWW-Authenticate) попадают в сгенерированный
+    код читаемым текстом - файл и так пишется в UTF-8.
+    """
+    return json.dumps(value, ensure_ascii=False)
 
 
 def default_expr(
@@ -95,10 +100,10 @@ def gen_field(
         return f"{name}: {raw_type} | msgspec.UnsetType = msgspec.UNSET"
     if raw_type.endswith(" | None") or raw_type == "None":
         return f"{name}: {raw_type} = None"
-    # Optional не-nullable поле Out-структуры: UNSET, а не None — msgspec
+    # Optional не-nullable поле Out-структуры: UNSET, а не None - msgspec
     # пропускает UNSET при encode, поэтому поле отсутствует в JSON
     # (None дал бы "field": null, которого нет в спеке: additionalProperties
-    # false и nullable не указан). Meta на таком union запрещён msgspec'ом —
+    # false и nullable не указан). Meta на таком union запрещён msgspec'ом -
     # берём тип без Meta (констрейнты Out-полей при encode всё равно не
     # проверяются).
     plain_type = py_type(spec, schema, where=where, constants=constants)
@@ -149,7 +154,7 @@ def query_struct_fields(
     owner: str = "query",
     constants: NumericConstants | None = None,
 ) -> tuple[list[str], frozenset[str]]:
-    """Поля Query-структуры; второй элемент — имена force-list полей."""
+    """Поля Query-структуры; второй элемент - имена force-list полей."""
     pairs = [(p["name"], resolve_ref(spec, p["schema"])) for p in query_params]
     fields = [
         _query_field(

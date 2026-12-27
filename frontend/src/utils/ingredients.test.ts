@@ -28,7 +28,7 @@ const flour: IngredientDraft = {
 };
 
 describe("buildIngredientsPayload", () => {
-  it("без группы — только id и amount (строка приводится к числу)", () => {
+  it("без группы: только id и amount (строка приводится к числу)", () => {
     expect(buildIngredientsPayload([flour])).toEqual([{ id: 3, amount: 300 }]);
   });
 
@@ -61,7 +61,7 @@ describe("mergeAsAlternatives (группировка вариаций)", () => 
     expect(cream.group).toBeUndefined();
   });
 
-  it("меньше двух выбранных — группы не появляются", () => {
+  it("меньше двух выбранных: группы не появляются", () => {
     const mergedOne = mergeAsAlternatives([cream, sourCream], [1], () => "x");
     expect(mergedOne[0]?.group).toBeUndefined();
     const mergedNone = mergeAsAlternatives([cream, sourCream], [], () => "x");
@@ -115,7 +115,7 @@ describe("ungroupAlternatives / pruneSoloGroups", () => {
 });
 
 describe("formatIngredientVariants («или»)", () => {
-  it("вариация — «Сливки 200 мл или Сметана 200 г»", () => {
+  it("вариация: «Сливки 200 мл или Сметана 200 г»", () => {
     expect(
       formatIngredientVariants({
         name: "Сливки",
@@ -128,7 +128,7 @@ describe("formatIngredientVariants («или»)", () => {
     ).toBe("Сливки 200 мл или Сметана 200 г");
   });
 
-  it("без альтернатив — одна позиция", () => {
+  it("без альтернатив: одна позиция", () => {
     expect(
       formatIngredientVariants({
         name: "Соль",
@@ -138,7 +138,7 @@ describe("formatIngredientVariants («или»)", () => {
     ).toBe("Соль 5 г");
   });
 
-  it("три участника вариации — через «или»", () => {
+  it("три участника вариации: через «или»", () => {
     expect(
       formatIngredientVariants({
         name: "Молоко",

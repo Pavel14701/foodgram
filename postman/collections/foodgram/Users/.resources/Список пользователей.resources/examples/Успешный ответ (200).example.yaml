@@ -1,0 +1,41 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/?page=1&limit=6'
+  method: GET
+  headers:
+    Accept: application/json
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "count": 12,
+        "num_pages": 2,
+        "per_page": 6,
+        "page": {
+          "number": 1,
+          "object_list": [
+            {
+              "id": 42,
+              "username": "anna_smirnova",
+              "first_name": "Анна",
+              "last_name": "Смирнова",
+              "is_subscribed": true,
+              "avatar": "https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png"
+            },
+            {
+              "id": 3,
+              "username": "ivan_petrov",
+              "first_name": "Иван",
+              "last_name": "Петров",
+              "is_subscribed": false,
+              "avatar": null
+            }
+          ]
+        }
+      }
+order: 1000

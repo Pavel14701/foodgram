@@ -19,7 +19,15 @@ def _normalize_content_type(media_type: str) -> str:
 
 @final
 class RawValidationParser(Parser):
-    """Парсер для validate_responses: возвращает сырые байты (или str)."""
+    """Парсер для validate_responses: сырые байты, str или JSON-объект.
+
+    Ошибки на raw-эндпоинтах (401 "нет токена" и т.п.) рендерятся тем
+    же renderer'ом, что и успех: тело - ErrorModel JSON, а Content-Type
+    остаётся raw (application/pdf). Если отдать валидатору сырые байты,
+    он отвечает "Expected `object`, got `bytes`" и превращает 401 в 422
+    (dev-режим, validate_responses). Поэтому JSON-объект декодируется,
+    а бинарные тела остаются байтами: %PDF- не парсится как JSON.
+    """
 
     __slots__ = ("content_type",)
 
@@ -33,12 +41,16 @@ class RawValidationParser(Parser):
         *,
         request: HttpRequest,
         model: Any,
-    ) -> bytes | str:
+    ) -> bytes | str | dict[str, Any]:
         """Десериализует тело ответа при включённом validate_responses."""
         raw = bytes(to_deserialize)
         if self.content_type.startswith("text/"):
             return raw.decode("utf-8")
-        return raw
+        try:
+            decoded = msgspec.json.decode(raw)
+        except msgspec.DecodeError:
+            return raw
+        return decoded if isinstance(decoded, dict) else raw
 
 
 @final
@@ -55,7 +67,7 @@ class RawRenderer(Renderer):
         to_serialize: Any,
         serializer_hook: Callable[[Any], Any],
     ) -> bytes:
-        """Bytes | Iterator[bytes] | str → bytes; ErrorModel → JSON bytes."""
+        """Bytes | Iterator[bytes] | str -> bytes; ErrorModel -> JSON bytes."""
         if isinstance(to_serialize, bytes):
             return to_serialize
         if isinstance(to_serialize, str):

@@ -8,7 +8,7 @@ ErrorDetail:
   properties:
     msg:
       type: string
-      example: size_bytes 2097153 превышает лимит 2 MiB (2097152).
+      example: size_bytes exceeds the per-purpose limit
     type:
       type: string
       example: value_error
@@ -21,15 +21,15 @@ ErrorDetail:
       example:
       - size_bytes
   examples:
-  - msg: size_bytes 2097153 превышает лимит 2 MiB (2097152).
+  - msg: size_bytes exceeds the per-purpose limit
     type: value_error
     loc:
     - size_bytes
 ErrorModel:
   type: object
   description: |
-    DMR-обёртка ошибки для 400/401/403/404/422. DRF-словаря
-    «поле → массив строк» и non_field_errors нет.
+    Единая обёртка ошибки DMR для 400, 401, 403, 404 и 422. DRF-формата
+    «поле: массив строк» и non_field_errors нет.
   additionalProperties: false
   required:
   - detail
@@ -39,13 +39,13 @@ ErrorModel:
       items:
         $ref: '#/ErrorDetail'
       example:
-      - msg: size_bytes 2097153 превышает лимит 2 MiB (2097152) для purpose=avatar.
+      - msg: size_bytes exceeds the per-purpose limit
         type: value_error
         loc:
         - size_bytes
   examples:
   - detail:
-    - msg: size_bytes 2097153 превышает лимит 2 MiB (2097152) для purpose=avatar.
+    - msg: size_bytes exceeds the per-purpose limit
       type: value_error
       loc:
       - size_bytes
@@ -469,8 +469,8 @@ LinkOut:
       format: uri
       description: |-
         Абсолютный URL канонической страницы рецепта:
-        {BASE_URL}/recipes/{recipe_id}/. Не bit.ly-шорт-линк.
-        Открывается без авторизации.
+        {BASE_URL}/recipes/{recipe_id}/. Ссылка не сокращается,
+        страница открывается без авторизации.
       example: http://localhost/recipes/7/
   examples:
   - link: http://localhost/recipes/7/

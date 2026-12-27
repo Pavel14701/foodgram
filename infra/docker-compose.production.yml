@@ -1,6 +1,6 @@
 # Прод-стек Foodgram на сервере: те же сервисы, что и в docker-compose.yml,
 # но: образы только из GHCR (без build), порты публикуются на loopback
-# (снаружи — host nginx с HTTPS), статика админки и прод-конфиг gateway
+# (снаружи - host nginx с HTTPS), статика админки и прод-конфиг gateway
 # через volumes.
 
 name: foodgram
@@ -43,8 +43,9 @@ services:
         required: false
     expose:
       - "8000"
-    # migrate + collectstatic при старте контейнера
-    command: sh -c "python manage.py migrate --no-input && python manage.py collectstatic --noinput && exec gunicorn foodgram.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --timeout 60 --access-logfile -"
+    # migrate + collectstatic при старте контейнера; --no-control-socket -
+    # сокет управления gunicorn 27 не пишется в недоступный пользователю app /app
+    command: sh -c "python manage.py migrate --no-input && python manage.py collectstatic --noinput && exec gunicorn foodgram.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --timeout 60 --access-logfile - --no-control-socket"
     volumes:
       - djstatic:/app/staticfiles
       # файлы посева: recipes.json, ingredients.csv, photos/
@@ -69,6 +70,56 @@ services:
       timeout: 3s
       retries: 10
       start_period: 20s
+
+  # Воркер AVIF-конвертации (Celery): тот же образ, что backend; брокер -
+  # Redis (CELERY_BROKER_URL, по умолчанию REDIS_URL с db /1; кэш - db /0),
+  # оригиналы качает из Garage (ключи - garage-credentials.env).
+  celery-worker:
+    logging: *logging
+    image: ghcr.io/pavel14701/foodgram-backend:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+      - path: garage-credentials.env
+        required: false
+    depends_on:
+      # backend healthy = миграции выполнены: воркер не стартует раньше таблиц
+      backend:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      garage:
+        condition: service_healthy
+    command:
+      ["celery", "-A", "foodgram", "worker", "--loglevel=info",
+       "--concurrency=2"]
+
+  # Воркер исходящей почты (transactional outbox): забирает письма из
+  # очереди и отправляет через SMTP (EMAIL_* из .env). Писем не теряет:
+  # строка outbox создаётся в транзакции доменного изменения, повтор -
+  # по бэкоффу, застрявшие - кнопкой "Повторить" в админке.
+  mail-worker:
+    logging: *logging
+    image: ghcr.io/pavel14701/foodgram-backend:latest
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+      - path: garage-credentials.env
+        required: false
+    depends_on:
+      # backend healthy = миграции выполнены: первый проход outbox не падает
+      # с "relation mailings_outboxletter does not exist"
+      backend:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: ["python", "manage.py", "send_outbox", "--loop", "--interval", "30"]
 
   seed:
     logging: *logging

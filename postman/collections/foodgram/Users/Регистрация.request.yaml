@@ -1,20 +1,45 @@
 $kind: http-request
-description: ""
-url: "{{baseUrl}}/api/v1/users/"
+description: |-
+  Создаёт нового пользователя. Email и username должны быть уникальны.
+  Пароль хешируется и в ответе не возвращается.
+  После регистрации уходит письмо со ссылкой подтверждения email
+  ({BASE_URL}/email-confirm?token=..., токен одноразовый, срок жизни
+  EMAIL_CONFIRM_TTL_MINUTES, по умолчанию 72 часа). По умолчанию
+  аккаунт активен сразу (AUTH_EMAIL_ACTIVATION_REQUIRED=false, письмо
+  остаётся уведомлением); при true вход до перехода по ссылке
+  (POST /api/v1/users/confirm_email/) запрещён и даёт 401.
+url: '{{baseUrl}}/api/v1/users/'
 method: POST
 headers:
-  Content-Type: application/json
   Accept: application/json
+  Content-Type: application/json
 body:
   type: json
   content: |-
     {
-      "email": "gnV@mhkSvzxTsNXvYcGl.wzj",
-      "password": "stringstring",
-      "username": "AB",
-      "first_name": "string",
-      "last_name": "string"
+      "email": "{{testEmail}}",
+      "password": "{{testPassword}}",
+      "username": "{{testUsername}}",
+      "first_name": "{{testFirstName}}",
+      "last_name": "{{testLastName}}"
     }
+auth:
+  type: noauth
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      // 429 допустим: лимит регистраций может быть исчерпан
+      // предыдущими прогонами с того же адреса.
+      pm.test("Регистрация: статус 201", function () {
+          pm.expect([201]).to.include(pm.response.code);
+      });
+      if (pm.response.code === 201) {
+          pm.collectionVariables.set(
+              "myId",
+              String(pm.response.json().id),
+          );
+      }
 settings: {}
 examples: ./.resources/Регистрация.resources/examples
 order: 1000

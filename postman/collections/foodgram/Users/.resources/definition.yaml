@@ -1,3 +1,3 @@
 $kind: collection
-description: ""
+description: Регистрация, профили, аватар, пароль и письма (подтверждение email, сброс пароля).
 order: 2000

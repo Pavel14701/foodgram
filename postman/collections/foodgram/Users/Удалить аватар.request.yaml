@@ -1,6 +1,9 @@
 $kind: http-request
-description: ""
-url: "{{baseUrl}}/api/v1/users/me/avatar/"
+description: |-
+  Удаляет аватар текущего пользователя. Идемпотентно: 204 и когда
+  аватара не было, и когда был. Объект в хранилище удаляется после
+  коммита транзакции.
+url: '{{baseUrl}}/api/v1/users/me/avatar/'
 method: DELETE
 headers:
   Accept: application/json
@@ -8,8 +11,15 @@ auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Удалить аватар: статус 204", function () {
+          pm.expect([204]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Удалить аватар.resources/examples
-order: 6000
+order: 7000

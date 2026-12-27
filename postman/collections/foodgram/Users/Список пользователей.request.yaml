@@ -1,18 +1,40 @@
 $kind: http-request
-description: ""
-url: "{{baseUrl}}/api/v1/users/?page=1&limit=6"
+description: |-
+  Пагинированный список пользователей. Требует авторизации.
+  Сортировка по id.
+url: '{{baseUrl}}/api/v1/users/?page=1&limit=6'
 method: GET
 headers:
   Accept: application/json
 queryParams:
-  page: "1"
-  limit: "6"
+  - key: page
+    value: '1'
+    disabled: false
+  - key: limit
+    value: '6'
+    disabled: false
 auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Список пользователей: статус 200", function () {
+          pm.expect([200]).to.include(pm.response.code);
+      });
+      if (pm.response.code !== 200) { return; }
+      const list = pm.response.json().page.object_list;
+      const myId = Number(pm.variables.get("myId"));
+      const foreign = list.find(function (item) {
+          return item.id !== myId;
+      });
+      if (foreign) {
+          pm.collectionVariables.set("userId", String(foreign.id));
+      }
 settings: {}
 examples: ./.resources/Список пользователей.resources/examples
 order: 2000

@@ -1,4 +1,4 @@
-# Образ для garage-bootstrap: у dxflrs/garage внутри нет шелла, а bootstrap.sh —
+# Образ для garage-bootstrap: у dxflrs/garage внутри нет шелла, а bootstrap.sh -
 # bash-скрипт. Забираем бинарь /garage в alpine и линкуем на прежний путь,
 # чтобы скрипт не менялся.
 FROM dxflrs/garage:v1.0.1 AS garage

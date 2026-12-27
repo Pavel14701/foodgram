@@ -7,7 +7,7 @@
 BACKEND_ROOT ищется маркером ``src/foodgram`` вверх по дереву, а не
 фиксированным ``parents[N]``: пакет живёт в ``tools/codegen/src`` на
 4 уровня глубже прежнего ``scripts/``, а mutmut копирует пакет в
-``mutants/tools/codegen/src`` — относительная глубина в копии другая
+``mutants/tools/codegen/src`` - относительная глубина в копии другая
 (см. [mutmut] в backend/setup.cfg и .github/workflows/mutation-nightly.yml).
 """
 
@@ -40,9 +40,9 @@ CONFIG: CodegenConfig = CodegenConfig(
     cwd=BACKEND_ROOT,
     spec_path=REPO_ROOT / "postman" / "specs" / "openapi.yaml",
     #: Доменная логика разложена по приложениям: logic.py на верхнем
-    #: уровне каждого пакета src/ (foodgram — root-app auth/users,
-    #: recipes и cart — пакеты верхнего уровня; см.
-    #: src/foodgram/models.py — почему auth остался в корне).
+    #: уровне каждого пакета src/ (foodgram - root-app auth/users,
+    #: recipes и cart - пакеты верхнего уровня; см.
+    #: src/foodgram/models.py - почему auth остался в корне).
     services_glob="src/*/logic.py",
     out_dir=BACKEND_ROOT / "src" / "api" / "generated",
     render=RenderConfig(
@@ -56,9 +56,9 @@ CONFIG: CodegenConfig = CodegenConfig(
         contracts_module=f"{GEN_PKG}.contracts",
         runtime_module=f"{GEN_PKG}.runtime",
         actor_module=f"{GEN_PKG}.actor",
-        # Домен «пользователи и авторизация» остаётся в корневом
+        # Домен "пользователи и авторизация" остаётся в корневом
         # приложении foodgram (см. src/foodgram/models.py): runtime.py
-        # импортирует оттуда AuthToken — документированный шов.
+        # импортирует оттуда AuthToken - документированное исключение.
         auth_infra_module="foodgram.infra.auth",
         token_auth_module="api.token_auth",
         renderers_module="api.renderers",

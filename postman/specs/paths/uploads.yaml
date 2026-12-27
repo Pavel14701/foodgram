@@ -4,27 +4,29 @@
     - Uploads
     summary: Получить presigned PUT URL
     description: |
-      Per-purpose лимиты: avatar ≤ 2 MiB, recipe_image ≤ 10 MiB,
-      recipe_attachment — изображения ≤ 10 MiB, видео ≤ 100 MiB.
-      При превышении → 400 (ErrorDetail.loc = ["size_bytes"]).
+      Выдаёт подписанный PUT URL для загрузки файла в хранилище.
+      Лимиты размера по purpose: avatar не больше 2 MiB, recipe_image
+      не больше 10 MiB, recipe_attachment: картинки не больше 10 MiB,
+      видео не больше 100 MiB. Превышение даёт 400 с
+      ErrorDetail.loc = ["size_bytes"].
 
-      Допустимые content_type per-purpose: recipe_image/avatar —
+      Допустимые content_type по purpose: recipe_image и avatar -
       image/png, image/jpeg, image/webp, image/gif, image/avif;
-      recipe_attachment — image/jpeg, image/png, image/webp, image/avif,
-      video/mp4, video/webm. Несоответствие → 400
-      (ErrorDetail.loc = ["content_type"]). Конвертацию в AVIF делает
-      клиент — бэкенд принимает image/avif как есть.
+      recipe_attachment - image/jpeg, image/png, image/webp, image/avif,
+      video/mp4, video/webm. Несоответствие даёт 400 с
+      ErrorDetail.loc = ["content_type"].
 
-      object_key: {prefix}/{user_id}/[{attachments}/]{uuid}.{ext}, где
-      prefix — "recipes" или "avatars" (для recipe_attachment добавляется
-      сегмент attachments/), user_id ≥ 1. Префикс проверяется на бэке при
-      использовании ключа в POST /api/recipes/ /
-      PATCH /api/recipes/{recipe_id} / PUT /api/users/me/avatar/ /
-      attachments (чужой → 403).
+      object_key имеет формат {prefix}/{user_id}/[{attachments}/]{uuid}.{ext},
+      где prefix равен "recipes" или "avatars" (для recipe_attachment
+      добавляется сегмент attachments/), user_id >= 1. Бэкенд проверяет
+      префикс при использовании ключа в POST /api/v1/recipes/,
+      PATCH /api/v1/recipes/{recipe_id}/, PUT /api/v1/users/me/avatar/
+      и в блоках рецепта (чужой префикс даёт 403).
 
-      Клиент ОБЯЗАН залить файл на upload_url методом PUT с Content-Type,
-      совпадающим с content_type, и БЕЗ Authorization (подпись уже в URL).
-      См. «Поток загрузки» в info.description.
+      Файл заливается на upload_url методом PUT с Content-Type, равным
+      content_type из этого запроса, и без заголовка Authorization
+      (подпись уже в URL). Полный поток: «Загрузка файла (presigned)»
+      в info.description.
     operationId: createPresignedUpload
     security:
     - tokenAuth: []
@@ -37,19 +39,19 @@
             $ref: ../schemas/uploads.yaml#/PresignUploadIn
           examples:
             recipe-image:
-              summary: Картинка рецепта (≤ 10 MiB)
+              summary: Картинка рецепта (не больше 10 MiB)
               value:
                 purpose: recipe_image
                 content_type: image/jpeg
                 size_bytes: 245760
             avatar:
-              summary: Аватар (≤ 2 MiB)
+              summary: Аватар (не больше 2 MiB)
               value:
                 purpose: avatar
                 content_type: image/png
                 size_bytes: 524288
             recipe-attachment-video:
-              summary: Видео-вложение рецепта (≤ 100 MiB)
+              summary: Видео-вложение рецепта (не больше 100 MiB)
               value:
                 purpose: recipe_attachment
                 content_type: video/mp4

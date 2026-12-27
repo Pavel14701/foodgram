@@ -3,7 +3,7 @@
 import django.db.models.deletion
 from django.db import migrations, models
 
-#: Легаси-kind вложения → kind блока контента.
+#: Легаси-kind вложения -> kind блока контента.
 _ATTACHMENT_KIND_TO_BLOCK_KIND = {
     'image': 'image',
     'video': 'video',
@@ -12,13 +12,13 @@ _ATTACHMENT_KIND_TO_BLOCK_KIND = {
 
 
 def convert_attachments_to_blocks(apps, schema_editor):
-    """ДАТА-МИГРАЦИЯ: text + attachments рецепта → блоки контента.
+    """ДАТА-МИГРАЦИЯ: text + attachments рецепта -> блоки контента.
 
-    Для каждого рецепта (без блоков — проверка делает перенос идемпотентным
+    Для каждого рецепта (без блоков - проверка делает перенос идемпотентным
     по логике): text-блок с order 0 из непустого Recipe.text, затем
-    вложения (в порядке order, id) → image/video/video_link блоки
+    вложения (в порядке order, id) -> image/video/video_link блоки
     с продолжением нумерации order. Модель RecipeAttachment удаляется
-    следующим operations — это разовая миграция.
+    следующим operations - это разовая миграция.
     """
     Recipe = apps.get_model('recipes', 'Recipe')
     RecipeAttachment = apps.get_model('recipes', 'RecipeAttachment')
@@ -26,7 +26,7 @@ def convert_attachments_to_blocks(apps, schema_editor):
 
     for recipe in Recipe.objects.iterator():
         if recipe.blocks.exists():
-            continue  # блоки уже есть — повторный перенос не дублирует их
+            continue  # блоки уже есть - повторный перенос не дублирует их
         blocks = []
         next_order = 0
         if recipe.text:

@@ -1,0 +1,35 @@
+$kind: http-request
+description: |-
+  Только для авторизованных. Get-or-create: если ингредиент с таким
+  именем уже существует (сравнение без учёта регистра), возвращается
+  существующий (201), иначе создаётся новый (created_by равен автору
+  запроса). Инвалидация кэша поиска ингредиентов выполняется на
+  бэкенде.
+url: '{{baseUrl}}/api/v1/ingredients/'
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Капуста белокочанная",
+      "measurement_unit": "кг"
+    }
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: '{{apiKey}}'
+    in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Создать ингредиент (get-or-create): статус 201", function () {
+          pm.expect([201]).to.include(pm.response.code);
+      });
+settings: {}
+examples: ./.resources/Создать ингредиент (get-or-create).resources/examples
+order: 2000

@@ -1,20 +1,27 @@
 $kind: http-request
-description: ""
-url: "{{baseUrl}}/api/v1/recipes/:recipe_id/"
+description: |-
+  Удаляет рецепт; объект обложки в хранилище удаляется после коммита
+  транзакции. Блоки контента (строки RecipeBlock и их строки
+  галерей) удаляются каскадом вместе с рецептом; сами объекты
+  хранилища для блоков не чистятся. Удалить может только автор,
+  иначе 403.
+url: '{{baseUrl}}/api/v1/recipes/{{recipeId}}/'
 method: DELETE
 headers:
   Accept: application/json
-pathVariables:
-  - key: recipe_id
-    value: "1921"
-    disabled: false
-    description: "(Required) "
 auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Удалить рецепт: статус 204", function () {
+          pm.expect([204]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Удалить рецепт.resources/examples
-order: 6000
+order: 11000

@@ -1,35 +1,21 @@
-"""Сид демо-данных: теги и ингредиенты (идемпотентно)."""
+"""Команда seed_demo: минимальный демо-сид (теги + ингредиенты).
 
-import csv
-from collections.abc import Iterator
+Логика - в foodgram.seeding (SRP); здесь только CLI и сводный вывод.
+DEFAULT_TAGS реэкспортируется из seeding.constants ради обратной
+совместимости импорта (тесты: from ...commands.seed_demo import
+DEFAULT_TAGS) - раньше список дублировался с seed_recipes.
+"""
+
 from pathlib import Path
 from typing import Any
 
 from django.core.management.base import BaseCommand
 
-from recipes.models import Ingredient, Tag
+from foodgram.seeding.constants import DEFAULT_INGREDIENTS_CSV, DEFAULT_TAGS
+from foodgram.seeding.ingredients import upsert_demo_ingredients
+from foodgram.seeding.tags import upsert_tags
 
-REPO_ROOT = Path(__file__).resolve().parents[4].parent
-DEFAULT_CSV = REPO_ROOT / "data" / "ingredients.csv"
-
-DEFAULT_TAGS: list[tuple[str, str]] = [
-    ("Завтрак", "breakfast"),
-    ("Обед", "lunch"),
-    ("Ужин", "dinner"),
-    ("Десерт", "dessert"),
-    ("Напиток", "drink"),
-]
-
-
-def _iter_csv_ingredients(csv_file: Path) -> Iterator[tuple[str, str]]:
-    """Читает пары (название, единица измерения) из CSV-файла."""
-    with csv_file.open(encoding="utf-8") as handle:
-        for row in csv.reader(handle):
-            if not row or row[0].strip().lower() == "название":
-                continue
-            name = row[0].strip()
-            unit = row[1].strip() if len(row) > 1 else "шт."
-            yield name, unit
+__all__ = ["DEFAULT_TAGS", "Command"]
 
 
 class Command(BaseCommand):
@@ -44,7 +30,7 @@ class Command(BaseCommand):
         parser.add_argument(
             "csv_path",
             nargs="?",
-            default=str(DEFAULT_CSV),
+            default=str(DEFAULT_INGREDIENTS_CSV),
         )
 
     def handle(
@@ -54,23 +40,11 @@ class Command(BaseCommand):
         **options: object,
     ) -> None:
         """Создаёт теги и ингредиенты, пропуская существующие."""
-        created_tags = 0
-        for name, slug in DEFAULT_TAGS:
-            _, created = Tag.objects.get_or_create(
-                slug=slug,
-                defaults={"name": name},
-            )
-            created_tags += int(created)
-
+        created_tags = len(upsert_tags())
         created_ingredients = 0
         csv_file = Path(csv_path)
         if csv_file.exists():
-            for name, unit in _iter_csv_ingredients(csv_file):
-                _, created = Ingredient.objects.get_or_create(
-                    name=name,
-                    defaults={"measurement_unit": unit},
-                )
-                created_ingredients += int(created)
+            created_ingredients = upsert_demo_ingredients(csv_file)
         else:
             self.stdout.write(
                 self.style.WARNING(f"CSV не найден: {csv_file}"),

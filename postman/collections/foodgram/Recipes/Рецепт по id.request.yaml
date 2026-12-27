@@ -1,16 +1,25 @@
 $kind: http-request
-description: ""
-url: "{{baseUrl}}/api/v1/recipes/:recipe_id/"
+description: |-
+  Полный рецепт, в отличие от элемента списка, с blocks. Флаги
+  is_favorited и is_in_shopping_cart вычисляются для владельца
+  валидного токена; для анонима оба false.
+url: '{{baseUrl}}/api/v1/recipes/{{recipeId}}/'
 method: GET
 headers:
   Accept: application/json
-pathVariables:
-  - key: recipe_id
-    value: "1921"
-    disabled: false
-    description: "(Required) "
 auth:
-  type: noauth
+  type: apikey
+  credentials:
+    key: Authorization
+    value: '{{apiKey}}'
+    in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Рецепт по id: статус 200", function () {
+          pm.expect([200]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Рецепт по id.resources/examples
-order: 4000
+order: 3000

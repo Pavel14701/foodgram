@@ -12,10 +12,10 @@
 - провал при теле ответа вне контракта
   (делегирование ``response_schema_conformance``);
 - ожидаемый шум подавляется и только считается:
-  1) 401 на защищённых эндпоинтах — скрипт ходит без токена,
+  1) 401 на защищённых эндпоинтах - скрипт ходит без токена,
      а мусорный заголовок Authorization даёт 401 даже там,
      где токен необязателен;
-  2) Django-фолбэк 404 — HTML-страница вместо ErrorModel для путей,
+  2) Django-фолбэк 404 - HTML-страница вместо ErrorModel для путей,
      которые не сматчил URL-резолвер (``<int:...>`` не принимает
      нецелочисленные и отрицательные значения; известное допущение
      контракта).
@@ -25,12 +25,12 @@
     python -m scripts.schema_check
 
 Переменные окружения:
-    SCHEMA_CHECK_BASE_URL — базовый URL API
+    SCHEMA_CHECK_BASE_URL - базовый URL API
         (по умолчанию ``http://127.0.0.1:8000``);
-    SCHEMA_CHECK_MAX_TIME — бюджет времени в секундах
+    SCHEMA_CHECK_MAX_TIME - лимит времени в секундах
         (по умолчанию 90).
 
-Код возврата: 0 — без провалов и ошибок движка, 1 — иначе.
+Код возврата: 0 - без провалов и ошибок движка, 1 - иначе.
 """
 
 from __future__ import annotations
@@ -79,7 +79,7 @@ class Suppression:
     """Счётчики подавленного ожидаемого шума.
 
     Проверки могут вызываться повторно при шринке Hypothesis, поэтому
-    счётчики — оценка объёма шума, а не точное число запросов.
+    счётчики - оценка объёма шума, а не точное число запросов.
     """
 
     auth_401: int = 0
@@ -120,7 +120,7 @@ def _is_fallback_404(response: Response) -> bool:
 
 
 def _build_config(base_url: str, max_time: int) -> SchemathesisConfig:
-    """Собирает конфиг schemathesis: набор проверок, фазы, бюджет."""
+    """Собирает конфиг schemathesis: набор проверок, фазы, лимит времени."""
     return SchemathesisConfig.from_dict(
         {
             "base-url": base_url,
@@ -128,7 +128,7 @@ def _build_config(base_url: str, max_time: int) -> SchemathesisConfig:
             "max-failures": MAX_FAILURES,
             "wait-for-schema": WAIT_FOR_SCHEMA,
             # Дев-сервер под параллельной нагрузкой отвечает дольше
-            # секунды — таймаут транспорта не должен ронять прогон.
+            # секунды - таймаут транспорта не должен ронять прогон.
             "request-timeout": REQUEST_TIMEOUT,
             "checks": {
                 # Включаем только единую обёртку над встроенными
@@ -273,7 +273,7 @@ def main() -> int:
             print(f"  [fatal] {event.exception}", flush=True)
             return 1
         elif isinstance(event, events.EngineFinished):
-            # after-run-провалы class-based проверок; их не было —
+            # after-run-провалы class-based проверок; их не было -
             # все проверки функции, но на всякий случай копим и их.
             stats.failures.extend(
                 RecordedFailure(failure=failure, sample="")

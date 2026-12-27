@@ -1,7 +1,7 @@
 # ── Сборка: runtime-зависимости строго из uv.lock, кэш uv в BuildKit-кэше ──
 FROM python:3.15-slim AS builder
 
-# uv копируется готовым бинарником — pip в образ не устанавливается
+# uv копируется готовым бинарником - pip в образ не устанавливается
 COPY --from=ghcr.io/astral-sh/uv:0.13.12 /uv /uvx /bin/
 
 ENV UV_COMPILE_BYTECODE=1 \
@@ -37,7 +37,10 @@ WORKDIR /app
 
 EXPOSE 8000
 
-# Продакшен-сервер (WSGI): manage.py runserver в образе не используется
-CMD ["gunicorn", "foodgram.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "60", "--access-logfile", "-"]
+# Продакшен-сервер (WSGI): manage.py runserver в образе не используется.
+# --no-control-socket: gunicorn 27 по умолчанию держит unix-сокет управления
+# в /app/.gunicorn - каталог принадлежит root, у пользователя app там нет
+# прав (ERROR "Control server error" при каждом старте); интерфейс не используем.
+CMD ["gunicorn", "foodgram.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "3", "--timeout", "60", "--access-logfile", "-", "--no-control-socket"]
 
 USER app

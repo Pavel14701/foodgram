@@ -1,23 +1,32 @@
 $kind: http-request
-description: ""
-url: "{{baseUrl}}/api/v1/users/set_password/"
+description: |-
+  Меняет пароль текущего пользователя. Требует current_password для
+  подтверждения; при несовпадении даёт 400.
+url: '{{baseUrl}}/api/v1/users/set_password/'
 method: POST
 headers:
-  Content-Type: application/json
   Accept: application/json
+  Content-Type: application/json
 body:
   type: json
   content: |-
     {
-      "current_password": "string",
-      "new_password": "stringstring"
+      "current_password": "{{runnerPassword}}",
+      "new_password": "{{runnerPassword}}"
     }
 auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Сменить пароль: статус 204", function () {
+          pm.expect([204]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Сменить пароль.resources/examples
-order: 4000
+order: 8000

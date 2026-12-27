@@ -1,0 +1,38 @@
+$kind: http-request
+description: |-
+  Только для авторизованных. Get-or-create: если тег с таким name
+  уже существует (сравнение без учёта регистра), возвращается
+  существующий (201), иначе создаётся новый. slug генерирует
+  бэкенд: транслит имени (латиница, строчные, дефисы вместо
+  пробелов); при пустом результате или коллизии с существующим
+  slug добавляется суффикс из uuid4.hex[:8]. Фронт создаёт тег и
+  подставляет полученный slug в payload рецепта (POST/PATCH
+  /api/v1/recipes/, tags: [slug, ...]), контракт рецептов не
+  меняется.
+url: '{{baseUrl}}/api/v1/tags/'
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {
+      "name": "Завтраки на скорую руку"
+    }
+auth:
+  type: apikey
+  credentials:
+    key: Authorization
+    value: '{{apiKey}}'
+    in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Создать тег (get-or-create): статус 201", function () {
+          pm.expect([201]).to.include(pm.response.code);
+      });
+settings: {}
+examples: ./.resources/Создать тег (get-or-create).resources/examples
+order: 2000

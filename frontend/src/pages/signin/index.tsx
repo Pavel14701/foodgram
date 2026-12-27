@@ -7,6 +7,7 @@ import {
   Form,
   FormTitle,
   Input,
+  LinkComponent,
   Main,
 } from "../../components";
 import { AuthContext } from "../../contexts";
@@ -64,6 +65,11 @@ export function SignIn({
             placeholder="Пароль"
             submitError={submitError}
             onChange={onChange}
+          />
+          <LinkComponent
+            href="/forgot-password"
+            className={styles.forgotLink}
+            title="Забыли пароль?"
           />
           <Button
             modifier="style_dark"

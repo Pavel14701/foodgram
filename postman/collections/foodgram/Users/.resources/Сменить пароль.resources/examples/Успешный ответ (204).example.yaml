@@ -1,0 +1,21 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/set_password/'
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "current_password": "{{runnerPassword}}",
+        "new_password": "{{runnerPassword}}"
+      }
+response:
+  statusCode: 204
+  statusText: No Content
+  headers: {}
+  body:
+    type: text
+    content: ''
+order: 1000

@@ -8,7 +8,7 @@ from foodgram.models import User
 
 
 class Command(BaseCommand):
-    """python manage.py bootstrap_admin — вход в админку (см. README)."""
+    """python manage.py bootstrap_admin - вход в админку (см. README)."""
 
     help = (  # noqa: VNE003
         "Создаёт/обновляет суперпользователя из DJANGO_SUPERUSER_EMAIL/"

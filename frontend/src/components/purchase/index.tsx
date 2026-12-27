@@ -100,7 +100,7 @@ export function Purchase({
       {expanded && ingredients && ingredients.length > 0 && (
         <ul className={styles.purchaseIngredients}>
           {ingredients.map((ingredient) => {
-            // Вариации («или то, или то») показываем одной строкой через «или».
+            // Вариации ("или то, или то") показываем одной строкой через "или".
             const hasAlternatives = ingredient.alternatives.length > 0;
             return (
               <li key={ingredient.id}>

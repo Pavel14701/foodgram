@@ -23,6 +23,7 @@ export interface SignUpProps {
   }) => void;
   submitError: SubmitErrorState;
   setSubmitError: (state: SubmitErrorState) => void;
+  successNotice?: string | undefined;
 }
 
 interface SignUpValues {
@@ -37,6 +38,7 @@ export function SignUp({
   onSignUp,
   submitError,
   setSubmitError,
+  successNotice,
 }: SignUpProps): ReactElement {
   const [values, setValues] = useState<SignUpValues>({
     first_name: "",
@@ -113,6 +115,11 @@ export function SignUp({
           >
             Создать аккаунт
           </Button>
+          {successNotice !== undefined && successNotice !== "" && (
+            <p className={styles.successNote} role="status">
+              {successNotice}
+            </p>
+          )}
         </Form>
       </Container>
     </Main>

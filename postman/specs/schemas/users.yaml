@@ -1,6 +1,6 @@
 UserCreateIn:
   type: object
-  description: Данные регистрации — email, пароль, username, имя, фамилия.
+  description: Данные регистрации (email, пароль, username, имя, фамилия).
   additionalProperties: false
   required:
   - email
@@ -42,7 +42,7 @@ UserCreateIn:
     last_name: Петров
 PasswordChangeIn:
   type: object
-  description: Смена пароля — текущий и новый.
+  description: Смена пароля (текущий и новый).
   additionalProperties: false
   required:
   - current_password
@@ -63,7 +63,7 @@ PasswordChangeIn:
     new_password: parol_5678
 ResetPasswordIn:
   type: object
-  description: Email для запроса сброса пароля (no-op без SMTP).
+  description: Email для запроса сброса пароля (письмо со ссылкой).
   additionalProperties: false
   required:
   - email
@@ -86,14 +86,34 @@ AvatarIn:
       type: string
       minLength: 1
       maxLength: 100
-      pattern: ^avatars/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif)$
+      pattern: ^avatars/[1-9][0-9]*/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpe?g|webp|gif|avif)$
       description: |
-        object_key из POST /api/uploads/presign/ (purpose=avatar).
-        Префикс avatars/{user_id}/ проверяется на бэке: чужой префикс → 403.
-        HeadObject: нет объекта → 400, ErrorDetail.loc = ["avatar_key"].
+        object_key из POST /api/v1/uploads/presign/ (purpose=avatar).
+        Префикс avatars/{user_id}/ проверяется на бэкенде: чужой префикс
+        даёт 403. Если объекта в хранилище нет, даёт 400 с
+        ErrorDetail.loc = ["avatar_key"].
+        После привязки ключа бэкенд асинхронно конвертирует картинку в
+        AVIF: URL может сменить расширение на .avif через несколько секунд.
       example: avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png
   examples:
   - avatar_key: avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png
+UserUpdateIn:
+  type: object
+  description: |
+    Частичное обновление личного профиля (PATCH /api/v1/users/me/).
+    mailouts_enabled - согласие на массовые рассылки; выключить рассылки
+    можно и ссылкой из письма ({BASE_URL}/unsubscribe?token=...).
+    Неизвестное поле даёт 400 (ErrorModel).
+  additionalProperties: false
+  properties:
+    mailouts_enabled:
+      type: boolean
+      description: |
+        true - получать рассылки (письма уходят только на
+        подтверждённый email), false - отписаться.
+      example: false
+  examples:
+  - mailouts_enabled: false
 UserPublicOut:
   type: object
   description: Публичный профиль (без email). Используется в author рецепта и списках.
@@ -121,9 +141,9 @@ UserPublicOut:
     is_subscribed:
       type: boolean
       description: |
-        Подписан ли текущий viewer на этого пользователя. Для анонима —
-        false. Для собственного профиля — false всегда (нельзя подписаться
-        на себя).
+        Подписан ли текущий пользователь на этого пользователя.
+        Для анонима false. Для собственного профиля всегда false:
+        подписаться на себя нельзя.
       example: true
     avatar:
       type:
@@ -141,8 +161,11 @@ UserPublicOut:
 UserPrivateOut:
   type: object
   description: |
-    Приватный профиль (с email). Только для /api/users/me/, registerUser
-    и updateAvatar.
+    Личный профиль (с email). Возвращается только /api/v1/users/me/,
+    registerUser и updateAvatar. email_confirmed - подтверждён ли email
+    ссылкой из письма; mailouts_enabled - согласие на массовые рассылки
+    (транзакционные письма, подтверждение и сброс пароля, отправляются
+    независимо от него).
   additionalProperties: false
   required:
   - id
@@ -151,6 +174,8 @@ UserPrivateOut:
   - first_name
   - last_name
   - is_subscribed
+  - email_confirmed
+  - mailouts_enabled
   - avatar
   properties:
     id:
@@ -173,9 +198,25 @@ UserPrivateOut:
     is_subscribed:
       type: boolean
       description: |
-        Для собственного профиля (/api/users/me/) всегда false — нельзя
-        подписаться на себя.
+        Для собственного профиля (/api/v1/users/me/) всегда false:
+        подписаться на себя нельзя.
       example: false
+    email_confirmed:
+      type: boolean
+      description: |
+        Подтверждён ли адрес электронной почты (переход по ссылке из
+        письма). false означает, что письмо ещё не подтверждено; при
+        AUTH_EMAIL_ACTIVATION_REQUIRED=true вход до подтверждения
+        запрещён (401).
+      example: true
+    mailouts_enabled:
+      type: boolean
+      description: |
+        Согласие на массовые рассылки (новый рецепт автора, newsletter,
+        дайджест). Транзакционные письма (подтверждение email, сброс
+        пароля) отправляются независимо от этого флага. Массовые письма
+        уходят только на подтверждённый email.
+      example: true
     avatar:
       type:
       - string
@@ -189,6 +230,8 @@ UserPrivateOut:
     first_name: Анна
     last_name: Смирнова
     is_subscribed: false
+    email_confirmed: true
+    mailouts_enabled: true
     avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
 UserWithRecipesPublicOut:
   type: object
@@ -219,7 +262,8 @@ UserWithRecipesPublicOut:
     is_subscribed:
       type: boolean
       description: |
-        В ответах subscribe/listSubscriptions всегда true (подписан).
+        В ответах subscribe и listSubscriptions всегда true: подписка
+        активна.
       example: true
     avatar:
       type:
@@ -249,7 +293,7 @@ UserWithRecipesPublicOut:
       type: integer
       minimum: 0
       description: |
-        ОБЩЕЕ число рецептов автора, не ограниченное recipes_limit.
+        Общее число рецептов автора; от recipes_limit не зависит.
       example: 8
   examples:
   - id: 42
@@ -272,3 +316,67 @@ UserWithRecipesPublicOut:
       image: https://storage.example.com/recipes/42/4e5f6a7b-8c9d-4e0f-a1b2-5c6d7e8f9a0b.jpg
       cooking_time: 40
     recipes_count: 8
+
+EmailConfirmIn:
+  type: object
+  description: |
+    Одноразовый токен подтверждения email из письма. Ссылка в письме
+    ведёт на {BASE_URL}/email-confirm?token=... Повторный переход,
+    просрочка (EMAIL_CONFIRM_TTL_MINUTES) и токен от ссылки другого
+    типа дают один и тот же 400 без деталей.
+  additionalProperties: false
+  required:
+  - token
+  properties:
+    token:
+      type: string
+      minLength: 1
+      maxLength: 256
+      example: 9f1c4e6a2b7d4f8a9c0b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a
+  examples:
+  - token: 9f1c4e6a2b7d4f8a9c0b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a
+ResendEmailConfirmIn:
+  type: object
+  description: |
+    Email для повторной отправки письма подтверждения. Ответ всегда 204:
+    существование учётной записи не раскрывается. 429 означает, что
+    превышен лимит повторных отправок с одного email
+    (AUTH_THROTTLE_RESEND_*).
+  additionalProperties: false
+  required:
+  - email
+  properties:
+    email:
+      type: string
+      format: email
+      maxLength: 254
+      example: ivan@example.com
+  examples:
+  - email: ivan@example.com
+ResetPasswordConfirmIn:
+  type: object
+  description: |
+    Установка нового пароля по ссылке из письма.
+    Токен берётся из ссылки {BASE_URL}/reset-password/confirm?token=...,
+    он одноразовый (срок жизни EMAIL_RESET_TTL_MINUTES); после успеха
+    все токены авторизации пользователя отзываются (выход на всех
+    устройствах). Ограничения new_password те же, что в PasswordChangeIn.
+  additionalProperties: false
+  required:
+  - token
+  - new_password
+  properties:
+    token:
+      type: string
+      minLength: 1
+      maxLength: 256
+      example: 9f1c4e6a2b7d4f8a9c0b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a
+    new_password:
+      type: string
+      format: password
+      minLength: 8
+      maxLength: 128
+      example: parol_5678
+  examples:
+  - token: 9f1c4e6a2b7d4f8a9c0b1d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f2a
+    new_password: parol_5678

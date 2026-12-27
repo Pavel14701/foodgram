@@ -1,46 +1,51 @@
 $kind: http-request
-description: |
-  image_key — optional. Если не передан — картинка не меняется.
-  Если передан: проверка префикса recipes/{user_id}/ (чужой → 403) + HeadObject
-  (нет объекта → 400, ErrorDetail.loc = ["image_key"]).
+description: |-
+  Обновляет рецепт. image_key необязателен: если не передан,
+  картинка не меняется. Если передан, бэкенд проверяет префикс
+  recipes/{user_id}/ (чужой даёт 403) и наличие объекта в хранилище
+  (нет объекта, 400 с ErrorDetail.loc = ["image_key"]).
 
-  null-значения в полях запрещены (nullable не указан) — чтобы «очистить»
-  поле, просто не включайте его в JSON. Сбросить tags / ingredients в пустой
-  массив через PATCH нельзя (minItems: 1); для этого пересоздайте рецепт.
-url: "{{baseUrl}}/api/v1/recipes/:recipe_id/"
+  blocks необязателен. Если не передан, блоки не меняются; если
+  передан, список заменяется целиком (старые блоки и строки галерей
+  удаляются), превью text пересчитывается. Условия по kind те же,
+  что в POST /api/v1/recipes/.
+
+  ingredients: group работает как в POST /api/v1/recipes/
+  (взаимозаменяемые альтернативы, не меньше 2 строк в группе).
+
+  Значения null в полях запрещены (nullable не указан): чтобы
+  очистить поле, просто не включайте его в JSON. Сбросить tags,
+  ingredients или blocks в пустой массив через PATCH нельзя
+  (minItems: 1); для этого пересоздайте рецепт. Пустой PATCH {}
+  ничего не меняет и возвращает текущий рецепт.
+url: '{{baseUrl}}/api/v1/recipes/{{recipeId}}/'
 method: PATCH
 headers:
-  Content-Type: application/json
   Accept: application/json
-pathVariables:
-  - key: recipe_id
-    value: "1921"
-    disabled: false
-    description: "(Required) "
+  Content-Type: application/json
 body:
   type: json
   content: |-
     {
-      "name": "string",
-      "image_key": "recipes/2/de5076b5-8352-7cf6-c03c-938a570eca86.webp",
+      "name": "Оливье классический по-домашнему",
+      "cooking_time": 45,
       "tags": [
-        "-oubgu"
-      ],
-      "cooking_time": 8261,
-      "text": "string",
-      "ingredients": [
-        {
-          "id": 8206,
-          "amount": 864
-        }
+        "lunch"
       ]
     }
 auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Обновить рецепт: статус 200", function () {
+          pm.expect([200]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Обновить рецепт.resources/examples
-order: 5000
+order: 4000

@@ -609,6 +609,27 @@ function PlayIcon(props: IconProps): ReactElement {
   );
 }
 
+function SearchIcon(props: IconProps): ReactElement {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      width={14}
+      height={14}
+      viewBox="0 0 14 14"
+      fill="none"
+      {...props}
+    >
+      <circle cx={5.5} cy={5.5} r={4.75} stroke="#A0A0A0" strokeWidth={1.5} />
+      <path
+        d="m9.3 9.3 3.2 3.2"
+        stroke="#A0A0A0"
+        strokeWidth={1.5}
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 export const Icons = {
   StarIcon,
   ReceiptDelete: ReceiptDeleteIcon,
@@ -638,6 +659,7 @@ export const Icons = {
   DeleteAvatarIcon,
   CopyLinkIcon,
   PlayIcon,
+  SearchIcon,
 };
 
 export default Icons;

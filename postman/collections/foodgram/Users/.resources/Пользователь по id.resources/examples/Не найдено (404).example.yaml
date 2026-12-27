@@ -1,0 +1,23 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/{{userId}}/'
+  method: GET
+  headers:
+    Accept: application/json
+response:
+  statusCode: 404
+  statusText: Not Found
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "recipe not found",
+            "type": "user_msg"
+          }
+        ]
+      }
+order: 3000

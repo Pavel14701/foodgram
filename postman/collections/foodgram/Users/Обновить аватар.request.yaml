@@ -1,25 +1,65 @@
 $kind: http-request
-description: |
-  avatar_key — из POST /api/v1/uploads/presign/ (purpose=avatar). Бэкенд
-  проверяет префикс avatars/{user_id}/ (чужой → 403) и делает HeadObject
-  (нет объекта → 400, ErrorDetail.loc = ["avatar_key"]).
-url: "{{baseUrl}}/api/v1/users/me/avatar/"
+description: |-
+  Принимает avatar_key, полученный из POST /api/v1/uploads/presign/
+  (purpose=avatar). Бэкенд проверяет, что префикс avatars/{user_id}/
+  принадлежит текущему пользователю (чужой префикс даёт 403), и
+  проверяет наличие объекта в хранилище (нет объекта, 400 с
+  ErrorDetail.loc = ["avatar_key"]). После привязки ключа картинка
+  асинхронно конвертируется в AVIF: URL аватара может сменить
+  расширение на .avif через несколько секунд.
+url: '{{baseUrl}}/api/v1/users/me/avatar/'
 method: PUT
 headers:
-  Content-Type: application/json
   Accept: application/json
+  Content-Type: application/json
 body:
   type: json
   content: |-
     {
-      "avatar_key": "avatars/90365/0fbbd3c9-37fa-37fa-0a4b-9cb3de843eeb.webp"
+      "avatar_key": "{{avatarKey}}"
     }
 auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Загружаем картинку аватара: presign, затем PUT файла в
+      // хранилище (без Authorization, Content-Type = content_type).
+      pm.sendRequest({
+          url: pm.variables.get("baseUrl")
+              + "/api/v1/uploads/presign/",
+          method: "POST",
+          header: {
+              "Content-Type": "application/json",
+              "Authorization": pm.variables.get("apiKey"),
+          },
+          body: { mode: "raw", raw: JSON.stringify({
+              purpose: "avatar",
+              content_type: "image/png",
+              size_bytes: 512
+          }) },
+      }, function (err, res) {
+          if (err || res.code !== 200) { return; }
+          const data = res.json();
+          pm.collectionVariables.set("avatarKey", data.object_key);
+          pm.sendRequest({
+              url: data.upload_url,
+              method: "PUT",
+              header: { "Content-Type": "image/png" },
+              body: { mode: "raw", raw: atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==") },
+          }, function () {});
+      });
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Обновить аватар: статус 200", function () {
+          pm.expect([200]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Обновить аватар.resources/examples
-order: 5000
+order: 6000

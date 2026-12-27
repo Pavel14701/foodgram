@@ -11,7 +11,12 @@ import {
   Title,
 } from "../../components";
 import { getErrorMessage } from "../../configs/errors";
-import { patchRecipeFlags, queryKeys, STALE } from "../../di/query-cache";
+import {
+  invalidateFlagDependentQueries,
+  patchRecipeFlags,
+  queryKeys,
+  STALE,
+} from "../../di/query-cache";
 import { queryClient } from "../../di/QueryProvider";
 import styles from "../pages.module.scss";
 
@@ -46,14 +51,16 @@ export function Cart({ updateOrders, orders }: CartProps): ReactElement {
         (recipe) => recipe.id === recipeId,
       );
       if (removed !== undefined) {
-        // removeFromShoppingCart отвечает без тела — флаг правим локально.
+        // removeFromShoppingCart отвечает без тела: флаг правим локально.
         // patchRecipeFlags, а не полная замена: строка корзины (RecipeListOut)
         // не содержит attachments, которыми детальный кэш затирать нельзя.
         patchRecipeFlags(queryClient, recipeId, {
           is_in_shopping_cart: false,
         });
       }
-      void queryClient.invalidateQueries({ queryKey: ["cart"] });
+      invalidateFlagDependentQueries(queryClient, {
+        is_in_shopping_cart: false,
+      });
       updateOrders(false);
       setError("");
       callback?.();

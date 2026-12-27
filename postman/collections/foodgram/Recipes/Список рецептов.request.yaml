@@ -1,39 +1,58 @@
 $kind: http-request
-description: |
-  tags: AND между slug'ами. author + tags — AND.
-  Несуществующий author / slug → 200 {page: {number: 1, object_list: []}}.
-  is_favorited=1 / is_in_shopping_cart=1 без Authorization →
-  200 {page: {number: 1, object_list: []}}.
-  Невалидный токен → 401 (на любом запросе, не только с фильтрами).
-  Без токена → 200, is_favorited/is_in_shopping_cart = false.
-url: "{{baseUrl}}/api/v1/recipes/?page=1&limit=6&is_favorited=0&is_in_shopping_cart=0&author=1921&tags=string&tags=string"
+description: |-
+  Пагинированный список рецептов. Фильтры соединяются по AND:
+  несколько slug'ов в tags дают условие «есть все эти теги»,
+  author и tags работают вместе.
+  Несуществующий author или slug и фильтры is_favorited=1 /
+  is_in_shopping_cart=1 без Authorization дают не ошибку, а пустую
+  страницу: 200 {page: {number: 1, object_list: []}}. Невалидный
+  токен даёт 401 на любом запросе этого эндпоинта, не только с
+  фильтрами. Без токена ответ 200, is_favorited и
+  is_in_shopping_cart равны false.
+
+  Элементы списка имеют тип RecipeListOut: как RecipeOut, но без
+  blocks (блоки контента отдаются только в детальном просмотре).
+  text - денормализованное превью. Ингредиенты в списке приходят
+  с alternatives.
+url: '{{baseUrl}}/api/v1/recipes/?page=1&limit=6&is_favorited=1&is_in_shopping_cart=1&author=42&tags=breakfast&tags=lunch'
 method: GET
 headers:
   Accept: application/json
 queryParams:
   - key: page
-    value: "1"
+    value: '1'
     disabled: false
   - key: limit
-    value: "6"
+    value: '6'
     disabled: false
   - key: is_favorited
-    value: "0"
+    value: '1'
     disabled: false
   - key: is_in_shopping_cart
-    value: "0"
+    value: '1'
     disabled: false
   - key: author
-    value: "1921"
+    value: '42'
     disabled: false
   - key: tags
-    value: string
+    value: breakfast
     disabled: false
   - key: tags
-    value: string
+    value: lunch
     disabled: false
 auth:
-  type: noauth
+  type: apikey
+  credentials:
+    key: Authorization
+    value: '{{apiKey}}'
+    in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Список рецептов: статус 200", function () {
+          pm.expect([200]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Список рецептов.resources/examples
 order: 1000

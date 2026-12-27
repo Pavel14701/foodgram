@@ -3,7 +3,9 @@
 from typing import final
 
 from dmr import Controller, modify
-from dmr.headers import NewHeader
+from dmr.headers import (
+    NewHeader,
+)
 from dmr.plugins.msgspec import MsgspecSerializer
 
 from api.generated.auth import (

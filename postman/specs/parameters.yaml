@@ -23,7 +23,7 @@ UserId:
   name: user_id
   in: path
   required: true
-  description: Идентификатор пользователя (≥ 1).
+  description: Идентификатор пользователя (не меньше 1).
   schema:
     type: integer
     minimum: 1
@@ -32,7 +32,7 @@ RecipeId:
   name: recipe_id
   in: path
   required: true
-  description: Идентификатор рецепта (≥ 1).
+  description: Идентификатор рецепта (не меньше 1).
   schema:
     type: integer
     minimum: 1

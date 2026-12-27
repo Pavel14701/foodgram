@@ -6,7 +6,7 @@ from api.generated.controllers import ListRecipesQuery
 
 
 def test_query_mutable_default_is_per_instance() -> None:
-    """Msgspec копирует mutable-дефолты — `tags: list = []` безопасен.
+    """Msgspec копирует mutable-дефолты - `tags: list = []` безопасен.
 
     Генератор намеренно эмитит `= []`, а не default_factory (его у msgspec
     нет): два экземпляра структуры обязаны иметь независимые списки.
@@ -18,7 +18,7 @@ def test_query_mutable_default_is_per_instance() -> None:
 
 
 def test_msgspec_still_copies_mutable_defaults() -> None:
-    """Если msgspec изменит семантику дефолтов — тест упадёт и подсветит."""
+    """Если msgspec изменит семантику дефолтов - тест упадёт и подсветит."""
 
     class Sample(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
         items: list[str] = []

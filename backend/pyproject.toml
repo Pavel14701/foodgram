@@ -19,6 +19,9 @@ dependencies = [
     "gunicorn>=23.0.0",
     "fpdf2>=2.9.0",
     "structlog>=26.1.0",
+    "segno>=1.6.6",
+    "pillow>=13.0.0",
+    "celery[redis]>=5.7.0",
 ]
 
 [project.scripts]
@@ -66,7 +69,7 @@ ensure_newline_before_comments = true
 force_grid_wrap = 0
 split_on_trailing_comma = true
 src_paths = ["src", "."]
-known_first_party = ["api", "dmr_codegen", "foodgram", "scripts",
+known_first_party = ["api", "dmr_codegen", "foodgram", "media", "scripts",
                      "tests"]
 sections = [
     "FUTURE",
@@ -125,8 +128,8 @@ ignore = [
 convention = "google"
 
 [tool.ruff.lint.isort]
-known-first-party = ["api", "cart", "dmr_codegen", "foodgram",
-                     "recipes", "scripts", "tests"]
+known-first-party = ["api", "cart", "dmr_codegen", "foodgram", "mailings",
+                     "media", "recipes", "scripts", "tests"]
 split-on-trailing-comma = true
 
 [tool.ruff.lint.per-file-ignores]
@@ -136,15 +139,16 @@ split-on-trailing-comma = true
 python_version = "3.15"
 strict = true
 mypy_path = ["src"]
-files = ["src/api", "src/foodgram", "src/recipes", "src/cart",
-         "scripts", "tests"]
+files = ["src/api", "src/foodgram", "src/mailings", "src/media",
+         "src/recipes", "src/cart", "scripts", "tests"]
 exclude = ["migrations"]
 plugins = [
     "mypy_django_plugin.main",
 ]
 
 [[tool.mypy.overrides]]
-module = ["boto3.*", "botocore.*", "factory", "factory.*"]
+module = ["boto3.*", "botocore.*", "factory", "factory.*", "celery",
+          "celery.*", "kombu", "kombu.*", "billiard", "billiard.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
@@ -163,6 +167,12 @@ module = ["api.generated.controllers"]
 disallow_untyped_decorators = false
 
 [[tool.mypy.overrides]]
+# Декоратор @app.task типизирован на стороне celery, которая для mypy
+# без заглушек: тела задач проверяются, декоратор — нет.
+module = ["media.tasks"]
+disallow_untyped_decorators = false
+
+[[tool.mypy.overrides]]
 # Standalone-пакет кодогенератора: строгие проверки живут в его
 # собственном pyproject (tools/codegen) — здесь используем его типы,
 # но ошибки не дублируем.
@@ -173,11 +183,62 @@ follow_imports = "silent"
 # Прежний include "scripts/gen" переехал в tools/codegen (строгий
 # pyright в его собственном pyproject); scripts/ (шим + schema_check)
 # pyright не проверял и раньше. Доменная логика — logic.py каждого
-# приложения (services/ больше нет).
+# приложения + модули слоёв domain/repositories/services (фаза
+# god-object → SRP и общие хелперы) — тот же список, что [mutmut]
+# only_mutate в setup.cfg (migrations/ и админка не входят).
 include = [
     "src/foodgram/logic.py",
     "src/recipes/logic.py",
     "src/cart/logic.py",
+    "src/api/pagination.py",
+    "src/api/rate_limit.py",
+    "src/api/error_handler.py",
+    "src/cart/domain/aggregation.py",
+    "src/cart/repositories/links.py",
+    "src/cart/repositories/queries.py",
+    "src/foodgram/domain/tokens.py",
+    "src/foodgram/presentation/dto.py",
+    "src/foodgram/repositories/tokens.py",
+    "src/foodgram/repositories/email_tokens.py",
+    "src/foodgram/services/authentication.py",
+    "src/foodgram/services/profiles.py",
+    "src/foodgram/services/email_confirmation.py",
+    "src/foodgram/services/recipients.py",
+    "src/foodgram/services/subscriptions.py",
+    "src/mailings/domain/policy.py",
+    "src/mailings/domain/links.py",
+    "src/mailings/domain/unsubscribe.py",
+    "src/mailings/domain/mask.py",
+    "src/mailings/domain/schedule.py",
+    "src/mailings/repositories/outbox.py",
+    "src/mailings/services/letters.py",
+    "src/mailings/services/outbox.py",
+    "src/mailings/services/bulk.py",
+    "src/mailings/services/digest.py",
+    "src/mailings/services/newsletter.py",
+    "src/mailings/infra/outbox.py",
+    "src/foodgram/infra/mailer/headers.py",
+    "src/foodgram/infra/pdf/document.py",
+    "src/foodgram/infra/pdf/qrcode.py",
+    "src/foodgram/infra/pdf/text.py",
+    "src/foodgram/infra/storage/keys.py",
+    "src/media/domain/avif.py",
+    "src/media/services/converter.py",
+    "src/media/services/enqueue.py",
+    "src/media/services/registry.py",
+    "src/foodgram/seeding/blocks.py",
+    "src/foodgram/seeding/ingredients.py",
+    "src/foodgram/seeding/recipes.py",
+    "src/foodgram/seeding/uploads.py",
+    "src/recipes/domain/blocks.py",
+    "src/recipes/domain/slugs.py",
+    "src/recipes/repositories/queries.py",
+    "src/recipes/repositories/slugs.py",
+    "src/recipes/services/blocks.py",
+    "src/recipes/services/catalog.py",
+    "src/recipes/services/ingredients.py",
+    "src/recipes/services/uploads.py",
+    "src/recipes/services/writes.py",
 ]
 typeCheckingMode = "strict"
 venv = ".venv"
@@ -194,3 +255,13 @@ python_files = ["test_*.py"]
 pythonpath = ["src", "tools/codegen/src"]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+# Маркер = каталог слоя (tests/unit, tests/api, ...); соответствие
+# проверяет pytest_collection_modifyitems в tests/conftest.py.
+markers = [
+    "unit: чистая логика — без БД, сети и файловой системы",
+    "api: через контроллеры/HTTP (DMR запрос-ответ)",
+    "db: сервисы/репозитории с базой (in-memory sqlite)",
+    "contract: спека, бандл, кодоген и покрытие контракта",
+    "infra: инфраструктура — storage, pdf, конфиги стенда",
+    "seed: сидирование демо-данных",
+]

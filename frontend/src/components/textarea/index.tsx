@@ -29,7 +29,7 @@ export function Textarea({
   textareaClassName,
   labelClassName,
   className,
-  // Без пропа value — неконтролируемая textarea (как в легаси).
+  // Без пропа value: неконтролируемая textarea (как в легаси).
   value: fieldValue,
   ...rest
 }: TextareaProps): ReactElement {

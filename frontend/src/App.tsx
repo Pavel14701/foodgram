@@ -7,23 +7,27 @@ import {
   About,
   Cart,
   ChangePassword,
+  EmailConfirm,
   Favorites,
+  ForgotPassword,
   Main,
   NotFound,
   RecipeCreate,
   RecipeEdit,
-  ResetPassword,
+  ResetPasswordConfirm,
   SignIn,
   SignUp,
   SingleCard,
   Subscriptions,
   Technologies,
+  Unsubscribe,
   UpdateAvatar,
   User,
 } from "./pages";
 import { api, authToken } from "./api";
 import type { components } from "./api/generated/types";
-import { getErrorMessage } from "./configs/errors";
+import { getAuthErrorMessage, getErrorMessage } from "./configs/errors";
+import { queryKeys } from "./di/query-cache";
 import { queryClient } from "./di/QueryProvider";
 import styles from "./styles.module.scss";
 
@@ -38,6 +42,7 @@ function App(): ReactElement {
   const [orders, setOrders] = useState(0);
   const [authError, setAuthError] = useState({ submitError: "" });
   const [registrError, setRegistrError] = useState({ submitError: "" });
+  const [registrNotice, setRegistrNotice] = useState("");
   const [changePasswordError, setChangePasswordError] = useState({
     submitError: "",
   });
@@ -65,6 +70,7 @@ function App(): ReactElement {
       .getCurrentUser()
       .then((me) => {
         setUser(me);
+        queryClient.setQueryData(queryKeys.me(), me);
         setLoggedIn(true);
         loadOrders();
       })
@@ -73,6 +79,23 @@ function App(): ReactElement {
         setLoggedIn(false);
       });
   }, [loadOrders]);
+
+  /** Частичное обновление закрытого профиля (почта, рассылки). */
+  const patchUser = useCallback((patch: PartialUser): void => {
+    setUser((prevUser) => ({ ...prevUser, ...patch }));
+  }, []);
+
+  /**
+   * Штатный выход без logout-запроса: после сброса пароля по ссылке бэк
+   * отозвал все сессии, локальный токен больше не действует.
+   */
+  const revokeSession = useCallback((): void => {
+    authToken.clear();
+    queryClient.clear();
+    setUser({});
+    setLoggedIn(false);
+    setOrders(0);
+  }, []);
 
   const authorization = (input: { email: string; password: string }): void => {
     api.auth
@@ -84,12 +107,14 @@ function App(): ReactElement {
       })
       .then((me) => {
         setUser(me);
+        queryClient.setQueryData(queryKeys.me(), me);
         setLoggedIn(true);
         setAuthError({ submitError: "" });
         loadOrders();
       })
       .catch((err: unknown) => {
-        setAuthError({ submitError: getErrorMessage(err) });
+        // 401 "user is not active": вход до подтверждения почты
+        setAuthError({ submitError: getAuthErrorMessage(err) });
         setLoggedIn(false);
       });
   };
@@ -101,10 +126,14 @@ function App(): ReactElement {
     first_name: string;
     last_name: string;
   }): void => {
+    setRegistrNotice("");
     api.auth
       .register(input)
       .then(() => {
         setRegistrError({ submitError: "" });
+        setRegistrNotice(
+          `Мы отправили письмо для подтверждения на ${input.email}`,
+        );
         authorization({ email: input.email, password: input.password });
       })
       .catch((err: unknown) => {
@@ -138,13 +167,6 @@ function App(): ReactElement {
       })
       .catch((err: unknown) => getErrorMessage(err));
 
-  /** Сбрасывает пароль и возвращает текст ошибки либо null при успехе. */
-  const onPasswordReset = (email: string): Promise<string | null> =>
-    api.auth
-      .resetPassword({ email })
-      .then(() => null)
-      .catch((err: unknown) => getErrorMessage(err));
-
   const onSignOut = (): void => {
     api.auth
       .logout()
@@ -175,7 +197,12 @@ function App(): ReactElement {
           <Routes>
             <Route
               path="/user/:id"
-              element={<User updateOrders={updateOrders} />}
+              element={
+                <User
+                  updateOrders={updateOrders}
+                  onProfileUpdate={patchUser}
+                />
+              }
             />
             <Route
               path="/cart"
@@ -253,10 +280,29 @@ function App(): ReactElement {
             />
             <Route path="/about" element={<About />} />
             <Route path="/technologies" element={<Technologies />} />
+            {/* Старый адрес формы сброса пароля: тот же вызов API живёт
+                на /forgot-password (с ответом пользователю): дубль удалён. */}
             <Route
               path="/reset-password"
-              element={<ResetPassword onPasswordReset={onPasswordReset} />}
+              element={<Navigate to="/forgot-password" replace />}
             />
+            {/* Страницы из ссылок в письмах и восстановление пароля -
+                публичные: анониму доступны, авторизованному тоже. */}
+            <Route
+              path="/email-confirm"
+              element={<EmailConfirm onProfileUpdate={patchUser} />}
+            />
+            <Route
+              path="/reset-password/confirm"
+              element={
+                <ResetPasswordConfirm onSessionRevoked={revokeSession} />
+              }
+            />
+            <Route
+              path="/unsubscribe"
+              element={<Unsubscribe onProfileUpdate={patchUser} />}
+            />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
             <Route
               path="/recipes"
               element={<Main updateOrders={updateOrders} />}
@@ -278,6 +324,7 @@ function App(): ReactElement {
                   onSignUp={registration}
                   submitError={registrError}
                   setSubmitError={setRegistrError}
+                  successNotice={registrNotice}
                 />
               }
             />

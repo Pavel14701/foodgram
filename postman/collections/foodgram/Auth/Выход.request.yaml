@@ -1,8 +1,10 @@
 $kind: http-request
-description: |
-  Удаляется только текущий токен (Authorization которого пришёл). Другие
-  активные токены пользователя (если есть) остаются валидны.
-url: "{{baseUrl}}/api/v1/auth/token/logout/"
+description: |-
+  Удаляет только текущий токен, то есть тот, чей Authorization пришёл
+  в запросе. Остальные активные токены пользователя (если есть,
+  например при входе с другого устройства) остаются валидными.
+  Последующие запросы с удалённым токеном получают 401.
+url: '{{baseUrl}}/api/v1/auth/token/logout/'
 method: POST
 headers:
   Accept: application/json
@@ -10,8 +12,48 @@ auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      // Выход инвалидирует только текущий токен. Получаем свежий
+      // токен и выходим именно с ним, чтобы не рвать цепочку
+      // последующих запросов: исходный сохраняем в originalApiKey
+      // и возвращаем в afterResponse-скрипте.
+      pm.collectionVariables.set(
+          "originalApiKey",
+          pm.variables.get("apiKey"),
+      );
+      pm.sendRequest({
+          url: pm.variables.get("baseUrl")
+              + "/api/v1/auth/token/login/",
+          method: "POST",
+          header: { "Content-Type": "application/json" },
+          body: { mode: "raw", raw: JSON.stringify({
+              email: pm.variables.get("runnerEmail"),
+              password: pm.variables.get("runnerPassword"),
+          }) },
+      }, function (err, res) {
+          if (!err && res.code === 200) {
+              pm.collectionVariables.set(
+                  "apiKey",
+                  "Token " + res.json().auth_token,
+              );
+          }
+      });
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Выход: статус 204", function () {
+          pm.expect([204]).to.include(pm.response.code);
+      });
+      // Возвращаем исходный токен: свежий уже инвалидирован.
+      pm.collectionVariables.set(
+          "apiKey",
+          pm.variables.get("originalApiKey"),
+      );
 settings: {}
 examples: ./.resources/Выход.resources/examples
 order: 2000

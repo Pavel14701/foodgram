@@ -9,15 +9,15 @@ BadRequest:
           summary: Лимит размера файла (presign)
           value:
             detail:
-            - msg: size_bytes 2097153 превышает лимит 2 MiB (2097152) для purpose=avatar.
+            - msg: size_bytes exceeds the per-purpose limit
               type: value_error
               loc:
               - size_bytes
         object-missing-in-storage:
-          summary: Объекта нет в хранилище (HeadObject 404)
+          summary: Объекта нет в хранилище (HeadObject вернул 404)
           value:
             detail:
-            - msg: Файл по ключу avatars/3/9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d.png не найден в хранилище (HeadObject 404). Перезагрузите файл.
+            - msg: image not found in storage
               type: value_error
               loc:
               - avatar_key
@@ -25,23 +25,45 @@ BadRequest:
           summary: Дубликат ингредиента в рецепте
           value:
             detail:
-            - msg: Ингредиент id=101 указан в ingredients более одного раза.
+            - msg: duplicate ingredient id
               type: value_error
               loc:
               - ingredients
+        required-field-missing:
+          summary: Нет обязательного поля в теле запроса
+          value:
+            detail:
+            - msg: Object missing required field `email` - at `$.parsed_body`
+              type: value_error
+        unknown-field:
+          summary: Лишнее поле в теле запроса
+          value:
+            detail:
+            - msg: Object contains unknown field `extra` - at `$.parsed_body`
+              type: value_error
 Unauthorized:
   description: Не авторизован (ErrorModel)
+  headers:
+    WWW-Authenticate:
+      description: |
+        Вызов авторизации по RFC 9110 (challenge "Token"). Фреймворк
+        добавляет заголовок на каждый 401 (токена нет, он просрочен или
+        чужой, в том числе на эндпоинтах с опциональной авторизацией);
+        клиенты используют его для старта авторизации.
+      schema:
+        type: string
+      example: Token
   content:
     application/json:
       schema:
         $ref: ./schemas/common.yaml#/ErrorModel
       examples:
-        invalid-token:
-          summary: Невалидный или отсутствующий токен
+        not-authenticated:
+          summary: Токен не передан (защищённый эндпоинт)
           value:
             detail:
-            - msg: Недействительный или отсутствующий токен авторизации.
-              type: authentication_error
+            - msg: Not authenticated
+              type: security
 Forbidden:
   description: Нет прав (ErrorModel)
   content:
@@ -53,7 +75,7 @@ Forbidden:
           summary: Ключ принадлежит другому пользователю
           value:
             detail:
-            - msg: Префикс ключа avatars/999/ не принадлежит текущему пользователю.
+            - msg: image key belongs to another user
               type: permission_denied
               loc:
               - avatar_key
@@ -65,15 +87,16 @@ NotFound:
         $ref: ./schemas/common.yaml#/ErrorModel
       examples:
         recipe-not-found:
-          summary: Ресурс не найден
+          summary: Рецепт не найден
           value:
             detail:
-            - msg: Не найдено.
-              type: not_found
+            - msg: recipe not found
+              type: user_msg
 UnprocessableEntity:
   description: |
-    Ответ не совпал с ResponseSpec (ErrorModel). Только dev/test; в проде
-    validate_responses=False, 422 не возвращается.
+    Ответ контроллера не совпал с ResponseSpec (ErrorModel). Возникает
+    только на dev/test; в проде validate_responses=False и 422 не
+    возвращается.
   content:
     application/json:
       schema:
@@ -89,7 +112,7 @@ UnprocessableEntity:
               - is_favorited
 
 TooManyRequests:
-  description: Слишком много попыток (rate limit) — повторите позже
+  description: Слишком много попыток (rate limit), повторите позже
   content:
     application/json:
       schema:

@@ -66,7 +66,7 @@ describe("recipes adapter", () => {
     expect(url.getAll("tags")).toEqual(["завтрак", "ужин"]);
   });
 
-  it("listRecipes без параметров — чистый путь", async () => {
+  it("listRecipes без параметров: чистый путь", async () => {
     await listRecipes();
     const firstCall = requestMock.mock.calls[0] as unknown as [string];
     expect(firstCall[0]).toBe("/api/v1/recipes/");
@@ -105,7 +105,7 @@ describe("recipes adapter", () => {
     expect(options.body["attachments"]).toBeUndefined();
   });
 
-  it("createRecipe без файла и ключа — отклоняется", async () => {
+  it("createRecipe без файла и ключа: отклоняется", async () => {
     await expect(
       createRecipe({
         name: "Борщ",
@@ -118,7 +118,7 @@ describe("recipes adapter", () => {
     expect(requestMock).not.toHaveBeenCalled();
   });
 
-  it("createRecipe без блоков — отклоняется", async () => {
+  it("createRecipe без блоков: отклоняется", async () => {
     await expect(
       createRecipe({
         name: "Борщ",

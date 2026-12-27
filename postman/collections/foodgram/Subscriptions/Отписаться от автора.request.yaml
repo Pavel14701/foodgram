@@ -1,21 +1,24 @@
 $kind: http-request
-description: |
-  Если подписки нет → 400.
-url: "{{baseUrl}}/api/v1/users/:user_id/subscribe/"
+description: |-
+  Удаляет подписку текущего пользователя на автора. Если подписки
+  нет, даёт 400.
+url: '{{baseUrl}}/api/v1/users/{{userId}}/subscribe/'
 method: DELETE
 headers:
   Accept: application/json
-pathVariables:
-  - key: user_id
-    value: "1921"
-    disabled: false
-    description: "(Required) "
 auth:
   type: apikey
   credentials:
     key: Authorization
-    value: "{{apiKey}}"
+    value: '{{apiKey}}'
     in: header
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test("Отписаться от автора: статус 204", function () {
+          pm.expect([204]).to.include(pm.response.code);
+      });
 settings: {}
 examples: ./.resources/Отписаться от автора.resources/examples
 order: 3000

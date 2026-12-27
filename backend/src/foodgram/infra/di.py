@@ -1,7 +1,7 @@
-"""DI-контейнер (dishka): storage/realtime → сервисы под Port-контрактами.
+"""DI-контейнер (dishka): storage/realtime -> сервисы под Port-контрактами.
 
 Каждый сервис регистрируется дважды: под собственным классом (для тестов)
-и под сгенерированным Protocol'ом (для контроллеров). Второй — forwarding
+и под сгенерированным Protocol'ом (для контроллеров). Второй - forwarding
 factory на первый, чтобы обе точки резолва давали один и тот же инстанс.
 """
 
@@ -16,11 +16,12 @@ from api.generated.contracts import (
     RecipesServicePort,
 )
 from cart.logic import CartService
-from foodgram import settings
+from foodgram.infra.mailer import DjangoMailer, Mailer
 from foodgram.infra.pdf import FpdfShoppingListRenderer
-from foodgram.infra.ports import ShoppingListPdfRendererPort
+from foodgram.infra.ports import OutboxPort, ShoppingListPdfRendererPort
 from foodgram.infra.storage import GarageS3Storage, ObjectStoragePort
 from foodgram.logic import AuthUsersService
+from mailings.infra import TransactionalOutbox
 from recipes.logic import CatalogService, RecipesService
 
 
@@ -31,23 +32,29 @@ class AppProvider(Provider):
 
     @provide
     def storage(self) -> ObjectStoragePort:
-        return GarageS3Storage(
-            internal_endpoint=settings.STORAGE_INTERNAL_ENDPOINT,
-            bucket=settings.STORAGE_BUCKET,
-            access_key=settings.STORAGE_ACCESS_KEY,
-            secret_key=settings.STORAGE_SECRET_KEY,
-            region=settings.STORAGE_REGION,
-            public_host=settings.STORAGE_PUBLIC_HOST,
-            public_endpoint=settings.STORAGE_PUBLIC_ENDPOINT or None,
-        )
+        return GarageS3Storage.from_settings()
 
     @provide
     def pdf_renderer(self) -> ShoppingListPdfRendererPort:
         return FpdfShoppingListRenderer()
 
     @provide
-    def auth_users(self, storage: ObjectStoragePort) -> AuthUsersService:
-        return AuthUsersService(storage=storage)
+    def mailer(self) -> Mailer:
+        """Отправитель писем: SMTP/console по settings (см. mailer/)."""
+        return DjangoMailer.from_settings()
+
+    @provide(provides=OutboxPort)
+    def outbox(self) -> OutboxPort:
+        """Исходящая почта: адаптер приложения mailings."""
+        return TransactionalOutbox()
+
+    @provide
+    def auth_users(
+        self,
+        storage: ObjectStoragePort,
+        outbox: OutboxPort,
+    ) -> AuthUsersService:
+        return AuthUsersService(storage=storage, outbox=outbox)
 
     @provide(provides=AuthUsersServicePort)
     def auth_users_port(self, impl: AuthUsersService) -> AuthUsersServicePort:
@@ -62,8 +69,12 @@ class AppProvider(Provider):
         return impl
 
     @provide
-    def recipes(self, storage: ObjectStoragePort) -> RecipesService:
-        return RecipesService(storage=storage)
+    def recipes(
+        self,
+        storage: ObjectStoragePort,
+        outbox: OutboxPort,
+    ) -> RecipesService:
+        return RecipesService(storage=storage, outbox=outbox)
 
     @provide(provides=RecipesServicePort)
     def recipes_port(self, impl: RecipesService) -> RecipesServicePort:
@@ -86,7 +97,7 @@ _container: Any = None
 
 
 def container() -> Any:
-    """Ленивый singleton-контейнер приложения."""
+    """Singleton-контейнер приложения, создаваемый при первом обращении."""
     global _container  # noqa: PLW0603
     if _container is None:
         _container = make_container(AppProvider())
@@ -94,7 +105,7 @@ def container() -> Any:
 
 
 def set_container(new_container: Any) -> None:
-    """Подменяет контейнер (закрывает старый). ``None`` — сбросить."""
+    """Подменяет контейнер (закрывает старый). ``None`` - сбросить."""
     global _container  # noqa: PLW0603
     if _container is not None:
         _container.close()
@@ -107,7 +118,7 @@ def resolve[ServiceT](service_type: type[ServiceT]) -> ServiceT:
 
 
 def resolve_storage() -> ObjectStoragePort:
-    """Достаёт storage-порт (ключ — Protocol, см. dishka get).
+    """Достаёт storage-порт (ключ - Protocol, см. dishka get).
 
     Отдельно от ``resolve``: Protocol-класс нельзя передать как
     ``type[ServiceT]`` (mypy type-abstract), а сам dishka типирует
@@ -115,3 +126,8 @@ def resolve_storage() -> ObjectStoragePort:
     тип без потери проверки у вызывающего.
     """
     return cast("ObjectStoragePort", container().get(ObjectStoragePort))
+
+
+def resolve_mailer() -> Mailer:
+    """Достаёт порт отправки почты (та же причина, что resolve_storage)."""
+    return cast("Mailer", container().get(Mailer))

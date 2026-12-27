@@ -3,190 +3,97 @@ info:
   title: Foodgram API (DMR)
   version: 1.0.0
   description: |
-    Контракт Foodgram под django-modern-rest (DMR), не DRF.
-    Presigned-загрузка в Garage/S3: клиент шлёт object_key, бэкенд собирает public_url.
+    Foodgram: сайт с рецептами. Пользователи публикуют рецепты с блоками
+    контента, подписываются на авторов, ведут избранное и список покупок,
+    выгружают список покупок в PDF. Это контракт API проекта; бэкенд
+    работает на django-modern-rest (DMR), не на DRF.
 
-    Base URL: http://localhost
-    Авторизация: Authorization: Token <auth_token>
-    В Postman: Authorization -> API Key -> Key=Authorization, Value=Token <token>, Add to=Header.
+    Что даёт API:
+    - Регистрация по email и вход: POST /api/v1/users/ и
+      POST /api/v1/auth/token/login/. Дальше все запросы подписываются
+      заголовком `Authorization: Token <auth_token>`. Выход
+      (POST /api/v1/auth/token/logout/) удаляет только текущий токен.
+    - Публичные профили пользователей, загрузка и удаление аватара.
+    - Подтверждение email письмом с одноразовой ссылкой
+      ({BASE_URL}/email-confirm?token=...); обязательная активация
+      включается настройкой AUTH_EMAIL_ACTIVATION_REQUIRED, по умолчанию
+      аккаунт активен сразу, письмо остаётся уведомлением.
+      Восстановление пароля по одноразовой ссылке; успешный сброс отзывает
+      все токены авторизации. Согласие на массовые рассылки (mailouts_enabled)
+      меняется в PATCH /api/v1/users/me/; отписка в один клик: письма
+      с рассылками несут заголовки List-Unsubscribe со ссылкой на
+      POST /api/v1/mailings/unsubscribe/.
+    - Рецепты: обложка, теги, ингредиенты (со взаимозаменяемыми
+      альтернативами) и блоки контента: текст (markdown), картинка,
+      видеофайл, видео-ссылка, галерея (варианты показа normal, strip,
+      carousel, collage). В детальном просмотре блоки отдаются, в списке нет.
+    - Теги: 5 предустановленных (завтрак, обед, ужин, десерт, напиток),
+      авторизованные могут добавлять свои (get-or-create, slug генерирует
+      бэкенд). Справочник ингредиентов с поиском по подстроке.
+    - Фильтры списка рецептов: по тегам (AND), автору, избранным и корзине.
+    - Пагинация {count, num_pages, per_page, page: {number, object_list}},
+      query-параметры page и limit (по умолчанию 6, максимум 100).
+    - Избранное и корзина покупок; список покупок выгружается в PDF
+      (GET /api/v1/recipes/download_shopping_cart/): ингредиенты
+      суммируются, каждый рецепт со ссылкой на свою страницу и QR-кодом.
+    - Подписки на авторов с лентой их рецептов.
+    - Presigned-загрузка файлов в хранилище: POST /api/v1/uploads/presign/
+      выдаёт короткоживущий PUT URL (лимиты размера зависят от purpose);
+      картинки бэкенд асинхронно конвертирует в AVIF, ключи объектов
+      получают расширение .avif.
 
-    Версионирование — через URL-префикс /api/v1: все пути контракта
-    начинаются с /api/v1/. Несовместимые изменения = новый префикс
-    /api/v2 (старый живёт до согласования). /api/docs/ и
-    /api/docs/openapi.json/ остаются без версии (мета-уровень).
+    Ошибки: единый формат ErrorModel {detail: ErrorDetail[]}, где
+    ErrorDetail = {msg, type, loc?} (loc - массив строк и чисел).
+    Относится к 400, 401, 403, 404 и 422. DRF-формата
+    «поле: массив строк» и non_field_errors нет.
 
-    Поток загрузки (presigned):
-      1. POST /api/uploads/presign/ {purpose, content_type, size_bytes}
-         → {upload_url, object_key, public_url, expires_in}
-      2. PUT <upload_url> с Content-Type, СОВПАДАЮЩИМ с content_type из шага 1,
-         БЕЗ заголовка Authorization (подпись уже в URL; лишний Authorization →
-         403 от хранилища). Body — бинарное содержимое файла.
-      3. Передать object_key как image_key (POST/PATCH /api/recipes/) или
-         avatar_key (PUT /api/users/me/avatar/).
+    Авторизация: POST /api/v1/auth/token/login/ возвращает auth_token;
+    заголовок `Authorization: Token <auth_token>`. Токен живёт
+    AUTH_TOKEN_TTL_DAYS (по умолчанию 14 дней), истёкший токен считается
+    невалидным и даёт 401. На защищённых эндпоинтах ответ 401 несёт
+    заголовок WWW-Authenticate: Token. Часть публичных по смыслу эндпоинтов
+    принимает токен опционально (флаги is_subscribed, is_favorited,
+    is_in_shopping_cart); с невалидным токеном такой эндпоинт вернёт 401,
+    без токена флаги будут false.
 
-    DMR-специфика:
-      - OpenAPI 3.1.0. DMR не поддерживает 3.0.x.
-      - Все ошибки — ErrorModel: {detail: ErrorDetail[]}, где ErrorDetail =
-        {msg: string, type: string, loc?: (string|integer)[]}. Относится к 400, 401,
-        403, 404 и 422. DRF-словаря «поле → массив строк» и non_field_errors нет.
-      - Пагинация — DMR-родная: {count, num_pages, per_page, page: {number, object_list}}.
-        Поля next/previous/results отсутствуют.
-      - Имена query-параметров пагинации: page, limit. Бэк ОБЯЗАН сконфигурировать
-        pagination-класс с page_size_query_param='limit' (в DMR/DRF по умолчанию
-        page_size_query_param='page_size'). Если не сконфигурировать — ?limit=6
-        игнорируется, вернётся дефолтный per_page.
-      - 422 возвращается, когда ответ контроллера не совпал с ResponseSpec
-        (DMR validate_responses). Возможен только на эндпоинтах, возвращающих тело
-        (200/201). На 204-эндпоинтах 422 не возвращается.
-        В ПРОДЕ ОБЯЗАТЕЛЬНО validate_responses=False — тогда 422 исчезает везде.
-        На dev/test — включено. Клиент обрабатывает 422 (ErrorModel) на случай
-        dev-среды; в проде его не будет.
-      - Path-параметры: Django <int:...> не матчит нецелочисленные/≤0 → 404.
-      - additionalProperties: false во всех In/Out-схемах и ответах ошибок.
-        В pydantic — extra='forbid'; в msgspec — strict. Ошибка на лишнее поле —
-        ErrorModel.
-      - security: [] — публичный эндпоинт. [{}, {tokenAuth: []}] — опциональная
-        авторизация. Если передан валидный токен — is_subscribed/is_favorited/
-        is_in_shopping_cart вычисляются относительно него; если токен невалиден —
-        401 (ErrorModel) на ЛЮБОМ optional-auth эндпоинте (в т.ч. без фильтров).
-        Без токена — 200, is_subscribed/is_favorited/is_in_shopping_cart = false.
-        401 включён в responses всех optional-auth эндпоинтов.
-      - Порядок маршрутов: concrete-пути матчатся раньше шаблонных
-        (GET /api/users/subscriptions/ до /api/users/{user_id}/ и т.д.).
-      - Trailing slash: все запросы шлются с завершающим `/`. Запрос без `/` на
-        не-GET может быть редиректнут (301) с потерей тела (Django APPEND_SLASH)
-        или дать 500 в DEBUG. Клиент обязан добавлять `/`.
-      - logout: кастомный контроллер DMR; удаляется ТОЛЬКО текущий токен
-        (Authorization которого пришёл). Если у пользователя несколько активных
-        токенов (несколько сессий) — остальные остаются активны. Последующие
-        запросы с удалённым токеном → 401. Клиент удаляет токен из хранилища.
-      - downloadShoppingCart: application/pdf; Content-Disposition: attachment;
-        filename="shopping-list.pdf". Пустой список → 200 с валидным пустым
-        PDF-документом (или сообщением «Список покупок пуст»).
-      - Публичные профили: UserPublicOut (без email) в RecipeOut.author, getUser,
-        listUsers, listSubscriptions, subscribe. UserPrivateOut (с email) — только
-        в /api/users/me/, registerUser, updateAvatar.
+    Завершающий слэш: все пути заканчиваются на /, клиент всегда шлёт
+    запрос с ним. Запрос без слэша Django может редиректнуть (301) с
+    потерей тела (APPEND_SLASH).
 
-    Presigned-загрузка (object_key → avatar_key / image_key / upload_key):
-      - Клиент получает object_key из POST /api/uploads/presign/ и заливает файл
-        на upload_url (шаг 2 выше — PUT без Authorization, Content-Type = content_type).
-      - object_key имеет формат {prefix}/{user_id}/[{attachments}/]{uuid}.{ext},
-        где prefix — "recipes" (purpose=recipe_image и recipe_attachment) или
-        "avatars" (purpose=avatar). Для purpose=recipe_attachment добавляется
-        сегмент attachments/. user_id — положительное целое (≥ 1).
-      - Допустимые content_type per-purpose: recipe_image, avatar —
-        image/png, image/jpeg, image/webp, image/gif, image/avif;
-        recipe_attachment — image/jpeg, image/png, image/webp, image/avif,
-        video/mp4, video/webm. Несоответствие → 400
-        (ErrorDetail.loc = ["content_type"]).
-      - Конвертацию в AVIF делает КЛИЕНТ: бэкенд просто принимает
-        image/avif (подпись presign = точный content_type).
-      - Бэкенд ПРОВЕРЯЕТ, что префикс {prefix}/{user_id}/ принадлежит текущему
-        пользователю (user_id из Authorization). Чужой префикс (например,
-        avatars/999/... для пользователя 42) → 403 (ErrorModel).
-      - Бэкенд делает HeadObject. Если объекта нет в хранилище (HeadObject → 404) —
-        400 с ErrorDetail.loc = ["avatar_key"] / ["image_key"] /
-        ["blocks"] (не 404: это ошибка клиента, а не отсутствие ресурса).
-        Сценарий: presign → PUT упал молча (сеть/CORS/истёк expires_in/неверный
-        Content-Type) → фронт шлёт ключ → 400. Для UX это отдельный класс
-        ошибки («перезагрузите файл»), не «поправьте формат ключа».
-      - public_url = {storage_public_host}/{object_key}. Клиент не конструирует
-        URL сам — только берёт из PresignUploadOut.public_url или RecipeOut.image /
-        UserOut.avatar.
+    Загрузка файла (presigned):
+      1. POST /api/v1/uploads/presign/ {purpose, content_type, size_bytes}
+         возвращает {upload_url, object_key, public_url, expires_in}.
+      2. PUT файла на upload_url: Content-Type равен content_type из шага 1,
+         заголовка Authorization нет (подпись уже в URL, лишний заголовок
+         даёт 403 от хранилища), body - содержимое файла.
+      3. Передать object_key как image_key (POST/PATCH /api/v1/recipes/)
+         или avatar_key (PUT /api/v1/users/me/avatar/); для блоков рецепта -
+         как upload_key в blocks.
 
-    Блоки контента рецепта (blocks):
-      - Контент рецепта — упорядоченные БЛОКИ (минимум 1), юзер собирает
-        их сам. POST /api/recipes/ требует blocks; PATCH /api/recipes/{id}/
-        принимает blocks опционально. Элемент массива:
-        {kind: text, text} | {kind: image|video, upload_key} |
-        {kind: video_link, url} | {kind: gallery, items: [upload_key, ...]}.
-        Порядок массива = порядок блоков (order с 0).
-      - upload_key — object_key из presign (purpose=recipe_attachment,
-        изображения ≤ 10 MiB, видео ≤ 100 MiB); для video_link обязателен
-        https-url. kind=text требует непустой markdown-текст.
-        Нарушение kind⇄payload → 400 (ErrorDetail.loc = ["blocks"]);
-        чужой префикс ключа → 403; объекта нет в storage → 400;
-        пустой blocks ([]) → 400.
-      - RecipeOut (детальный просмотр GET /api/recipes/{recipe_id}/ и ответы
-        создания/обновления/favorite/shopping_cart) содержит blocks:
-        [{id, kind, order, text?|url?|items?}]; items (kind=gallery) —
-        [{id, url, order}], url загруженных файлов — публичный URL из
-        storage. В СПИСКЕ рецептов (listRecipes → RecipeListOut) blocks НЕ
-        отдаются. text в RecipeOut/RecipeListOut — денормализованное
-        превью: конкатенация текстов text-блоков через пустую строку (бэк
-        пересчитывает его при создании/обновлении).
-      - PATCH без blocks блоки не меняет; с blocks — заменяет список
-        целиком (и превью text). DELETE рецепта удаляет блоки (и строки
-        галерей) каскадом (объекты storage не чистятся).
-
-    Взаимозаменяемые ингредиенты (группы):
-      - ingredients в POST/PATCH /api/recipes/: опциональная group
-        (uuid-строка) объединяет строки в группу «или то, или то».
-        В одной группе ≥ 2 строки (меньше → 400, loc=["ingredients"]);
-        строка без group — обычный ингредиент.
-      - В ответе каждая строка ингредиента несёт alternatives — остальные
-        строки той же группы (первая по pk — основная). Пустой список для
-        обычных ингредиентов.
-      - Список покупок (download_shopping_cart) суммирует ТОЛЬКО основные
-        строки — alternatives в агрегацию не попадают.
-
-    Кастомные ингредиенты:
-      - POST /api/ingredients/ (только авторизованные) — get-or-create:
-        ингредиент с таким именем (case-insensitive) существует → 201 с
-        существующим; иначе создаётся (created_by = автор запроса).
-
-    Кастомные теги:
-      - POST /api/tags/ (только авторизованные) — get-or-create: тег с
-        таким name (case-insensitive) существует → 201 с существующим;
-        иначе создаётся. slug генерирует бэкенд (транслит имени; пустой /
-        занятый slug — суффикс uuid4.hex[:8]). Payload рецепта
-        (tags: [...slug]) не меняется: фронт создаёт тег и подставляет
-        полученный slug в рецепт.
-
-    Идемпотентность действий:
-      - POST   /api/users/{user_id}/subscribe/       повторный → 400; на себя → 400
-      - DELETE /api/users/{user_id}/subscribe/       не подписан → 400
-      - POST   /api/recipes/{recipe_id}/favorite/    повторный → 400
-      - DELETE /api/recipes/{recipe_id}/favorite/    не в избранном → 400
-      - POST   /api/recipes/{recipe_id}/shopping_cart/ повторный → 400
-      - DELETE /api/recipes/{recipe_id}/shopping_cart/ не в корзине → 400
-      - POST   /api/auth/token/logout/               204; токен инвалидирован
-
-    Семантика:
-      - is_subscribed для собственного профиля (UserPrivateOut на /me/) всегда
-        false — нельзя подписаться на себя.
-      - В ответе POST /api/users/{user_id}/subscribe/ is_subscribed всегда true
-        (только что подписались) — фронт может доверять, не перезапрашивать.
-      - В ответе POST /api/recipes/{recipe_id}/favorite/ is_favorited всегда true.
-      - В ответе POST /api/recipes/{recipe_id}/shopping_cart/ is_in_shopping_cart
-        всегда true. Фронт может обновить карточку без рефетча.
-      - listRecipes с несуществующим author →
-        200 {page: {number: 1, object_list: []}} (не 400/404).
-      - listRecipes с несуществующим slug в tags →
-        200 {page: {number: 1, object_list: []}}.
-      - listRecipes с is_favorited=1 / is_in_shopping_cart=1 без Authorization →
-        200 {page: {number: 1, object_list: []}}. Невалидный токен → 401 (в т.ч.
-        без фильтров).
-      - tags в listRecipes: AND между slug'ами; author + tags — AND.
-      - recipes_count в UserWithRecipesPublicOut — ОБЩЕЕ число рецептов автора,
-        не ограниченное recipes_limit.
-      - RecipeShortOut в подписках не содержит is_favorited/is_in_shopping_cart —
-        для состояния карточки нужен GET /api/recipes/{recipe_id}/.
-      - RecipeIngredientInput.id — id ИНГРЕДИЕНТА (не recipe_ingredient),
-        RecipeIngredientOut.id — тоже id ингредиента. Дубликаты id в ingredients
-        → 400 (уникальность пары (recipe, ingredient) в модели). Проверяется
-        на бэке (pydantic v2 не эмитит uniqueItems для list of objects; нужен
-        кастомный валидатор).
-      - RecipeUpdateIn: null-значения в полях запрещены (nullable не указан) —
-        чтобы «очистить» поле, просто не включайте его в JSON. Сбросить tags /
-        ingredients в пустой массив через PATCH нельзя (minItems: 1); для этого
-        пересоздайте рецепт. Пустой PATCH `{}` — no-op, возвращает текущий рецепт.
-      - RecipeCreateIn.name / RecipeUpdateIn.name — maxLength 100. text —
-        minLength 1, без верхней границы (TextField в модели).
-      - PresignUploadIn.size_bytes — per-purpose лимиты: avatar ≤ 2 MiB,
-        recipe_image ≤ 10 MiB, recipe_attachment — изображения ≤ 10 MiB,
-        видео ≤ 100 MiB. При превышении → 400 (ErrorModel,
-        ErrorDetail.loc = ["size_bytes"]).
+    Ещё несколько правил, полезных клиенту:
+    - Лишние поля в телах запросов запрещены (additionalProperties: false),
+      ошибка приходит как ErrorModel с 400.
+    - Path-параметры целочисленные: Django `<int:...>` не матчит
+      нецелочисленные значения и значения <= 0, это 404.
+    - 422 возможен только на dev/test: так DMR отвечает, когда ответ
+      контроллера не совпал с ResponseSpec. В проде validate_responses=False
+      и 422 не возвращается.
+    - Повторные действия дают 400: повторная подписка, повторное добавление
+      в избранное или корзину, отказ при отсутствии подписки/избранного/
+      корзины, подписка на себя. Список в конце описания операций.
+    - Публичные данные профиля (UserPublicOut, без email) приходят в author
+      рецепта и в списках; личные (UserPrivateOut, с email) - только в
+      /api/v1/users/me/, регистрации и обновлении аватара.
+    - Превью рецепта text - денормализованное: бэкенд собирает его из
+      текстов text-блоков и отдаёт и в списке, и в детальном просмотре.
+    - Письма (подтверждение, сброс, рассылки) уходят через transactional
+      outbox отдельным воркером; ссылки в письмах ведут на фронтенд
+      ({BASE_URL}/email-confirm?token=...,
+      {BASE_URL}/reset-password/confirm?token=...,
+      {BASE_URL}/unsubscribe?token=...). Токены в ссылках одноразовые:
+      повторный переход, просрочка (подтверждение EMAIL_CONFIRM_TTL_MINUTES,
+      сброс EMAIL_RESET_TTL_MINUTES) или чужой тип ссылки дают 400 с
+      loc=["token"] одним сообщением, без деталей.
 tags:
 - name: Auth
 - name: Users
@@ -194,6 +101,7 @@ tags:
 - name: Ingredients
 - name: Tags
 - name: Subscriptions
+- name: Mailings
 - name: Uploads
 servers:
 - url: http://localhost
@@ -204,4 +112,4 @@ components:
       type: apiKey
       in: header
       name: Authorization
-      description: 'Значение: Token <auth_token>. Токен имеет ограниченный срок жизни (AUTH_TOKEN_TTL_DAYS, по умолчанию 14 дней); истёкший токен ведёт себя как невалидный — 401.'
+      description: 'Значение: `Token <auth_token>`. Токен имеет ограниченный срок жизни (AUTH_TOKEN_TTL_DAYS, по умолчанию 14 дней); истёкший токен считается невалидным, запрос с ним получает 401.'

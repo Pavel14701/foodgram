@@ -40,6 +40,7 @@ export type Styles = {
   purchaseTitle: string;
   recipeLink: string;
   tag: string;
+  tagMore: string;
   "tags-container": string;
   text: string;
 };

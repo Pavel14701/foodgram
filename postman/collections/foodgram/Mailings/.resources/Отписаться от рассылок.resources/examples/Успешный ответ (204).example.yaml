@@ -1,0 +1,20 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/mailings/unsubscribe/'
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "token": "1ZyXwVuTsRqPoNmLkJiHgFeDcBa-0123456789abcdef"
+      }
+response:
+  statusCode: 204
+  statusText: No Content
+  headers: {}
+  body:
+    type: text
+    content: ''
+order: 1000

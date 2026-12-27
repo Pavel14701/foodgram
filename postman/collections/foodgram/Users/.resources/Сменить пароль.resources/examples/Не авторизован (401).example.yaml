@@ -1,0 +1,31 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/set_password/'
+  method: POST
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "current_password": "{{runnerPassword}}",
+        "new_password": "{{runnerPassword}}"
+      }
+response:
+  statusCode: 401
+  statusText: Unauthorized
+  headers:
+    Content-Type: application/json
+    WWW-Authenticate: Token
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "Not authenticated",
+            "type": "security"
+          }
+        ]
+      }
+order: 3000

@@ -1,0 +1,89 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/recipes/{{recipeId}}/'
+  method: GET
+  headers:
+    Accept: application/json
+response:
+  statusCode: 200
+  statusText: OK
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "id": 7,
+        "name": "Оливье классический",
+        "image": "https://storage.example.com/recipes/42/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg",
+        "text": "Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте.",
+        "cooking_time": 60,
+        "tags": [
+          {
+            "id": 2,
+            "name": "Обед",
+            "slug": "lunch"
+          },
+          {
+            "id": 3,
+            "name": "Ужин",
+            "slug": "dinner"
+          }
+        ],
+        "author": {
+          "id": 42,
+          "username": "anna_smirnova",
+          "first_name": "Анна",
+          "last_name": "Смирнова",
+          "is_subscribed": true,
+          "avatar": "https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png"
+        },
+        "ingredients": [
+          {
+            "id": 101,
+            "name": "Картофель",
+            "measurement_unit": "шт",
+            "amount": 4
+          },
+          {
+            "id": 102,
+            "name": "Морковь",
+            "measurement_unit": "шт",
+            "amount": 2
+          },
+          {
+            "id": 103,
+            "name": "Яйцо куриное",
+            "measurement_unit": "шт",
+            "amount": 4
+          }
+        ],
+        "blocks": [
+          {
+            "id": 1,
+            "kind": "text",
+            "order": 0,
+            "text": "Отварите картофель, морковь и яйца. Нарежьте кубиками, добавьте зелёный горошек и майонез, посолите и аккуратно перемешайте."
+          },
+          {
+            "id": 2,
+            "kind": "gallery",
+            "order": 1,
+            "items": [
+              {
+                "id": 11,
+                "url": "https://storage.example.com/recipes/42/attachments/1f9d66cd-2a3b-4e5f-8a90-1234567890ab.jpg",
+                "order": 0
+              },
+              {
+                "id": 12,
+                "url": "https://storage.example.com/recipes/42/attachments/2b3c4d5e-6f70-4a1b-8c9d-2e3f4a5b6c7d.webp",
+                "order": 1
+              }
+            ]
+          }
+        ],
+        "is_favorited": false,
+        "is_in_shopping_cart": false
+      }
+order: 1000

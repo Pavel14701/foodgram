@@ -1,3 +1,3 @@
 $kind: collection
-description: ""
-order: 7000
+description: Presigned-загрузка файлов в хранилище.
+order: 5000

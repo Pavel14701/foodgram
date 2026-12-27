@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,7 +16,7 @@ const getRecipeMock = vi.fn();
 const uploadAttachmentMock = vi.fn();
 
 vi.mock("../../api", () => ({
-  // configs/errors делает instanceof ApiError — стаб нужен в моке
+  // configs/errors делает instanceof ApiError: стаб нужен в моке
   ApiError: class ApiError extends Error {},
   ATTACHMENT_IMAGE_CONTENT_TYPES: [
     "image/jpeg",
@@ -110,7 +110,7 @@ function elementAt(
  * Выбор тега через поиск: печатаем запрос, кликаем вариант в дропдауне.
  */
 async function selectTag(name: string): Promise<void> {
-  await userEvent.type(screen.getByLabelText("Поиск тегов"), name);
+  await userEvent.type(screen.getByLabelText("Поиск тега"), name);
   const dropdown = document.querySelector(".tagOptions");
   if (dropdown === null) {
     throw new Error(`не найден дропдаун тегов для «${name}»`);
@@ -133,7 +133,7 @@ async function removeTag(name: string): Promise<void> {
 
 /**
  * Базовые поля (название, ингредиент, время, обложка) до блоков.
- * Теги по умолчанию невыбранные — выбираем оба через поиск.
+ * Теги по умолчанию невыбранные: выбираем оба через поиск.
  */
 async function fillBaseFields(): Promise<void> {
   await screen.findByText("Теги");
@@ -265,8 +265,8 @@ describe("RecipeForm (mode=create)", () => {
       name: "Постное",
       slug: "postnoe",
     });
-    await userEvent.type(screen.getByLabelText("Поиск тегов"), "Постное");
-    // совпадений нет — дропдаун предлагает создать новый
+    await userEvent.type(screen.getByLabelText("Поиск тега"), "Постное");
+    // совпадений нет: дропдаун предлагает создать новый
     await screen.findByText("Добавить «Постное»");
     await userEvent.click(screen.getByText("Добавить «Постное»"));
     // чип нового тега появился и выбран
@@ -284,15 +284,15 @@ describe("RecipeForm (mode=create)", () => {
     expect(createCall[0]["tags"]).toEqual(["обед", "завтрак", "postnoe"]);
   });
 
-  it("дубликат выбранного тега — подсветка чипа, API не дёргается", async () => {
+  it("дубликат выбранного тега: подсветка чипа, API не дёргается", async () => {
     await screen.findByText("Теги");
     await selectTag("Обед");
-    await userEvent.type(screen.getByLabelText("Поиск тегов"), "обед");
-    // точное совпадение с уже выбранным — дропдаун без вариантов
+    await userEvent.type(screen.getByLabelText("Поиск тега"), "обед");
+    // точное совпадение с уже выбранным: дропдаун без вариантов
     expect(document.querySelector(".tagOptions")).toBeNull();
     await userEvent.click(screen.getByText("Добавить"));
     expect(createTagMock).not.toHaveBeenCalled();
-    // чип «Обед» один и подсвечен как дубликат
+    // чип "Обед" один и подсвечен как дубликат
     const chips = screen.getAllByText("Обед");
     expect(chips).toHaveLength(1);
     const chip = chips[0]?.closest("div");
@@ -312,13 +312,13 @@ describe("RecipeForm (mode=create)", () => {
     });
     for (let position = 1; position <= 10; position += 1) {
       const name = `Тег ${String(position)}`;
-      await userEvent.type(screen.getByLabelText("Поиск тегов"), name);
+      await userEvent.type(screen.getByLabelText("Поиск тега"), name);
       await userEvent.click(screen.getByText(`Добавить «${name}»`));
       await screen.findByText(name);
     }
-    expect(screen.getByText("Теги: 10/10")).toBeInTheDocument();
+    expect(screen.getByText("10/10")).toBeInTheDocument();
     expect(screen.getByText("Максимум 10 тегов")).toBeInTheDocument();
-    const searchInput = screen.getByLabelText("Поиск тегов");
+    const searchInput = screen.getByLabelText("Поиск тега");
     expect((searchInput as HTMLInputElement).disabled).toBe(true);
     expect(screen.getByText("Добавить").className).toContain(
       "tagAddButtonDisabled",
@@ -358,7 +358,7 @@ describe("RecipeForm (mode=create)", () => {
     expect(screen.getByText("Флёрдоранж")).toBeInTheDocument();
   });
 
-  it("объединение двух ингредиентов в вариацию — общая group в payload", async () => {
+  it("объединение двух ингредиентов в вариацию: общая group в payload", async () => {
     await screen.findByText("Теги");
     await selectTag("Обед");
     await userEvent.type(screen.getByLabelText("Название рецепта"), "Блины");
@@ -399,33 +399,47 @@ describe("RecipeForm (mode=create)", () => {
     expect(ingredients[1]?.group).toBe(group);
   });
 
-  it("блоки добавляются и удаляются", async () => {
+  it("блоки добавляются и удаляются (без карточного хрома)", async () => {
     await screen.findByText("Теги");
     await userEvent.click(screen.getByText("+ Текст"));
     expect(blockEditors()).toHaveLength(1);
-    // кнопочная панель форматирования вместо подсказки про синтаксис
-    expect(
-      screen.getByRole("toolbar", { name: "Форматирование текста" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Жирный" })).toBeInTheDocument();
+    // TipTap реально смонтирован: contenteditable-поверхность ProseMirror
+    const editable = document.querySelector('[contenteditable="true"]');
+    expect(editable).not.toBeNull();
+    expect(editable?.className).toContain("ProseMirror");
+    // постоянного тулбара нет: форматирование в булбле по выделению
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    // плейсхолдеры: первый текст-блок и последующие
     expect(
       document.querySelector('[data-placeholder="Расскажите рецепт…"]'),
     ).not.toBeNull();
+    // контролы блока (↑ ↓ ✕): панель над телом блока, всегда в DOM
+    expect(
+      screen.getAllByRole("button", { name: "Переместить вверх" }),
+    ).toHaveLength(1);
+    await userEvent.click(screen.getByText("+ Текст"));
+    // второй текст-блок: "Ещё раздел..."
+    const placeholders = Array.from(
+      document.querySelectorAll("[data-placeholder]"),
+    ).map((element) => element.getAttribute("data-placeholder"));
+    expect(placeholders).toContain("Расскажите рецепт…");
+    expect(placeholders).toContain("Ещё раздел…");
     await userEvent.click(screen.getByText("+ Фото"));
     expect(screen.getByText("Прикрепить фото")).toBeInTheDocument();
     await userEvent.click(screen.getByText("+ Видео"));
     expect(screen.getByText("Выбрать видео")).toBeInTheDocument();
     await userEvent.click(screen.getByText("+ Галерея"));
     expect(screen.getByText("Выбрать фото")).toBeInTheDocument();
-    // удаление: два блока → две кнопки; удаляем первый (текст)
+    // удаление: пять блоков; удаляем первый (текст)
     const removeButtons = screen.getAllByRole("button", {
       name: "Удалить блок",
     });
     await userEvent.click(elementAt(removeButtons, 0, "нет кнопки удаления"));
-    expect(screen.queryByRole("textbox", { name: "Текст блока" })).toBeNull();
+    // остался второй текст-блок, медиа-блоки на месте
+    expect(blockEditors()).toHaveLength(1);
     expect(
       screen.getAllByRole("button", { name: "Удалить блок" }),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
   });
 
   it("перемещение блоков стрелками меняет порядок", async () => {
@@ -440,7 +454,7 @@ describe("RecipeForm (mode=create)", () => {
     }
     await userEvent.type(firstBefore, "Первый");
     await userEvent.type(secondBefore, "Второй");
-    // у первого блока «вверх» недоступна, жмём «вниз»
+    // у первого блока "вверх" недоступна, жмём "вниз"
     const upButtons = screen.getAllByRole("button", {
       name: "Переместить вверх",
     });
@@ -454,7 +468,7 @@ describe("RecipeForm (mode=create)", () => {
     const after = blockEditors();
     expect(after[0]?.textContent).toBe("Второй");
     expect(after[1]?.textContent).toBe("Первый");
-    // у последнего блока «вниз» недоступна
+    // у последнего блока "вниз" недоступна
     const downButtons = screen.getAllByRole("button", {
       name: "Переместить вниз",
     });
@@ -463,7 +477,7 @@ describe("RecipeForm (mode=create)", () => {
     );
   });
 
-  it("блок-пустышка блокирует публикацию, после заполнения — публикует", async () => {
+  it("блок-пустышка блокирует публикацию, после заполнения: публикует", async () => {
     await fillBaseFields();
     await userEvent.click(screen.getByText("+ Текст"));
     await userEvent.click(
@@ -488,6 +502,62 @@ describe("RecipeForm (mode=create)", () => {
     expect(createRecipeMock).not.toHaveBeenCalled();
   });
 
+  it("панель контролов у текст-блока и gallery-блока одинаковая (aria-label)", async () => {
+    await screen.findByText("Теги");
+    await userEvent.click(screen.getByText("+ Текст"));
+    await userEvent.click(screen.getByText("+ Галерея"));
+    // у каждого блока: по одной кнопке каждого действия (2 блока -> 2 кнопки)
+    for (const name of [
+      "Переместить вверх",
+      "Переместить вниз",
+      "Удалить блок",
+    ]) {
+      expect(screen.getAllByRole("button", { name })).toHaveLength(2);
+    }
+  });
+
+  it("пустой сабмит: подсказка «Укажите название» внутри обёртки поля названия", async () => {
+    await screen.findByText("Теги");
+    fireEvent.click(screen.getByRole("button", { name: "Опубликовать" }));
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent("Укажите название");
+    // подсказка живёт внутри обёртки-якоря поля названия
+    const nameInput = screen.getByLabelText("Название рецепта");
+    const anchor =
+      nameInput.closest("label")?.parentElement?.parentElement ?? null;
+    expect(anchor).not.toBeNull();
+    expect(anchor?.contains(alert)).toBe(true);
+    expect(createRecipeMock).not.toHaveBeenCalled();
+  });
+
+  it("подсказка валидации не исчезает по таймеру, гаснет при изменении поля", async () => {
+    await screen.findByText("Теги");
+    vi.useFakeTimers();
+    try {
+      fireEvent.click(screen.getByRole("button", { name: "Опубликовать" }));
+      expect(screen.getByRole("alert")).toHaveTextContent("Укажите название");
+      // подсветка гаснет через 2 с, подсказка живёт дольше
+      vi.advanceTimersByTime(3000);
+      expect(screen.getByRole("alert")).toHaveTextContent("Укажите название");
+    } finally {
+      vi.useRealTimers();
+    }
+    // ввод названия очищает подсказку
+    await userEvent.type(screen.getByLabelText("Название рецепта"), "Б");
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("серверная ошибка публикации показывается у кнопки, не подсказкой валидации", async () => {
+    createRecipeMock.mockRejectedValueOnce(new Error("Сервис недоступен"));
+    await fillBaseFields();
+    await addTextBlock("Жарить");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Опубликовать" }),
+    );
+    expect(await screen.findByText("Сервис недоступен")).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("фото-блок: загрузка с прогрессом и upload_key в payload", async () => {
     uploadAttachmentMock.mockResolvedValue({
       object_key: "recipes/1/photo.avif",
@@ -500,7 +570,7 @@ describe("RecipeForm (mode=create)", () => {
       input,
       new File(["x"], "photo.jpg", { type: "image/jpeg" }),
     );
-    // превью появилось сразу, после загрузки — признак статуса done
+    // превью появилось сразу, после загрузки: признак статуса done
     await screen.findByAltText("photo.jpg");
     await screen.findByText("photo.jpg");
     await waitUploadsDone();
@@ -514,6 +584,56 @@ describe("RecipeForm (mode=create)", () => {
     ];
     expect(createCall[0]["blocks"]).toEqual([
       { kind: "image", upload_key: "recipes/1/photo.avif" },
+      { kind: "text", text: "Жарить" },
+    ]);
+  });
+
+  it("фото-блок: переключатель разметки пишет layout в payload и превью", async () => {
+    uploadAttachmentMock.mockResolvedValue({
+      object_key: "recipes/1/photo.avif",
+      public_url: "https://storage.example.com/recipes/1/photo.avif",
+    });
+    await fillBaseFields();
+    await userEvent.click(screen.getByText("+ Фото"));
+    await userEvent.upload(
+      blockFileInput("Прикрепить фото"),
+      new File(["x"], "photo.jpg", { type: "image/jpeg" }),
+    );
+    await screen.findByText("photo.jpg");
+    await waitUploadsDone();
+    // после загрузки доступен переключатель разметки; активна "Обычная"
+    const group = screen.getByRole("group", { name: "Разметка фото" });
+    expect(
+      within(group).getByRole("button", { pressed: true }),
+    ).toHaveTextContent("Обычная");
+    // WYSIWYG: "Широкая": мини-баннер (cover-кроп), остальные: натуральные
+    expect(screen.getByAltText("photo.jpg").className).not.toContain(
+      "blockPreviewImageWide",
+    );
+    await userEvent.click(within(group).getByText("Широкая"));
+    expect(screen.getByAltText("photo.jpg").className).toContain(
+      "blockPreviewImageWide",
+    );
+    await userEvent.click(within(group).getByText("Слева"));
+    expect(screen.getByAltText("photo.jpg").className).not.toContain(
+      "blockPreviewImageWide",
+    );
+    expect(
+      within(group).getByRole("button", { pressed: true }),
+    ).toHaveTextContent("Слева");
+    await addTextBlock("Жарить");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Опубликовать" }),
+    );
+    const createCall = createRecipeMock.mock.calls[0] as unknown as [
+      Record<string, unknown>,
+    ];
+    expect(createCall[0]["blocks"]).toEqual([
+      {
+        kind: "image",
+        upload_key: "recipes/1/photo.avif",
+        layout: "float_left",
+      },
       { kind: "text", text: "Жарить" },
     ]);
   });
@@ -566,7 +686,7 @@ describe("RecipeForm (mode=create)", () => {
     await screen.findByAltText("two.jpg");
     await waitUploadsDone();
 
-    // удаляем обе миниатюры — галерея-пустышка блокирует публикацию
+    // удаляем обе миниатюры: галерея-пустышка блокирует публикацию
     const removeThumbs = screen.getAllByTitle("Удалить фото");
     await userEvent.click(elementAt(removeThumbs, 0, "нет миниатюры one"));
     expect(screen.queryByAltText("one.jpg")).toBeNull();
@@ -605,13 +725,79 @@ describe("RecipeForm (mode=create)", () => {
     ]);
   });
 
-  it("предпросмотр показывает шапку и блоки тем же рендерером, публикация оттуда", async () => {
+  it("галерея: переключатель вариантов меняет черновик и уходит в payload", async () => {
+    uploadAttachmentMock.mockResolvedValue({
+      object_key: "recipes/1/g.avif",
+      public_url: "https://storage.example.com/recipes/1/g.avif",
+    });
+    await fillBaseFields();
+    await addTextBlock("Жарить");
+    await userEvent.click(screen.getByText("+ Галерея"));
+    await userEvent.upload(
+      blockFileInput("Выбрать фото"),
+      new File(["a"], "one.jpg", { type: "image/jpeg" }),
+    );
+    await screen.findByAltText("one.jpg");
+    await waitUploadsDone();
+    // переключатель как у фото: segmented-control с pill-кнопками
+    const group = screen.getByRole("group", { name: "Разметка галереи" });
+    expect(
+      within(group).getByRole("button", { pressed: true }),
+    ).toHaveTextContent("Ряд");
+    await userEvent.click(within(group).getByText("Лента"));
+    expect(
+      within(group).getByRole("button", { pressed: true }),
+    ).toHaveTextContent("Лента");
+    await userEvent.click(within(group).getByText("Коллаж"));
+    expect(
+      within(group).getByRole("button", { pressed: true }),
+    ).toHaveTextContent("Коллаж");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Опубликовать" }),
+    );
+    const createCall = createRecipeMock.mock.calls[0] as unknown as [
+      Record<string, unknown>,
+    ];
+    expect(createCall[0]["blocks"]).toEqual([
+      { kind: "text", text: "Жарить" },
+      {
+        kind: "gallery",
+        items: ["recipes/1/g.avif"],
+        layout: "collage",
+      },
+    ]);
+  });
+
+  it("неудачная загрузка фото в галерею: видимый текст ошибки", async () => {
+    uploadAttachmentMock.mockRejectedValue(
+      new Error(
+        "Не удалось загрузить файл в хранилище: файл больше лимита хранилища (HTTP 413)",
+      ),
+    );
+    await fillBaseFields();
+    await userEvent.click(screen.getByText("+ Галерея"));
+    const input = blockFileInput("Выбрать фото");
+    await userEvent.upload(
+      input,
+      new File(["a"], "one.jpg", { type: "image/jpeg" }),
+    );
+    const errorLine = await screen.findByText(
+      /Не удалось загрузить файл в хранилище/,
+    );
+    // текст ошибки: видимый элемент, а не только title бейджа "ошибка"
+    expect(errorLine).toBeVisible();
+    expect(errorLine.textContent).toContain("one.jpg:");
+    // бейдж на тайле с пометкой, какое фото упало, тоже остаётся
+    expect(screen.getByText("ошибка")).toBeInTheDocument();
+  });
+
+  it("предпросмотр показывает рецепт вёрсткой страницы (single-card), публикация оттуда", async () => {
     uploadAttachmentMock.mockResolvedValue({
       object_key: "recipes/1/photo.avif",
       public_url: "https://storage.example.com/recipes/1/photo.avif",
     });
     await fillBaseFields();
-    // в WYSIWYG печатается плоский текст — разметка только кнопками
+    // в WYSIWYG печатается плоский текст: разметка только кнопками
     await addTextBlock("Шаг 1: Жарить лук");
     await userEvent.click(screen.getByText("+ Фото"));
     await userEvent.upload(
@@ -630,14 +816,40 @@ describe("RecipeForm (mode=create)", () => {
     expect(
       within(preview).getByRole("heading", { name: "Предпросмотр" }),
     ).toBeInTheDocument();
-    // шапка: название, теги, время, ингредиенты, обложка
-    expect(within(preview).getByText("Блины")).toBeInTheDocument();
+    // Та же вёрстка, что на странице рецепта: H1 в элементе с классом
+    // single-card__title, шапка в single-card__header
+    const title = within(preview).getByRole("heading", {
+      level: 1,
+      name: "Блины",
+    });
+    expect(title.className).toContain("single-card__title");
+    expect(
+      preview.querySelector('[class*="single-card__header"]'),
+    ).not.toBeNull();
+    expect(title.closest('[class*="single-card__header"]')).not.toBeNull();
+    // Теги, время, ингредиенты: как на странице: Ingredients с классами
+    // ingredients__* (не собственные previewIngredients)
     expect(within(preview).getByText("Обед")).toBeInTheDocument();
     expect(within(preview).getByText("30 мин.")).toBeInTheDocument();
-    expect(within(preview).getByText(/Мука/)).toBeInTheDocument();
-    // блоки рендерит RecipeBlocks: текст-абзац + фото
-    expect(within(preview).getByText("Шаг 1: Жарить лук")).toBeInTheDocument();
+    const ingredientsList = preview.querySelector(
+      '[class*="ingredients__list"]',
+    );
+    expect(ingredientsList).not.toBeNull();
+    expect(ingredientsList?.textContent).toContain("Мука - 200 г");
+    // Блоки внутри того же контейнера блоков, что на странице
+    const blocksSection = preview.querySelector(
+      '[class*="single-card__blocks"]',
+    );
+    expect(blocksSection).not.toBeNull();
+    expect(blocksSection?.textContent).toContain("Шаг 1: Жарить лук");
     expect(within(preview).getByAltText("Фото рецепта")).toBeInTheDocument();
+    // Кнопок-мутаций в превью нет (избранное/покупки/подписка/правка)
+    expect(within(preview).queryByText("Добавить в покупки")).toBeNull();
+    expect(within(preview).queryByText("Редактировать рецепт")).toBeNull();
+    // Автор в превью: не ссылка
+    expect(
+      preview.querySelector('[class*="single-card__link"]')?.tagName,
+    ).not.toBe("A");
 
     await userEvent.click(
       within(preview).getByRole("button", { name: "Опубликовать" }),
@@ -732,7 +944,7 @@ describe("RecipeForm (mode=edit)", () => {
   it("префиллит поля и блоки из сохранённого рецепта", async () => {
     expect(await screen.findByDisplayValue("Борщ")).toBeInTheDocument();
     expect(await screen.findByDisplayValue("60")).toBeInTheDocument();
-    // текст-блок — WYSIWYG: содержимое предзаполнено в contenteditable
+    // текст-блок: WYSIWYG: содержимое предзаполнено в contenteditable
     const editor = await screen.findByRole("textbox", {
       name: "Текст блока",
     });
@@ -774,14 +986,14 @@ describe("RecipeForm (mode=edit)", () => {
         items: ["recipes/1/g1.avif", "recipes/1/g2.avif"],
       },
     ]);
-    // файл не менялся — image не перезаливается
+    // файл не менялся: image не перезаливается
     expect(payload["file"]).toBeUndefined();
     expect(await screen.findByText("Страница рецепта")).toBeInTheDocument();
   });
 
   it("перемещение и удаление блоков работают в edit-режиме", async () => {
     await screen.findByAltText("g2.avif");
-    // текст-блок (первая карточка) вниз — после фото
+    // текст-блок (первая карточка) вниз: после фото
     const downButtons = screen.getAllByRole("button", {
       name: "Переместить вниз",
     });

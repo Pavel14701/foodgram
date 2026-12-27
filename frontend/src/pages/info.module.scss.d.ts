@@ -2,11 +2,11 @@ export type Styles = {
   card: string;
   cardText: string;
   cardTitle: string;
-  chip: string;
-  chips: string;
+  docNote: string;
   grid: string;
-  grid2: string;
   hero: string;
+  heroActions: string;
+  heroButton: string;
   heroText: string;
   heroTitle: string;
 };

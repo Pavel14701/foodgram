@@ -68,7 +68,7 @@ export function Card({
           }}
         />
       )}
-      <TagsContainer tags={tags} className={styles.card__tag} />
+      <TagsContainer tags={tags} className={styles.card__tag} limit={3} />
 
       <LinkComponent
         href={`/recipes/${String(id)}`}

@@ -1,24 +1,44 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import rehypeSanitize from "rehype-sanitize";
+import cn from "classnames";
 import type { ReactElement } from "react";
+import type { RecipeLayout } from "../../api";
 import type { RecipeBlockView } from "../../utils/recipe-blocks";
 import { parseVideoUrl } from "../../utils/video-links";
 import { Icons } from "../icons";
+import { GalleryCarousel, GalleryCollage, GalleryStrip } from "./gallery";
 import styles from "./recipe-blocks.module.scss";
 
 /**
+ * Модификатор класса фото по варианту разметки. wide: сам базовый
+ * `.image` (вся ширина секции), поэтому в карте его нет. normal:
+ * обычная ширина по центру, float_left/float_right: обтекание текстом.
+ * (gallery-варианты strip/carousel/collage обрабатываются до этой карты.)
+ */
+const IMAGE_CLASS_BY_LAYOUT: Partial<Record<RecipeLayout, string>> = {
+  normal: styles.imageNormal,
+  float_left: styles.imageFloatLeft,
+  float_right: styles.imageFloatRight,
+};
+
+/**
  * Единый рендерер блоков контента рецепта: используется и на странице
- * рецепта, и в предпросмотре формы — превью выглядит ровно как
+ * рецепта, и в предпросмотре формы: превью выглядит ровно как
  * опубликованная страница. Блоки рендерятся потоком в порядке следования
  * массива (на странице он уже отсортирован по `order`):
- * - text → markdown (react-markdown + remark-gfm, HTML нейтрализует
+ * - text -> markdown (react-markdown + remark-gfm, HTML нейтрализует
  *   rehype-sanitize);
- * - image → одиночное фото в ширину контентной колонки;
- * - video → видеофайл в нативном <video controls>;
- * - video_link → YouTube/Vimeo → приватный iframe-embed (парсер
- *   utils/video-links), остальные ссылки — карточка «Смотреть видео»;
- * - gallery → uniform-сетка миниатюр (любое количество не ломает вёрстку).
+ * - image -> одиночное фото; вариант разметки `layout`. normal: в
+ *   читабельной колонке 680px по центру секции, wide: вся ширина секции
+ *   (full-bleed), float_left/right: фото 306px (45% колонки 680px) с
+ *   обтеканием следующим текстом (на мобильных обтекание отменяется);
+ * - video -> видеофайл в нативном <video controls>;
+ * - video_link -> YouTube/Vimeo -> закрытый iframe-embed (парсер
+ *   utils/video-links), остальные ссылки: карточка "Смотреть видео";
+ * - gallery -> по варианту `layout`. normal: центрированный ряд по
+ *   натуральным пропорциям (баг №14), strip/carousel/collage: компоненты
+ *   gallery.tsx (лента / карусель / коллаж).
  */
 export function RecipeBlocks({
   views,
@@ -44,7 +64,7 @@ function RecipeBlock({
 }): ReactElement | null {
   switch (view.kind) {
     case "text": {
-      // react-markdown v10 не принимает className — оборачиваем в блок.
+      // react-markdown v10 не принимает className: оборачиваем в блок.
       return (
         <div className={styles.text}>
           <ReactMarkdown
@@ -56,15 +76,17 @@ function RecipeBlock({
         </div>
       );
     }
-    case "image":
+    case "image": {
+      const layoutClass = IMAGE_CLASS_BY_LAYOUT[view.layout];
       return (
         <img
           src={view.url}
           alt="Фото рецепта"
-          className={styles.image}
+          className={cn(styles.image, layoutClass)}
           loading="lazy"
         />
       );
+    }
     case "video":
       return (
         <video
@@ -78,7 +100,18 @@ function RecipeBlock({
       );
     case "video_link":
       return <VideoLinkBlock url={view.url} />;
-    case "gallery":
+    case "gallery": {
+      // Вариант показа strip/carousel/collage: отдельные компоненты
+      // (gallery.tsx), normal: центрированный ряд по натуральным пропорциям.
+      if (view.layout === "strip") {
+        return <GalleryStrip images={view.galleryUrls} />;
+      }
+      if (view.layout === "carousel") {
+        return <GalleryCarousel images={view.galleryUrls} />;
+      }
+      if (view.layout === "collage") {
+        return <GalleryCollage images={view.galleryUrls} />;
+      }
       return (
         <div className={styles.gallery}>
           {view.galleryUrls.map((image) => (
@@ -92,10 +125,11 @@ function RecipeBlock({
           ))}
         </div>
       );
+    }
   }
 }
 
-/** Ссылка на видео: YouTube/Vimeo — приватный embed, остальное — карточка. */
+/** Ссылка на видео. YouTube/Vimeo: закрытый embed, остальное: карточка. */
 function VideoLinkBlock({ url }: { url: string }): ReactElement {
   const embed = parseVideoUrl(url);
   if (embed !== null) {

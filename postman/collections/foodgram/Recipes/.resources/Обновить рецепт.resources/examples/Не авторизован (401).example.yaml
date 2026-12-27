@@ -1,0 +1,34 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/recipes/{{recipeId}}/'
+  method: PATCH
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "name": "Оливье классический по-домашнему",
+        "cooking_time": 45,
+        "tags": [
+          "lunch"
+        ]
+      }
+response:
+  statusCode: 401
+  statusText: Unauthorized
+  headers:
+    Content-Type: application/json
+    WWW-Authenticate: Token
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "Not authenticated",
+            "type": "security"
+          }
+        ]
+      }
+order: 3000

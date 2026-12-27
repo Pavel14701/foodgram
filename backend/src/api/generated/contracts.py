@@ -111,6 +111,13 @@ class ListUsersCommand(msgspec.Struct, frozen=True, gc=False):
 
 
 @final
+class UpdateMeCommand(msgspec.Struct, frozen=True, gc=False):
+    """Команда сервисного слоя для updateMe."""
+
+    mailouts_enabled: bool | MissingType = MISSING
+
+
+@final
 class ChangePasswordCommand(msgspec.Struct, frozen=True, gc=False):
     """Команда сервисного слоя для changePassword."""
 
@@ -130,6 +137,28 @@ class ResetPasswordCommand(msgspec.Struct, frozen=True, gc=False):
     """Команда сервисного слоя для resetPassword."""
 
     email: str
+
+
+@final
+class ConfirmEmailCommand(msgspec.Struct, frozen=True, gc=False):
+    """Команда сервисного слоя для confirmEmail."""
+
+    token: str
+
+
+@final
+class ResendEmailConfirmCommand(msgspec.Struct, frozen=True, gc=False):
+    """Команда сервисного слоя для resendEmailConfirm."""
+
+    email: str
+
+
+@final
+class ResetPasswordConfirmCommand(msgspec.Struct, frozen=True, gc=False):
+    """Команда сервисного слоя для resetPasswordConfirm."""
+
+    token: str
+    new_password: str
 
 
 @final
@@ -161,6 +190,13 @@ class UnsubscribeCommand(msgspec.Struct, frozen=True, gc=False):
     """Команда сервисного слоя для unsubscribe."""
 
     user_id: int
+
+
+@final
+class UnsubscribeFromMailingsCommand(msgspec.Struct, frozen=True, gc=False):
+    """Команда сервисного слоя для unsubscribeFromMailings."""
+
+    token: str
 
 
 @final
@@ -328,6 +364,10 @@ class AuthUsersServicePort(Protocol):
 
     def get_current_user(self, *, actor: AuthActor) -> UserPrivateOut: ...
 
+    def update_me(
+        self, *, actor: AuthActor, command: UpdateMeCommand
+    ) -> UserPrivateOut: ...
+
     def change_password(
         self, *, actor: AuthActor, command: ChangePasswordCommand
     ) -> None: ...
@@ -339,6 +379,16 @@ class AuthUsersServicePort(Protocol):
     def delete_avatar(self, *, actor: AuthActor) -> None: ...
 
     def reset_password(self, *, command: ResetPasswordCommand) -> None: ...
+
+    def confirm_email(self, *, command: ConfirmEmailCommand) -> None: ...
+
+    def resend_email_confirm(
+        self, *, command: ResendEmailConfirmCommand
+    ) -> None: ...
+
+    def reset_password_confirm(
+        self, *, command: ResetPasswordConfirmCommand
+    ) -> None: ...
 
     def get_user(
         self, *, actor: AnonActor, command: GetUserCommand
@@ -354,6 +404,10 @@ class AuthUsersServicePort(Protocol):
 
     def unsubscribe(
         self, *, actor: AuthActor, command: UnsubscribeCommand
+    ) -> None: ...
+
+    def unsubscribe_from_mailings(
+        self, *, command: UnsubscribeFromMailingsCommand
     ) -> None: ...
 
 

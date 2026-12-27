@@ -1,5 +1,6 @@
 import * as auth from "./adapters/auth";
 import * as ingredients from "./adapters/ingredients";
+import * as mailings from "./adapters/mailings";
 import * as recipes from "./adapters/recipes";
 import * as subscriptions from "./adapters/subscriptions";
 import * as tags from "./adapters/tags";
@@ -9,6 +10,7 @@ import * as users from "./adapters/users";
 export const api = {
   auth,
   ingredients,
+  mailings,
   recipes,
   subscriptions,
   tags,
@@ -43,6 +45,9 @@ export type {
   RecipeBlockOut,
   RecipeGalleryItemOut,
   RecipeDetailOut,
+  RecipeGalleryLayout,
+  RecipeImageLayout,
+  RecipeLayout,
 } from "./adapters/recipes";
 export { uploadKeyFromUrl } from "./adapters/recipes";
 export type { ListUsersParams } from "./adapters/users";

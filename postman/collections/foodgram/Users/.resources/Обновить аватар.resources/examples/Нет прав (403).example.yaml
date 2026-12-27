@@ -1,0 +1,32 @@
+$kind: http-example
+request:
+  url: '{{baseUrl}}/api/v1/users/me/avatar/'
+  method: PUT
+  headers:
+    Accept: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "avatar_key": "{{avatarKey}}"
+      }
+response:
+  statusCode: 403
+  statusText: Forbidden
+  headers:
+    Content-Type: application/json
+  body:
+    type: json
+    content: |-
+      {
+        "detail": [
+          {
+            "msg": "image key belongs to another user",
+            "type": "permission_denied",
+            "loc": [
+              "avatar_key"
+            ]
+          }
+        ]
+      }
+order: 4000

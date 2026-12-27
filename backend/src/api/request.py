@@ -35,7 +35,7 @@ def current_token(request: HttpRequest) -> AuthToken | None:
 
 
 def unset_to_none[T](value: T | msgspec.UnsetType) -> T | None:
-    """msgspec.UNSET → None; значение → как есть."""
+    """msgspec.UNSET -> None; значение -> как есть."""
     if isinstance(value, msgspec.UnsetType):
         return None
     return value
