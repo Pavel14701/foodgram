@@ -9,7 +9,7 @@ optional-output через ``| None = None``, force-list для массивов
 round-trip default'ов через Final-константы.
 """
 
-from typing import Any, Final
+from typing import Any, Final, TypeAlias
 
 import pytest
 from hypothesis import given, settings
@@ -35,7 +35,7 @@ PROP_POOL: Final = ("alpha", "beta", "gamma")
 FIELD_NAMES: Final = ("alpha", "beta2")
 _FIELD_TYPES: Final = ("string", "integer", "number", "boolean")
 
-type _GraphCase = tuple[
+_GraphCase: TypeAlias = tuple[
     dict[str, Any],
     list[str],
     dict[str, set[str]],

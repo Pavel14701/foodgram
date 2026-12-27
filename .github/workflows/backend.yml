@@ -55,6 +55,15 @@ jobs:
       - run: uv run --locked ruff check src tests scripts
       - run: uv run --locked ruff format --check src tests scripts
       - run: uv run --locked flake8 src tests scripts
+      # Проверка PEP8 платформы Practicum: её flake8 работает на CPython
+      # 3.9, где не парсится синтаксис PEP 695 (generic-функции,
+      # type-алиасы), а однострочные заглушки def дают E704. E501 и W503
+      # платформа игнорирует, поэтому extend-ignore повторяет её настройку.
+      # Путь - корень репозитория: платформа гоняет flake8 по всем *.py.
+      - name: flake8 on Python 3.9 (platform PEP8 check)
+        working-directory: .
+        run: |
+          git ls-files -z "*.py" | xargs -0 uvx --python 3.9 --from flake8 flake8 --select=E,F --extend-ignore=E501
       - run: uv run --locked mypy
       - run: uv run --locked python manage.py makemigrations --check --dry-run
       - run: uv run --locked pytest

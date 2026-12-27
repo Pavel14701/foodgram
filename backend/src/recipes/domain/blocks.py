@@ -74,17 +74,23 @@ class _TextBlockView(Protocol):
     """
 
     @property
-    def text(self) -> object: ...
+    def text(self) -> object:
+        """Текст блока (приводится к str в preview_text)."""
+        ...
 
     @property
-    def kind(self) -> object: ...
+    def kind(self) -> object:
+        """Тип блока (kind)."""
+        ...
 
 
 class PreparedBlockView(Protocol):
     """Структурный просмотр PreparedBlock (см. recipes.services.blocks)."""
 
     @property
-    def block(self) -> _TextBlockView: ...
+    def block(self) -> _TextBlockView:
+        """Блок prepared-рецепта."""
+        ...
 
 
 def join_preview(texts: Iterable[str]) -> str:

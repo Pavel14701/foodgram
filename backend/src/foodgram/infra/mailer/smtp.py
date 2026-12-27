@@ -13,6 +13,8 @@ MAILERS, ошибки транспорта идут наружу (fail_silently=
 перестают распознавать кнопку "Отписаться".
 """
 
+from __future__ import annotations
+
 from django.conf import settings
 from django.core.mail import EmailMultiAlternatives
 

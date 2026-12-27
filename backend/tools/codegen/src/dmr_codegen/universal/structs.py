@@ -51,10 +51,10 @@ def default_expr(
 def _format_const_value(value: int | float | str) -> str:
     if not isinstance(value, str) or len(value) <= _PATTERN_CHUNK:
         return repr(value)
-    chunks = [
-        repr(value[offset : offset + _PATTERN_CHUNK])
-        for offset in range(0, len(value), _PATTERN_CHUNK)
-    ]
+    chunks: list[str] = []
+    for offset in range(0, len(value), _PATTERN_CHUNK):
+        stop = offset + _PATTERN_CHUNK
+        chunks.append(repr(value[offset:stop]))
     inner = "\n".join(f"    {chunk}" for chunk in chunks)
     return f"(\n{inner}\n)"
 

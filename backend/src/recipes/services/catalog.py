@@ -9,6 +9,8 @@ Get-or-create по имени без учёта регистра (casefold - ч�
 (recipes.services.uploads), не здесь.
 """
 
+from typing import TypeVar
+
 import msgspec
 from django.core.cache import cache
 from django.db import IntegrityError, models
@@ -30,6 +32,8 @@ from recipes.repositories.cache import (
     TAGS_TTL_SECONDS,
 )
 from recipes.repositories.slugs import generate_tag_slug
+
+ModelT = TypeVar("ModelT", bound=models.Model)
 
 
 def create_tag(name: str) -> TagOut:
@@ -133,7 +137,7 @@ def search_ingredients(
     return result
 
 
-def _find_name_insensitive[ModelT: models.Model](
+def _find_name_insensitive(
     queryset: QuerySet[ModelT],
     name: str,
 ) -> ModelT | None:

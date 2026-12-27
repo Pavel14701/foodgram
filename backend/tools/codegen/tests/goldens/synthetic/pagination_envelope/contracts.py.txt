@@ -1,6 +1,6 @@
 """Автогенерируется codegen.py — не править руками."""
 
-from typing import Any, Final, Protocol, final
+from typing import Any, Final, Protocol, TypeVar, final
 
 import msgspec
 from dmr.pagination import Paginated
@@ -31,8 +31,11 @@ class MissingType:
 
 MISSING: MissingType = MissingType()
 
+T = TypeVar("T")
+ServiceT = TypeVar("ServiceT")
 
-def to_missing[T](value: T | msgspec.UnsetType) -> T | MissingType:
+
+def to_missing(value: T | msgspec.UnsetType) -> T | MissingType:
     """msgspec.UnsetType → MISSING, всё остальное — как есть."""
     return MISSING if isinstance(value, msgspec.UnsetType) else value
 
@@ -43,18 +46,28 @@ class ControllerRuntime(Protocol):
     При расхождении mypy упадёт на `RUNTIME: ControllerRuntime`.
     """
 
-    def resolve[T](self, port: type[T], /) -> T: ...
+    def resolve(self, port: type[ServiceT], /) -> ServiceT:
+        """Достаёт сервис из контейнера по типу (класс или Port)."""
+        ...
 
-    def build_auth_actor(self, request: Any) -> AuthActor: ...
+    def build_auth_actor(self, request: Any) -> AuthActor:
+        """Собирает AuthActor из аутентифицированного запроса."""
+        ...
 
-    def build_anon_actor(self, request: Any) -> AnonActor: ...
+    def build_anon_actor(self, request: Any) -> AnonActor:
+        """Собирает AnonActor для публичной операции."""
+        ...
 
-    def raw_renderer(self, media_type: str) -> Any: ...
+    def raw_renderer(self, media_type: str) -> Any:
+        """Класс-рендерер не-JSON ответа для media_type."""
+        ...
 
     def find_user_by_token(
         self,
         raw_header: str,
-    ) -> tuple[Any, Any]: ...
+    ) -> tuple[Any, Any]:
+        """Ищет пользователя по сырому ключу токена."""
+        ...
 
     TokenAuth: type[Any]
     AuthToken: type[Any]
@@ -73,4 +86,6 @@ class WidgetsServicePort(Protocol):
 
     def list_widgets(
         self, *, actor: AnonActor, command: ListWidgetsCommand
-    ) -> Paginated[WidgetOut]: ...
+    ) -> Paginated[WidgetOut]:
+        """Контракт операции: реализация в WidgetsService."""
+        ...

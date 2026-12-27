@@ -1,6 +1,6 @@
 """Автогенерируется codegen.py — не править руками."""
 
-from typing import Annotated, Any, Final, Literal, Protocol, final
+from typing import Annotated, Any, Final, Literal, Protocol, TypeVar, final
 
 import msgspec
 from dmr.pagination import Paginated
@@ -54,8 +54,11 @@ class MissingType:
 
 MISSING: MissingType = MissingType()
 
+T = TypeVar("T")
+ServiceT = TypeVar("ServiceT")
 
-def to_missing[T](value: T | msgspec.UnsetType) -> T | MissingType:
+
+def to_missing(value: T | msgspec.UnsetType) -> T | MissingType:
     """msgspec.UnsetType → MISSING, всё остальное — как есть."""
     return MISSING if isinstance(value, msgspec.UnsetType) else value
 
@@ -66,18 +69,28 @@ class ControllerRuntime(Protocol):
     При расхождении mypy упадёт на `RUNTIME: ControllerRuntime`.
     """
 
-    def resolve[T](self, port: type[T], /) -> T: ...
+    def resolve(self, port: type[ServiceT], /) -> ServiceT:
+        """Достаёт сервис из контейнера по типу (класс или Port)."""
+        ...
 
-    def build_auth_actor(self, request: Any) -> AuthActor: ...
+    def build_auth_actor(self, request: Any) -> AuthActor:
+        """Собирает AuthActor из аутентифицированного запроса."""
+        ...
 
-    def build_anon_actor(self, request: Any) -> AnonActor: ...
+    def build_anon_actor(self, request: Any) -> AnonActor:
+        """Собирает AnonActor для публичной операции."""
+        ...
 
-    def raw_renderer(self, media_type: str) -> Any: ...
+    def raw_renderer(self, media_type: str) -> Any:
+        """Класс-рендерер не-JSON ответа для media_type."""
+        ...
 
     def find_user_by_token(
         self,
         raw_header: str,
-    ) -> tuple[Any, Any]: ...
+    ) -> tuple[Any, Any]:
+        """Ищет пользователя по сырому ключу токена."""
+        ...
 
     TokenAuth: type[Any]
     AuthToken: type[Any]
@@ -350,87 +363,131 @@ class CreateTagCommand(msgspec.Struct, frozen=True, gc=False):
 class AuthUsersServicePort(Protocol):
     """Контракт бизнес-логики для AuthUsersService."""
 
-    def login(self, *, command: LoginCommand) -> TokenLoginOut: ...
+    def login(self, *, command: LoginCommand) -> TokenLoginOut:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
-    def logout(self, *, actor: AuthActor) -> None: ...
+    def logout(self, *, actor: AuthActor) -> None:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
-    def register_user(
-        self, *, command: RegisterUserCommand
-    ) -> UserPrivateOut: ...
+    def register_user(self, *, command: RegisterUserCommand) -> UserPrivateOut:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
     def list_users(
         self, *, actor: AuthActor, command: ListUsersCommand
-    ) -> Paginated[UserPublicOut]: ...
+    ) -> Paginated[UserPublicOut]:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
-    def get_current_user(self, *, actor: AuthActor) -> UserPrivateOut: ...
+    def get_current_user(self, *, actor: AuthActor) -> UserPrivateOut:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
     def update_me(
         self, *, actor: AuthActor, command: UpdateMeCommand
-    ) -> UserPrivateOut: ...
+    ) -> UserPrivateOut:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
     def change_password(
         self, *, actor: AuthActor, command: ChangePasswordCommand
-    ) -> None: ...
+    ) -> None:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
     def update_avatar(
         self, *, actor: AuthActor, command: UpdateAvatarCommand
-    ) -> UserPrivateOut: ...
+    ) -> UserPrivateOut:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
-    def delete_avatar(self, *, actor: AuthActor) -> None: ...
+    def delete_avatar(self, *, actor: AuthActor) -> None:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
-    def reset_password(self, *, command: ResetPasswordCommand) -> None: ...
+    def reset_password(self, *, command: ResetPasswordCommand) -> None:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
-    def confirm_email(self, *, command: ConfirmEmailCommand) -> None: ...
+    def confirm_email(self, *, command: ConfirmEmailCommand) -> None:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
     def resend_email_confirm(
         self, *, command: ResendEmailConfirmCommand
-    ) -> None: ...
+    ) -> None:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
     def reset_password_confirm(
         self, *, command: ResetPasswordConfirmCommand
-    ) -> None: ...
+    ) -> None:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
     def get_user(
         self, *, actor: AnonActor, command: GetUserCommand
-    ) -> UserPublicOut: ...
+    ) -> UserPublicOut:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
     def list_subscriptions(
         self, *, actor: AuthActor, command: ListSubscriptionsCommand
-    ) -> Paginated[UserWithRecipesPublicOut]: ...
+    ) -> Paginated[UserWithRecipesPublicOut]:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
     def subscribe(
         self, *, actor: AuthActor, command: SubscribeCommand
-    ) -> UserWithRecipesPublicOut: ...
+    ) -> UserWithRecipesPublicOut:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
     def unsubscribe(
         self, *, actor: AuthActor, command: UnsubscribeCommand
-    ) -> None: ...
+    ) -> None:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
     def unsubscribe_from_mailings(
         self, *, command: UnsubscribeFromMailingsCommand
-    ) -> None: ...
+    ) -> None:
+        """Контракт операции: реализация в AuthUsersService."""
+        ...
 
 
 class CartServicePort(Protocol):
     """Контракт бизнес-логики для CartService."""
 
-    def download_shopping_cart(self, *, actor: AuthActor) -> bytes: ...
+    def download_shopping_cart(self, *, actor: AuthActor) -> bytes:
+        """Контракт операции: реализация в CartService."""
+        ...
 
     def add_favorite(
         self, *, actor: AuthActor, command: AddFavoriteCommand
-    ) -> RecipeOut: ...
+    ) -> RecipeOut:
+        """Контракт операции: реализация в CartService."""
+        ...
 
     def remove_favorite(
         self, *, actor: AuthActor, command: RemoveFavoriteCommand
-    ) -> None: ...
+    ) -> None:
+        """Контракт операции: реализация в CartService."""
+        ...
 
     def add_to_shopping_cart(
         self, *, actor: AuthActor, command: AddToShoppingCartCommand
-    ) -> RecipeOut: ...
+    ) -> RecipeOut:
+        """Контракт операции: реализация в CartService."""
+        ...
 
     def remove_from_shopping_cart(
         self, *, actor: AuthActor, command: RemoveFromShoppingCartCommand
-    ) -> None: ...
+    ) -> None:
+        """Контракт операции: реализация в CartService."""
+        ...
 
 
 class CatalogServicePort(Protocol):
@@ -438,21 +495,31 @@ class CatalogServicePort(Protocol):
 
     def create_presigned_upload(
         self, *, actor: AuthActor, command: CreatePresignedUploadCommand
-    ) -> PresignUploadOut: ...
+    ) -> PresignUploadOut:
+        """Контракт операции: реализация в CatalogService."""
+        ...
 
     def search_ingredients(
         self, *, command: SearchIngredientsCommand
-    ) -> Paginated[IngredientOut]: ...
+    ) -> Paginated[IngredientOut]:
+        """Контракт операции: реализация в CatalogService."""
+        ...
 
     def create_ingredient(
         self, *, actor: AuthActor, command: CreateIngredientCommand
-    ) -> IngredientOut: ...
+    ) -> IngredientOut:
+        """Контракт операции: реализация в CatalogService."""
+        ...
 
-    def list_tags(self) -> list[TagOut]: ...
+    def list_tags(self) -> list[TagOut]:
+        """Контракт операции: реализация в CatalogService."""
+        ...
 
     def create_tag(
         self, *, actor: AuthActor, command: CreateTagCommand
-    ) -> TagOut: ...
+    ) -> TagOut:
+        """Контракт операции: реализация в CatalogService."""
+        ...
 
 
 class RecipesServicePort(Protocol):
@@ -460,22 +527,34 @@ class RecipesServicePort(Protocol):
 
     def list_recipes(
         self, *, actor: AnonActor, command: ListRecipesCommand
-    ) -> Paginated[RecipeListOut]: ...
+    ) -> Paginated[RecipeListOut]:
+        """Контракт операции: реализация в RecipesService."""
+        ...
 
     def create_recipe(
         self, *, actor: AuthActor, command: CreateRecipeCommand
-    ) -> RecipeOut: ...
+    ) -> RecipeOut:
+        """Контракт операции: реализация в RecipesService."""
+        ...
 
     def get_recipe(
         self, *, actor: AnonActor, command: GetRecipeCommand
-    ) -> RecipeOut: ...
+    ) -> RecipeOut:
+        """Контракт операции: реализация в RecipesService."""
+        ...
 
     def update_recipe(
         self, *, actor: AuthActor, command: UpdateRecipeCommand
-    ) -> RecipeOut: ...
+    ) -> RecipeOut:
+        """Контракт операции: реализация в RecipesService."""
+        ...
 
     def delete_recipe(
         self, *, actor: AuthActor, command: DeleteRecipeCommand
-    ) -> None: ...
+    ) -> None:
+        """Контракт операции: реализация в RecipesService."""
+        ...
 
-    def get_recipe_link(self, *, command: GetRecipeLinkCommand) -> LinkOut: ...
+    def get_recipe_link(self, *, command: GetRecipeLinkCommand) -> LinkOut:
+        """Контракт операции: реализация в RecipesService."""
+        ...

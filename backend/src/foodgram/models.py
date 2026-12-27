@@ -27,6 +27,8 @@ EmailToken - одноразовые токены писем (подтвержд�
 ссылке письма. Жизненный цикл - repositories/email_tokens.py.
 """
 
+from __future__ import annotations
+
 import datetime as dt
 from typing import ClassVar
 

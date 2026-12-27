@@ -233,7 +233,7 @@ GitHub Actions, 9 workflow:
 
 | Workflow | Файл | Что делает |
 |---|---|---|
-| `backend` | `backend.yml` | isort, ruff check, ruff format --check, flake8, mypy, `makemigrations --check --dry-run`, pytest на живых PostgreSQL 16 / Redis 7, проверка актуальности `src/api/generated` (`git diff --exit-code`) |
+| `backend` | `backend.yml` | isort, ruff check, ruff format --check, flake8, flake8 на CPython 3.9 (платформенная проверка PEP8), mypy, `makemigrations --check --dry-run`, pytest на живых PostgreSQL 16 / Redis 7, проверка актуальности `src/api/generated` (`git diff --exit-code`) |
 | `frontend` | `frontend.yml` | typecheck, lint, format:check, vitest, `deps:check`, build; Node 24 |
 | `spec-lint` | `speclint.yml` | vacuum по `.vacuum.yaml` + bundle-check: бандл `postman/specs/openapi.yaml` совпадает с пересборкой из модульных исходников, Postman-коллекция совпадает с бандлом (`scripts.postman_collection --check`) |
 | `schema` | `schema.yml` | schemathesis по живому серверу (`/api/docs/openapi.json/`), поднятом на PostgreSQL/Redis с `seed_demo` |

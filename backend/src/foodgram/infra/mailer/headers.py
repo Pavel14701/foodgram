@@ -38,6 +38,8 @@ str-подкласс с атрибутом ``name`` и методом ``fold(pol
 (``HeaderWriteError`` на newline в свёрнутой строке).
 """
 
+from __future__ import annotations
+
 from collections.abc import Mapping
 from typing import Final, Protocol
 

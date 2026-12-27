@@ -1,9 +1,13 @@
 """Хелперы доступа к текущему пользователю/токену в контроллерах."""
 
+from typing import TypeVar
+
 import msgspec
 from django.http import HttpRequest
 
 from foodgram.models import AuthToken, User
+
+T = TypeVar("T")
 
 
 def current_user(request: HttpRequest) -> User | None:
@@ -34,7 +38,7 @@ def current_token(request: HttpRequest) -> AuthToken | None:
     return token  # type: ignore[no-any-return]
 
 
-def unset_to_none[T](value: T | msgspec.UnsetType) -> T | None:
+def unset_to_none(value: T | msgspec.UnsetType) -> T | None:
     """msgspec.UNSET -> None; значение -> как есть."""
     if isinstance(value, msgspec.UnsetType):
         return None

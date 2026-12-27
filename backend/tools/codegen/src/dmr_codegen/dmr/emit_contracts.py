@@ -160,8 +160,14 @@ def _process_op(
         sig_args.append(f"command: {cmd_name}")
 
     sig_parts = ["self", *(["*", *sig_args] if sig_args else [])]
+    # Тело на отдельной строке: однострочное ``def ...: ...`` и
+    # ``) -> тип: ...`` ловят E704 у flake8 платформенной PEP8-проверки
+    # (Python 3.9). Докстринг нужен обязательно: голый ``...`` на своей
+    # строке ruff format сворачивает обратно на строку def.
     signature = (
-        f"    def {method_name}({', '.join(sig_parts)}) -> {returns}: ..."
+        f"    def {method_name}({', '.join(sig_parts)}) -> {returns}:\n"
+        f'        """Контракт операции: реализация в {op["service"]}."""\n'
+        "        ..."
     )
     return cmd_block, signature, used
 
@@ -184,6 +190,8 @@ def _build_imports(
     for tok in ("Annotated", "Literal"):
         if f"{tok}[" in body:
             typing_names.append(tok)
+    if "TypeVar(" in body:
+        typing_names.append("TypeVar")
     if "@final\n" in body:
         typing_names.append("final")
     if has_constants:

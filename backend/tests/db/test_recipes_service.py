@@ -209,10 +209,13 @@ def _parse_pdf_string(raw: bytes) -> bytes:
 
 def _glyphs_to_text(glyph_bytes: bytes, cmap: dict[int, str]) -> str:
     """2-байтовые glyph ID (Identity-H) -> unicode по карте шрифта."""
-    return "".join(
-        cmap.get(int.from_bytes(glyph_bytes[index : index + 2], "big"), "")
-        for index in range(0, len(glyph_bytes) - len(glyph_bytes) % 2, 2)
-    )
+    chars: list[str] = []
+    for index in range(0, len(glyph_bytes) - len(glyph_bytes) % 2, 2):
+        stop = index + 2
+        chars.append(
+            cmap.get(int.from_bytes(glyph_bytes[index:stop], "big"), "")
+        )
+    return "".join(chars)
 
 
 def _content_text(

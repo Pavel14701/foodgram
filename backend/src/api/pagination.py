@@ -11,13 +11,17 @@ viewer_id/storage и живёт в recipes.dto (recipe_list_page).
 """
 
 from collections.abc import Callable
+from typing import TypeVar
 
 from django.core.paginator import Paginator
 from django.db.models import Model, QuerySet
 from dmr.pagination import Page, Paginated
 
+ModelT = TypeVar("ModelT", bound=Model)
+OutT = TypeVar("OutT")
 
-def build_page[ModelT: Model, OutT](
+
+def build_page(
     queryset: QuerySet[ModelT],
     *,
     limit: int,
@@ -40,7 +44,7 @@ def build_page[ModelT: Model, OutT](
     )
 
 
-def empty_page[OutT](
+def empty_page(
     limit: int,
     *,
     item_type: type[OutT],

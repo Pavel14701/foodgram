@@ -9,11 +9,11 @@ union из type-списка / anyOf / oneOf, массивы с констрей
 """
 
 import re
-from typing import Any, TypeIs
+from typing import Any, TypeAlias, TypeIs
 
 from dmr_codegen.universal.spec import resolve_ref
 
-type NumericConstants = dict[str, int | float | str]
+NumericConstants: TypeAlias = dict[str, int | float | str]
 
 UNSUPPORTED_KEYS: frozenset[str] = frozenset(
     {"allOf", "not", "patternProperties"},

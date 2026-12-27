@@ -5,7 +5,7 @@
 factory на первый, чтобы обе точки резолва давали один и тот же инстанс.
 """
 
-from typing import Any, cast
+from typing import Any, TypeVar, cast
 
 from dishka import Provider, Scope, make_container, provide
 
@@ -23,6 +23,8 @@ from foodgram.infra.storage import GarageS3Storage, ObjectStoragePort
 from foodgram.logic import AuthUsersService
 from mailings.infra import TransactionalOutbox
 from recipes.logic import CatalogService, RecipesService
+
+ServiceT = TypeVar("ServiceT")
 
 
 class AppProvider(Provider):
@@ -112,7 +114,7 @@ def set_container(new_container: Any) -> None:
     _container = new_container
 
 
-def resolve[ServiceT](service_type: type[ServiceT]) -> ServiceT:
+def resolve(service_type: type[ServiceT]) -> ServiceT:
     """Достаёт сервис из контейнера по типу (классу или Port)."""
     return cast("ServiceT", container().get(service_type))
 

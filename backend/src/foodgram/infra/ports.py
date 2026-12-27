@@ -1,5 +1,7 @@
 """Порты домена foodgram: PDF списка покупок и исходящей почты."""
 
+from __future__ import annotations
+
 import datetime as dt
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -58,7 +60,9 @@ class ShoppingListDocument:
 class ShoppingListPdfRendererPort(Protocol):
     """Контракт генератора PDF со списком покупок."""
 
-    def render(self, document: ShoppingListDocument) -> bytes: ...
+    def render(self, document: ShoppingListDocument) -> bytes:
+        """Рендерит документ списка покупок в PDF."""
+        ...
 
 
 class OutboxPort(Protocol):

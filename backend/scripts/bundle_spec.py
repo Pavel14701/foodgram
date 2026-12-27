@@ -375,7 +375,8 @@ class _Assembler:
     def _rewrite_ref(self, ref: str, origin: Path) -> str:
         """Перезаписывает одну ссылку на локальный указатель бандла."""
         if ref.startswith(LOCAL_REF_PREFIX):
-            target, pointer = origin, ref[len(LOCAL_REF_PREFIX) :]
+            start = len(LOCAL_REF_PREFIX)
+            target, pointer = origin, ref[start:]
         else:
             file_part, _, pointer = ref.partition("#")
             _validate_file_part(file_part, ref)
@@ -424,7 +425,8 @@ def _local_pointer(ref: str) -> str:
     if not ref.startswith(LOCAL_REF_PREFIX):
         msg = f"В бандле осталась внешняя ссылка: {ref!r}"
         raise BundleSpecError(msg)
-    return ref[len(LOCAL_REF_PREFIX) :]
+    start = len(LOCAL_REF_PREFIX)
+    return ref[start:]
 
 
 def _validate_bundle(bundle: dict[str, Any]) -> None:

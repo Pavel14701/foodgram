@@ -8,7 +8,7 @@ GitHub Actions: какие проверки выполняются, когда �
 
 | Файл | Название | Запуск | Что делает |
 |---|---|---|---|
-| `backend.yml` | backend | push/PR в `main`, пути `backend/**` | isort/ruff/flake8 + mypy strict + pytest (535) на живых PostgreSQL 16 и Redis; после тестов - регенерация `api/generated` и `git diff --exit-code` |
+| `backend.yml` | backend | push/PR в `main`, пути `backend/**` | isort/ruff/flake8 + flake8 на CPython 3.9 (платформенная проверка PEP8) + mypy strict + pytest (535) на живых PostgreSQL 16 и Redis; после тестов - регенерация `api/generated` и `git diff --exit-code` |
 | `frontend.yml` | frontend | пути `frontend/**` | `npm run check`: typecheck + ESLint (`--max-warnings 0`) + Prettier + vitest (384) |
 | `codegen.yml` | codegen | пути `backend/tools/codegen/**`, `backend/src/api/generated/**`, спека | тесты пакета dmr-codegen (41, включая снапшот-тесты) + регенерация и `git diff --exit-code` |
 | `speclint.yml` | spec-lint | пути `postman/specs/**`, `.vacuum.yaml` | vacuum lint (порог 100/100) и job bundle-check: бандл `postman/specs/openapi.yaml` совпадает с пересборкой из модульных исходников, Postman-коллекция совпадает с бандлом (`scripts.postman_collection --check`); актуальность `api/generated` здесь не проверяется - её проверяют `backend.yml` и `codegen.yml` |
@@ -20,6 +20,14 @@ GitHub Actions: какие проверки выполняются, когда �
 
 Все workflow используют `permissions: contents: read` (кроме docker -
 `packages: write` для публикации образов) и кэш uv/node по lock-файлам.
+
+Синтаксис бэкенда обязан парситься CPython 3.9: проверка PEP8 на
+платформе Practicum гоняет flake8 именно там по всем `*.py` репозитория
+(E501 и W503 она игнорирует, остальное проверяет). Поэтому generic-функции
+описываются через `typing.TypeVar`, type-алиасы через `TypeAlias`, а
+заглушки протоколов оформляются в две строки (докстринг и `...`). Тот же
+прогон закреплён шагом flake8 on Python 3.9 в `backend.yml` и повторён в
+командах ниже.
 
 Помимо workflow, в настройках репозитория включены Dependabot alerts
 (уязвимости в зависимостях); в CI их дублирует pip-audit по lock-файлу.
@@ -44,6 +52,8 @@ Postman-коллекция (`postman/collections/foodgram`) генерирует
 cd backend
 uv sync --locked
 uv run isort --check src tests scripts && uv run ruff check src tests scripts && uv run flake8 src tests scripts
+# платформенная проверка PEP8 (в CI шаг идёт из корня репозитория)
+git ls-files -z "*.py" | xargs -0 uvx --python 3.9 --from flake8 flake8 --select=E,F --extend-ignore=E501
 uv run mypy
 uv run pytest -q
 uv run python -m scripts.codegen && git diff --exit-code src/api/generated

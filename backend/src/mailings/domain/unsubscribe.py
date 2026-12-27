@@ -22,7 +22,12 @@ def parse_unsubscribe_token(token: str) -> int | None:
     """user_id из валидного токена; мусор/подделка/чужой тип - None."""
     try:
         value = signing.loads(token, salt=UNSUBSCRIBE_SALT)
-    except signing.BadSignature, ValueError:
+    # Два `except` вместо кортежа: ruff format при target 3.15 раскрывает
+    # скобки в ``except A, B:`` (PEP 758), а это не парсится flake8
+    # платформенной проверки PEP8 (CPython 3.9).
+    except signing.BadSignature:
+        return None
+    except ValueError:
         return None
     # dumps кладёт int, но подписанное значение - произвольный JSON:
     # не-int (например, строка "5") отпиской не считается

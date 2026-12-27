@@ -308,7 +308,8 @@ def _meta_from_expr(expr: str) -> msgspec.Meta:
     prefix = "msgspec.Meta("
     assert expr.startswith(prefix) and expr.endswith(")")
     kwargs: dict[str, Any] = {}
-    for piece in _split_top_level(expr[len(prefix) : -1], ","):
+    start = len(prefix)
+    for piece in _split_top_level(expr[start:-1], ","):
         key, _, raw_value = piece.partition("=")
         kwargs[key.strip()] = ast.literal_eval(raw_value.strip())
     return msgspec.Meta(**kwargs)
@@ -326,10 +327,12 @@ def _runtime_expr(expr: str) -> Any:
         return _BASIC_TYPES[expr]
     if expr.startswith("list[") and expr.endswith("]"):
         list_alias: Any = list
-        return list_alias[_runtime_expr(expr[len("list[") : -1])]
+        start = len("list[")
+        return list_alias[_runtime_expr(expr[start:-1])]
     if expr.startswith("Literal[") and expr.endswith("]"):
         literal_alias: Any = Literal
-        values = ast.literal_eval("(" + expr[len("Literal[") : -1] + ",)")
+        start = len("Literal[")
+        values = ast.literal_eval("(" + expr[start:-1] + ",)")
         return literal_alias[values]
     members = _split_top_level(expr, " | ")
     if len(members) > 1:
@@ -338,7 +341,8 @@ def _runtime_expr(expr: str) -> Any:
             union = union | _runtime_expr(member)
         return union
     if expr.startswith("Annotated[") and expr.endswith("]"):
-        pieces = _split_top_level(expr[len("Annotated[") : -1], ",")
+        start = len("Annotated[")
+        pieces = _split_top_level(expr[start:-1], ",")
         annotated_alias: Any = Annotated
         return annotated_alias[
             _runtime_expr(pieces[0]),
