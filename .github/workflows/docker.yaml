@@ -109,32 +109,107 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # уведомления не влияют на деплой: недоступный Telegram не должен
+      # краснить сборку, которая прошла
+      - name: "Telegram: deploy started"
+        continue-on-error: true
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_TO: ${{ secrets.TELEGRAM_TO }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -n "$TELEGRAM_TOKEN" ] && [ -n "$TELEGRAM_TO" ]; then
+            TEXT=$(printf 'foodgram: deploy %s started\n%s' "${GITHUB_SHA::7}" "$RUN_URL")
+            curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+              -d chat_id="$TELEGRAM_TO" \
+              --data-urlencode "text=$TEXT"
+          else
+            echo "TELEGRAM_TOKEN / TELEGRAM_TO not set - notification skipped"
+          fi
+
       - name: Pack sources
         run: tar czf /tmp/deploy.tgz --exclude='.git' --exclude='.env' --exclude='backend/.venv' --exclude='frontend/node_modules' .
 
+      # scp идемпотентен: повторная загрузка того же tarball безопасна.
+      # повторяем любую ненулевую ошибку - оба недавних падения деплоя
+      # были "VM недоступна по ssh" и обходились повторным запуском job
       - name: Upload sources to server
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_TO: ${{ secrets.TELEGRAM_TO }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > /tmp/deploy_key
           chmod 600 /tmp/deploy_key
-          scp -i /tmp/deploy_key -P ${{ secrets.SSH_PORT || 22 }} \
-            -o StrictHostKeyChecking=accept-new \
-            /tmp/deploy.tgz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/tmp/deploy.tgz
+          code=0
+          for attempt in 1 2 3; do
+            scp -i /tmp/deploy_key -P ${{ secrets.SSH_PORT || 22 }} \
+              -o StrictHostKeyChecking=accept-new \
+              -o ConnectTimeout=20 \
+              /tmp/deploy.tgz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/tmp/deploy.tgz \
+              && code=0 || code=$?
+            if [ "$code" -eq 0 ]; then
+              break
+            fi
+            echo "scp failed with exit code $code, attempt $attempt of 3"
+            if [ -n "$TELEGRAM_TOKEN" ] && [ -n "$TELEGRAM_TO" ]; then
+              TEXT=$(printf 'foodgram: deploy %s: scp failed (exit %s), attempt %s of 3\n%s' "${GITHUB_SHA::7}" "$code" "$attempt" "$RUN_URL")
+              curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+                -d chat_id="$TELEGRAM_TO" \
+                --data-urlencode "text=$TEXT" || true
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep 15
+            fi
+          done
+          exit "$code"
 
+      # повторяем только код 255 - проблема соединения с VM; любой другой
+      # код означает, что упал сам deploy-скрипт, повторять бессмысленно
       - name: Apply and restart stack
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_TO: ${{ secrets.TELEGRAM_TO }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           echo "${{ secrets.SSH_PRIVATE_KEY }}" > /tmp/deploy_key
           chmod 600 /tmp/deploy_key
-          ssh -i /tmp/deploy_key -p ${{ secrets.SSH_PORT || 22 }} \
-            -o StrictHostKeyChecking=accept-new \
-            ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
-            'PROJECT_DIR=${{ secrets.PROJECT_DIR }} bash -s' \
-            < infra/deploy_vm.sh
+          code=0
+          for attempt in 1 2 3; do
+            ssh -i /tmp/deploy_key -p ${{ secrets.SSH_PORT || 22 }} \
+              -o StrictHostKeyChecking=accept-new \
+              -o ConnectTimeout=20 \
+              -o ServerAliveInterval=15 \
+              -o ServerAliveCountMax=4 \
+              ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
+              'PROJECT_DIR=${{ secrets.PROJECT_DIR }} bash -s' \
+              < infra/deploy_vm.sh \
+              && code=0 || code=$?
+            if [ "$code" -eq 0 ]; then
+              break
+            fi
+            if [ "$code" -ne 255 ]; then
+              echo "deploy script failed with exit code $code, attempt $attempt of 3 - not a connection problem, no retry"
+              exit "$code"
+            fi
+            echo "ssh failed with exit code $code, attempt $attempt of 3"
+            if [ -n "$TELEGRAM_TOKEN" ] && [ -n "$TELEGRAM_TO" ]; then
+              TEXT=$(printf 'foodgram: deploy %s: ssh failed (exit %s), attempt %s of 3\n%s' "${GITHUB_SHA::7}" "$code" "$attempt" "$RUN_URL")
+              curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+                -d chat_id="$TELEGRAM_TO" \
+                --data-urlencode "text=$TEXT" || true
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep 15
+            fi
+          done
+          exit "$code"
 
   send_message:
     name: telegram notify
     runs-on: ubuntu-latest
-    needs: deploy
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [compose-check, backend-image, frontend-image, deploy]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     steps:
       # уведомление не влияет на деплой: недоступный Telegram не должен
       # краснить сборку, которая прошла
@@ -143,11 +218,21 @@ jobs:
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_TO: ${{ secrets.TELEGRAM_TO }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          COMPOSE_RESULT: ${{ needs.compose-check.result }}
+          BACKEND_RESULT: ${{ needs.backend-image.result }}
+          FRONTEND_RESULT: ${{ needs.frontend-image.result }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
         run: |
           if [ -n "$TELEGRAM_TOKEN" ] && [ -n "$TELEGRAM_TO" ]; then
+            if [ "$DEPLOY_RESULT" = "success" ]; then
+              TEXT="foodgram: deploy ${GITHUB_SHA::7} completed successfully"
+            else
+              TEXT=$(printf 'foodgram: deploy %s FAILED\ncompose config: %s\nbuild backend: %s\nbuild frontend: %s\ndeploy: %s\n%s' "${GITHUB_SHA::7}" "$COMPOSE_RESULT" "$BACKEND_RESULT" "$FRONTEND_RESULT" "$DEPLOY_RESULT" "$RUN_URL")
+            fi
             curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
               -d chat_id="$TELEGRAM_TO" \
-              -d text="foodgram: deploy ${GITHUB_SHA::7} completed successfully"
+              --data-urlencode "text=$TEXT"
           else
             echo "TELEGRAM_TOKEN / TELEGRAM_TO not set - notification skipped"
           fi

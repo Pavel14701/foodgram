@@ -238,7 +238,7 @@ GitHub Actions, 9 workflow:
 | `security` | `security.yml` | pip-audit (с одним осознанным `--ignore-vuln`), bandit `-ll` по `src/api src/foodgram scripts`, gitleaks (вся история git), trivy fs (CRITICAL/HIGH); без path-фильтров |
 | `codegen` | `codegen.yml` | standalone-пакет `tools/codegen`: isort, ruff, mypy, pyright, pytest + `git diff --exit-code` на `src/api/generated` |
 | `mutation-nightly` | `mutation-nightly.yml` | mutmut по доменной логике и кодогенератору; cron `30 2 * * *` + `workflow_dispatch`; не блокирует сборки (`continue-on-error: true`) |
-| `docker` | `docker.yaml` | `docker compose config`, hadolint для Dockerfile бэкенда и фронтенда, сборка и пуш образов в ghcr.io (на push в main); правки только `backend/tests/**` образ не пересобирают |
+| `docker` | `docker.yaml` | `docker compose config`, hadolint для Dockerfile бэкенда и фронтенда, сборка и пуш образов в ghcr.io (на push в main); правки только `backend/tests/**` образ не пересобирают; scp и ssh при деплое повторяются до трёх раз (ssh - только при коде 255), Telegram уведомляет о старте, повторных попытках и неудачах |
 | `CodeQL` | `codeql.yml` | Python и JavaScript/TypeScript; push/PR в main + cron `28 6 * * 2` |
 
 Подробности: [docs/CI.md](docs/CI.md).
