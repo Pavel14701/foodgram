@@ -1,8 +1,10 @@
 name: backend
 
 on:
+  # praktikum-ci - ветка, которую проверяет CI Практикума: на ней тоже нужен
+  # прогон flake8 на Python 3.9 (шаг в конце списка шагов)
   push:
-    branches: [main]
+    branches: [main, praktikum-ci]
     paths: ["backend/**", ".github/workflows/backend.yml"]
   pull_request:
     paths: ["backend/**", ".github/workflows/backend.yml"]
