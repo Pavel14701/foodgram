@@ -10,12 +10,36 @@
 поиск/отзыв/очистка) - foodgram.repositories.tokens.
 """
 
+import datetime as dt
 import hashlib
 import secrets
-from typing import Final
+from typing import Final, final
 
 #: Длина "сырого" ключа токена: 32 байта = 256 бит (secrets.token_hex)
 RAW_KEY_BYTES: Final[int] = 32
+
+#: Дефолтный срок жизни токена, когда expires_at не передан: 30 дней.
+#: Политика логина ставит свой TTL (AUTH_TOKEN_TTL_DAYS), этот дефолт
+#: покрывает вызовы AuthToken.issue без явного срока.
+TOKEN_DEFAULT_EXPIRY: Final[dt.timedelta] = dt.timedelta(days=30)
+
+
+@final
+class UnsetType:
+    """Сентинел "аргумент не передан" (отличается от None: None запрещён).
+
+    None у expires_at означал бы бессрочный токен, а бессрочных токенов
+    у Foodgram нет: поэтому отсутствие значения выражено отдельным
+    сентинелом, а не None.
+    """
+
+    __slots__ = ()
+
+    def __repr__(self) -> str:
+        return "UNSET"
+
+
+UNSET: Final[UnsetType] = UnsetType()
 
 
 def hash_token(raw: str) -> str:

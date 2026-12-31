@@ -39,8 +39,10 @@ def test_window_count_scopes_are_independent() -> None:
 def test_window_count_peek_does_not_increment() -> None:
     """Peek читает счётчик, не считая попытку."""
     window_count("ut-scope", "id-4", window_seconds=60)
-    assert window_count_peek("ut-scope", "id-4") == 1
-    assert window_count_peek("ut-scope", "id-4") == 1
+    first = window_count_peek("ut-scope", "id-4")
+    second = window_count_peek("ut-scope", "id-4")
+    assert first == 1
+    assert second == first
 
 
 def test_window_count_peek_missing_is_zero() -> None:

@@ -1,0 +1,30 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import final
+
+from rest_framework import serializers
+
+from api.generated.serializers.users import (
+    WidgetOutSerializer,
+)
+from api.serialization import (
+    OutStructSerializer,
+)
+
+
+@final
+class PageWidgetOutSerializer(OutStructSerializer):
+    """Страница конверта пагинации для WidgetOut."""
+
+    number = serializers.IntegerField()
+    object_list = WidgetOutSerializer(many=True)
+
+
+@final
+class PaginatedWidgetOutSerializer(OutStructSerializer):
+    """Конверт пагинации контракта для WidgetOut."""
+
+    count = serializers.IntegerField()
+    num_pages = serializers.IntegerField()
+    per_page = serializers.IntegerField()
+    page = PageWidgetOutSerializer()

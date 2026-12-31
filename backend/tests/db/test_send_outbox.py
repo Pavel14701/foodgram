@@ -15,11 +15,22 @@ from django.utils import timezone
 
 from foodgram.infra.di import resolve_mailer
 from foodgram.infra.mailer import MemoryMailer
+from mailings.management.commands.send_outbox import Command as SendOutbox
 from mailings.models import OutboxLetter
 from mailings.repositories import outbox
 from mailings.services.outbox import OutboxRunStats
 
 pytestmark = pytest.mark.db
+
+#: Текст ошибки прохода с замаскированным email (для assert-ов)
+LOOP_ERROR_MESSAGE = (
+    "OperationalError: connection to db failed for worker@example.com"
+)
+
+
+def _broken_once(mailer: object) -> None:
+    """Имитация падения прохода цикла (БД недоступна)."""
+    raise ConnectionError(LOOP_ERROR_MESSAGE)
 
 
 def _enqueue_pending() -> OutboxLetter:
@@ -70,16 +81,9 @@ def test_loop_pass_survives_exception(
     Проход с ошибкой: лог с замаскированным email + продолжение цикла;
     SIGTERM-логика сохраняется (тест завершает цикл остановкой).
     """
-    from mailings.management.commands.send_outbox import Command as SendOutbox
-
-    noisy = "OperationalError: connection to db failed for worker@example.com"
-
-    def broken_once(mailer: object) -> None:
-        raise ConnectionError(noisy)
-
     monkeypatch.setattr(
         "mailings.management.commands.send_outbox.process_outbox_once",
-        broken_once,
+        _broken_once,
     )
     monkeypatch.setattr(
         "mailings.management.commands.send_outbox.maybe_run_digest",
@@ -109,8 +113,6 @@ def test_sigterm_stops_loop_gracefully(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """SIGTERM-обработчик остаётся на месте: _stop после сигнала."""
-    from mailings.management.commands.send_outbox import Command as SendOutbox
-
     monkeypatch.setattr(
         "mailings.management.commands.send_outbox.process_outbox_once",
         lambda mailer: OutboxRunStats(sent=0, failed=0),

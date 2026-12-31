@@ -1,0 +1,9 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from api.generated.viewsets.widgets import (
+    WidgetsViewSet,
+)
+
+__all__ = [
+    "WidgetsViewSet",
+]

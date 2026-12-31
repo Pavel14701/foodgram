@@ -60,9 +60,11 @@ def test_generate_tag_slug_truncates_with_suffix() -> None:
     taken_length = TAG_SLUG_MAX_LENGTH - 4
     Tag.objects.create(name="Б", slug="b" * taken_length)
     base_length = TAG_SLUG_MAX_LENGTH - TAG_SLUG_SUFFIX_LENGTH - 1
+    base_prefix = "b" * base_length
+    expected_prefix = f"{base_prefix}-"
     slug = generate_tag_slug("б" * taken_length)
     assert len(slug) == TAG_SLUG_MAX_LENGTH
-    assert slug.startswith("b" * base_length + "-")
+    assert slug.startswith(expected_prefix)
     suffix = slug[-TAG_SLUG_SUFFIX_LENGTH:]
     assert TAG_SLUG_SUFFIX_RE.fullmatch(suffix) is not None
 

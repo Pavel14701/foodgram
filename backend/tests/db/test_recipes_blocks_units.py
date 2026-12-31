@@ -54,7 +54,7 @@ def test_resolve_blocks_text_block_ok(user: User) -> None:
     assert prepared[0].block.kind == RecipeBlock.KIND_TEXT
     assert prepared[0].block.text == "Тесто"
     assert prepared[0].block.order == SAMPLE_ORDER
-    assert prepared[0].gallery_items == []
+    assert not prepared[0].gallery_items
 
 
 def test_resolve_blocks_text_requires_text(user: User) -> None:

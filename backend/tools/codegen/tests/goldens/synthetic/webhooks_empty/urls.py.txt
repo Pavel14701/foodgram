@@ -1,13 +1,14 @@
 """Автогенерируется codegen.py — не править руками."""
 
-from django.urls import path
-from dmr.routing import Router
+from rest_framework.routers import SimpleRouter
 
-from api.generated import controllers
+from api.generated import viewsets
 
-router = Router(
-    urls=[
-        path("api/pings/", controllers.PingController.as_view(), name="ping"),
-    ]
-)
-urlpatterns = [router.to_urlpatterns()]
+# Регистрации в порядке тегов спеки; маршрут элемента каждого
+# ViewSet несёт lookup_value_regex [1-9][0-9]*, поэтому конкретные
+# пути (users/me, subscriptions, download_shopping_cart)
+# не проглатываются шаблонным маршрутом при любом порядке.
+router = SimpleRouter()
+router.register("api/pings", viewsets.PingsViewSet, basename="pings")
+
+urlpatterns = router.urls

@@ -34,6 +34,8 @@ LETTERS_SENT = 2
 #: encoded-words'ами (RFC 2047) в encoded-словаре Python email
 LONG_TOKEN = "MjA:1xhoOk:63YKj6oEurDAqVpI8ewPtySUVRvGh7yyf-TaWHCu_nA"
 UNSUBSCRIBE_BASE_URL = "https://food.example.com"
+#: Короткий токен для теста заголовков List-Unsubscribe*
+SHORT_TOKEN = "tok123"
 
 
 def _unsubscribe_letter() -> Letter:
@@ -56,6 +58,12 @@ def _letter() -> Letter:
         html="<p>Простой текст</p>",
         headers={"X-Custom": "v"},
     )
+
+
+def _broken_send_messages(self: ConsoleBackend, messages: object) -> int:
+    """Имитация сбоя SMTP-транспорта (падение при отправке)."""
+    msg = "smtp connection refused"
+    raise ConnectionError(msg)
 
 
 @override_settings(
@@ -96,7 +104,7 @@ def test_django_mailer_text_only_without_html() -> None:
     mailer.send(Letter(to="dest@example.com", subject="s", text="t"))
     sent = mail.outbox[0]
     assert isinstance(sent, EmailMultiAlternatives)
-    assert sent.alternatives == []
+    assert not sent.alternatives
 
 
 @override_settings(
@@ -110,12 +118,7 @@ def test_django_mailer_errors_are_not_swallowed(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Сбой транспорта отдаётся наружу (решает воркер, не адаптер)."""
-
-    def broken_send_messages(self: ConsoleBackend, messages: object) -> int:
-        msg = "smtp connection refused"
-        raise ConnectionError(msg)
-
-    monkeypatch.setattr(ConsoleBackend, "send_messages", broken_send_messages)
+    monkeypatch.setattr(ConsoleBackend, "send_messages", _broken_send_messages)
     mailer = DjangoMailer(from_email=FROM_EMAIL)
     with pytest.raises(ConnectionError, match="smtp connection refused"):
         mailer.send(_letter())
@@ -146,16 +149,17 @@ def test_django_mailer_sends_list_unsubscribe_headers() -> None:
     """
     letter = Letter(to="dest@example.com", subject="s", text="t")
     decorated = letter.with_unsubscribe(
-        token="tok123",
-        base_url="https://food.example.com",
+        token=SHORT_TOKEN,
+        base_url=UNSUBSCRIBE_BASE_URL,
     )
     mailer = DjangoMailer(from_email=FROM_EMAIL)
     mailer.send(decorated)
 
     message = mail.outbox[0]
-    assert message.extra_headers["List-Unsubscribe"] == (
-        "<https://food.example.com/unsubscribe?token=tok123>"
+    expected_header = (
+        f"<{UNSUBSCRIBE_BASE_URL}/unsubscribe?token={SHORT_TOKEN}>"
     )
+    assert message.extra_headers["List-Unsubscribe"] == expected_header
     assert (
         message.extra_headers["List-Unsubscribe-Post"]
         == "List-Unsubscribe=One-Click"
@@ -214,13 +218,13 @@ def test_list_unsubscribe_bytes_have_no_rfc2047_encoding() -> None:
     mailer.send(_unsubscribe_letter())
 
     payload = mail.outbox[0].message().as_bytes()
-    list_headers = [
+    unsubscribe_lines = [
         line
         for line in payload.splitlines()
         if line.startswith(b"List-Unsubscribe")
     ]
-    assert list_headers  # заголовки на месте - проверка не пустая
-    for line in list_headers:
+    assert unsubscribe_lines  # заголовки на месте - проверка не пустая
+    for line in unsubscribe_lines:
         assert b"=?utf-8?q?=3C" not in line
         assert b"=?" not in line
 
@@ -241,11 +245,11 @@ def test_unsubscribe_header_injection_is_rejected() -> None:
     не кодируется и упало бы уже при сериализации в ASCII.
     """
     mailer = DjangoMailer(from_email=FROM_EMAIL)
-    bad_values = [
+    bad_values = (
         "<https://x.example.com/a>\nBcc: evil@example.com",
         "<https://x.example.com/a>\rBcc: evil@example.com",
         "<https://пример.испытание/unsubscribe>",
-    ]
+    )
     for value in bad_values:
         letter = Letter(
             to="dest@example.com",

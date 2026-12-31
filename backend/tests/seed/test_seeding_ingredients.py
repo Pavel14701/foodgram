@@ -23,6 +23,11 @@ pytestmark = pytest.mark.seed
 PIECE_UNIT: Final[str] = "шт"
 RAW_UNIT: Final[str] = "г"
 EXPECTED_DEMO_ROWS: Final[int] = 3
+#: Ожидаемый разбор CSV: юнит из файла и дефолт без колонки
+EXPECTED_CSV_ROWS: Final[tuple[tuple[str, str], ...]] = (
+    ("мука", "г"),
+    ("сахар", "шт."),
+)
 
 
 def test_iter_csv_ingredients_skips_header_and_blank_rows(
@@ -35,7 +40,7 @@ def test_iter_csv_ingredients_skips_header_and_blank_rows(
         encoding="utf-8",
     )
     rows = list(iter_csv_ingredients(csv_file))
-    assert rows == [("мука", "г"), ("сахар", "шт.")]
+    assert rows == list(EXPECTED_CSV_ROWS)
 
 
 def test_upsert_ingredients_applies_piece_unit_on_create(

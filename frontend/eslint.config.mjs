@@ -85,6 +85,8 @@ export default defineConfig([
   {
     // `value`: публичный контракт: контролируемые инпуты React и форма тегов
     // из легаси (useTags). Переименование сломало бы API компонентов.
+    // recipe-form: форма тегов и блоки вынесены в отдельные файлы,
+    // контракт `value` (флажок тега, сброс input) переехал вместе с ними.
     files: [
       "src/components/checkbox/index.tsx",
       "src/components/checkbox-group/index.tsx",
@@ -92,6 +94,9 @@ export default defineConfig([
       "src/components/textarea/index.tsx",
       "src/components/recipes-list.tsx",
       "src/components/recipe-form/index.tsx",
+      "src/components/recipe-form/shared.ts",
+      "src/components/recipe-form/use-tags.ts",
+      "src/components/recipe-form/use-blocks.ts",
       "src/components/checkbox-group/index.test.tsx",
     ],
     rules: {
@@ -107,7 +112,12 @@ export default defineConfig([
   },
   {
     // В тестах мок-фабрики vi.fn() по определению нетипизированы.
-    files: ["**/*.test.{ts,tsx,mts}"],
+    // api-mock.ts: общий мок src/api для тестов RecipeForm (фабрика
+    // vi.mock в тестовых файлах возвращает его без изменений).
+    files: [
+      "**/*.test.{ts,tsx,mts}",
+      "src/components/recipe-form/__tests__/api-mock.ts",
+    ],
     rules: {
       "@typescript-eslint/no-unsafe-return": "off",
     },

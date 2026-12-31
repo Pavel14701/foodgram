@@ -1,5 +1,5 @@
 [project]
-name = "dmr-codegen"
+name = "contract-codegen"
 version = "0.1.0"
 description = "Кодогенератор OpenAPI → django-modern-rest (standalone-пакет)"
 authors = [
@@ -12,7 +12,7 @@ dependencies = [
 ]
 
 [project.scripts]
-dmr-codegen = "dmr_codegen.cli:main"
+contract-codegen = "contract_codegen.cli:main"
 
 [dependency-groups]
 dev = [
@@ -34,7 +34,7 @@ requires = ["uv_build>=0.13.15,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "dmr_codegen"
+module-name = "contract_codegen"
 
 [tool.isort]
 py_version = 315
@@ -50,7 +50,7 @@ src_paths = ["src", "."]
 # api.* и foodgram.* как first-party — иначе isort в golden-тестах
 # переставит импорты и фикстуры разойдутся. Конфиг зеркалит
 # backend/pyproject.toml.
-known_first_party = ["api", "dmr_codegen", "foodgram", "scripts", "tests"]
+known_first_party = ["api", "contract_codegen", "foodgram", "scripts", "tests"]
 sections = [
     "FUTURE",
     "STDLIB",
@@ -108,7 +108,7 @@ ignore = [
 convention = "google"
 
 [tool.ruff.lint.isort]
-known-first-party = ["api", "dmr_codegen", "foodgram", "scripts", "tests"]
+known-first-party = ["api", "contract_codegen", "foodgram", "scripts", "tests"]
 split-on-trailing-comma = true
 
 [tool.ruff.lint.per-file-ignores]

@@ -84,15 +84,16 @@ def test_happy_path_assembles_and_rewrites_refs(tmp_path: Path) -> None:
     parameters = bundle["paths"]["/api/users/"]["get"]["parameters"]
     assert parameters == [{"$ref": "#/components/parameters/Page"}]
     # Внутрифайловая ссылка #/ErrorDetail -> #/components/schemas/...
-    error_model = bundle["components"]["schemas"]["ErrorModel"]
+    schemas = bundle["components"]["schemas"]
+    error_model = schemas["ErrorModel"]
     assert error_model["properties"]["detail"] == {
         "$ref": "#/components/schemas/ErrorDetail",
     }
-    assert bundle["components"]["schemas"]["LoginWrapped"]["properties"][
-        "token"
-    ] == {"$ref": "#/components/schemas/LoginOut"}
+    assert schemas["LoginWrapped"]["properties"]["token"] == {
+        "$ref": "#/components/schemas/LoginOut",
+    }
     # Перекрёстная ссылка ./common.yaml#/ErrorModel -> локальная.
-    user_page = bundle["components"]["schemas"]["UserPage"]
+    user_page = schemas["UserPage"]
     assert user_page["properties"]["error"] == {
         "$ref": "#/components/schemas/ErrorModel",
     }

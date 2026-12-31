@@ -1,0 +1,17 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import final
+
+from rest_framework import serializers
+
+from api.serialization import (
+    OutStructSerializer,
+)
+
+
+@final
+class EventOutSerializer(OutStructSerializer):
+    """Событие со строковым и целочисленным enum'ами."""
+
+    severity = serializers.CharField()
+    channel = serializers.CharField()

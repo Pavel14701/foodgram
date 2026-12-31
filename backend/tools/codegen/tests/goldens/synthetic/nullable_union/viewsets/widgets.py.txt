@@ -1,0 +1,35 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from http import HTTPStatus
+from typing import ClassVar, final
+
+from rest_framework.authentication import (
+    BaseAuthentication,
+)
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from api.generated.contracts import (
+    WidgetsServicePort,
+)
+from api.generated.runtime import RUNTIME
+from api.generated.serializers.users import (
+    WidgetOutSerializer,
+)
+from api.views import ContractViewSet
+
+
+@final
+class WidgetsViewSet(ContractViewSet):
+    """Операции тега "Widgets" (пути /api/v1/**)."""
+
+    _auth_by_action: ClassVar[dict[str, tuple[BaseAuthentication, ...]]] = {
+        "list": (),
+    }
+
+    def list(
+        self, request: Request, *args: object, **kwargs: object
+    ) -> Response:
+        """GET /api/widgets/: Список виджетов с nullable-полями."""
+        result = RUNTIME.resolve(WidgetsServicePort).list_widgets()
+        return Response(WidgetOutSerializer(result).data, status=HTTPStatus.OK)

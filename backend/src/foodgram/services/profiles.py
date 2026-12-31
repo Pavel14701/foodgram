@@ -23,7 +23,6 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
-from dmr.pagination import Paginated
 
 from api import pagination, throttle
 from api.errors import DomainError, NotFound
@@ -36,6 +35,7 @@ from api.generated.contracts import (
     UpdateMeCommand,
 )
 from api.generated.schemas import UserPrivateOut, UserPublicOut
+from api.pagination import Paginated
 from foodgram.domain.constants import (
     AVATAR_KEY_PREFIX,
     ERR_ALREADY_EXISTS,

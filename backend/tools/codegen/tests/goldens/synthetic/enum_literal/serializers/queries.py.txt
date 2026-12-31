@@ -1,0 +1,27 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import final
+
+import msgspec
+from rest_framework import serializers
+
+from api.generated.contracts import (
+    ListEventsQuery,
+)
+from api.serialization import QuerySerializer
+
+
+@final
+class ListEventsQuerySerializer(QuerySerializer):
+    """Query-параметры listEvents из контракта."""
+
+    severity = serializers.IntegerField(required=False)
+    order = serializers.IntegerField(required=False)
+
+    def to_struct(self) -> ListEventsQuery:
+        """validated_data -> контрактная структура ListEventsQuery."""
+        data = self.validated_data
+        return ListEventsQuery(
+            severity=data.get("severity", msgspec.UNSET),
+            order=data.get("order", msgspec.UNSET),
+        )

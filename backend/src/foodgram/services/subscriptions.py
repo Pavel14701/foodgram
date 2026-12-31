@@ -11,7 +11,6 @@ from http import HTTPStatus
 
 from django.db import IntegrityError, transaction
 from django.db.models import Exists, OuterRef
-from dmr.pagination import Paginated
 
 from api import pagination
 from api.errors import AlreadyExists, DomainError, NotFound, SelfAction
@@ -21,6 +20,7 @@ from api.generated.contracts import (
     UnsubscribeCommand,
 )
 from api.generated.schemas import UserWithRecipesPublicOut
+from api.pagination import Paginated
 from foodgram.domain.constants import (
     ERR_ALREADY_SUBSCRIBED,
     ERR_AUTHOR_NOT_FOUND,

@@ -18,6 +18,8 @@ from tests.support.factories import RecipeFactory
 pytestmark = pytest.mark.db
 
 AUTHOR_RECIPES_COUNT = 3
+#: Лимит ленты автора в тесте subscription_out (меньше AUTHOR_RECIPES_COUNT)
+FEED_RECIPES_LIMIT = 2
 USERS_TOTAL = 2
 LAST_PAGE = 2
 
@@ -73,7 +75,7 @@ def test_subscription_out_limits_recipes_full_count(
 
     out = dto.subscription_out(
         another_user,
-        recipes_limit=2,
+        recipes_limit=FEED_RECIPES_LIMIT,
         storage=storage,
     )
 
@@ -99,7 +101,7 @@ def test_paginate_maps_contract_page(user: User) -> None:
         first_name="Второй",
         last_name="Пользователь",
     )
-    queryset = User.objects.filter(id__in=[user.pk, second.pk]).order_by("id")
+    queryset = User.objects.filter(id__in=(user.pk, second.pk)).order_by("id")
 
     out = pagination.build_page(
         queryset,

@@ -29,18 +29,21 @@ _PROSE_KEYS = frozenset({"description", "summary"})
 
 def _prose_strings(node: Any, key: str | None = None) -> list[str]:
     """Собирает все строки description/summary из дерева бандла."""
-    found: list[str] = []
     if isinstance(node, dict):
+        found: list[str] = []
         for child_key, value in node.items():
             child_name = str(child_key)
             next_key = child_name if child_name in _PROSE_KEYS else None
             found.extend(_prose_strings(value, next_key))
-    elif isinstance(node, list):
+        return found
+    if isinstance(node, list):
+        collected: list[str] = []
         for item in node:
-            found.extend(_prose_strings(item, key))
-    elif isinstance(node, str) and key is not None:
-        found.append(node)
-    return found
+            collected.extend(_prose_strings(item, key))
+        return collected
+    if isinstance(node, str) and key is not None:
+        return [node]
+    return []
 
 
 def _bare_placeholders(text: str) -> list[str]:
@@ -66,7 +69,8 @@ def test_descriptions_have_no_bare_angle_placeholders(bundle: Any) -> None:
             excerpt = text[: text.find(placeholder) + len(placeholder)]
             excerpt = " ".join(excerpt.split())[-80:]
             offenders.append(f"{placeholder!r} в: ...{excerpt}")
+    details = "\n".join(offenders)
     assert not offenders, (
         "Плейсхолдеры в угловых скобках вне код-спанов пропадают при"
-        " рендеринге Redoc; оберните их в `...`:\n" + "\n".join(offenders)
+        f" рендеринге Redoc; оберните их в `...`:\n{details}"
     )

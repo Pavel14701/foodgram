@@ -19,6 +19,10 @@ from media.infra.avif_codec import (
 pytestmark = pytest.mark.infra
 
 FULLY_OPAQUE = 255
+#: Кадр GIF и цвета двух кадров в тесте анимации
+GIF_FRAME_EDGE = 16
+GIF_FIRST_COLOR = (255, 0, 0)
+GIF_SECOND_COLOR = (0, 0, 255)
 
 
 def _jpeg_bytes(image: Image.Image, **save_kwargs: object) -> bytes:
@@ -74,14 +78,16 @@ def test_no_exif_dimensions_unchanged() -> None:
 
 def test_animated_gif_skipped() -> None:
     """Анимированный GIF (два кадра) - AnimatedImageSkip, не AVIF."""
-    first = Image.new("RGB", (16, 16), (255, 0, 0))
-    second = Image.new("RGB", (16, 16), (0, 0, 255))
+    first = Image.new("RGB", (GIF_FRAME_EDGE, GIF_FRAME_EDGE), GIF_FIRST_COLOR)
+    second = Image.new(
+        "RGB", (GIF_FRAME_EDGE, GIF_FRAME_EDGE), GIF_SECOND_COLOR
+    )
     buffer = io.BytesIO()
     first.save(
         buffer,
         format="GIF",
         save_all=True,
-        append_images=[second],
+        append_images=(second,),
     )
 
     with pytest.raises(AnimatedImageSkip):

@@ -76,6 +76,8 @@ def test_html_name_is_autoescaped() -> None:
 
 #: Приветствие + 2 абзаца рассылки
 PARAGRAPH_COUNT = 3
+#: Сколько пунктов дайджеста сверх показанных (для "И ещё N")
+DIGEST_EXTRA_COUNT = 3
 
 RECIPE_CONTEXT: dict[str, object] = {
     "name": "Анна",
@@ -98,7 +100,7 @@ DIGEST_CONTEXT: dict[str, object] = {
         {"name": "Блины", "author": "Иван", "url": "http://r/1/"},
         {"name": "Оладьи", "author": "Мария", "url": "http://r/2/"},
     ],
-    "extra_count": 3,
+    "extra_count": DIGEST_EXTRA_COUNT,
     "catalog_url": "http://localhost:5173/recipes/",
     "unsubscribe_url": "http://localhost:5173/unsubscribe?token=sig3",
 }
@@ -193,10 +195,11 @@ class TestDigestTemplate:
         assert "\n" not in subject
         assert "— Блины (Иван): http://r/1/" in text
         assert "— Оладьи (Мария): http://r/2/" in text
-        assert "И ещё 3" in text
+        extra_note = f"И ещё {DIGEST_EXTRA_COUNT}"
+        assert extra_note in text
         assert "http://localhost:5173/recipes/" in text
         assert 'href="http://r/1/"' in html
-        assert "И ещё 3" in html
+        assert extra_note in html
 
     def test_unsubscribe_footer_everywhere(self) -> None:
         _, text, html = render_email(

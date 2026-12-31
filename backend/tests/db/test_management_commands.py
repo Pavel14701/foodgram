@@ -30,6 +30,13 @@ from recipes.repositories.cache import (
 pytestmark = pytest.mark.db
 
 EXPECTED_CSV_INGREDIENTS: Final[int] = 2
+#: Версия кэша ингредиентов после одного clear (стартовая 1 + инкремент)
+EXPECTED_INGREDIENTS_VERSION = 2
+
+
+def _token_exists(raw: str) -> bool:
+    """Есть ли в БД токен с хэшем данного сырого ключа."""
+    return AuthToken.objects.filter(key=hash_token(raw)).exists()
 
 
 def test_seed_demo_is_idempotent_and_parses_csv(tmp_path: Path) -> None:
@@ -78,7 +85,7 @@ def test_clear_catalog_cache_invalidates_tags_and_ingredients() -> None:
     call_command("clear_catalog_cache", stdout=out)
 
     assert cache.get(TAGS_CACHE_KEY) is None
-    assert cache.get(INGREDIENTS_VERSION_KEY) == 2  # noqa: PLR2004
+    assert cache.get(INGREDIENTS_VERSION_KEY) == EXPECTED_INGREDIENTS_VERSION
     assert "Кэш каталога очищен." in out.getvalue()
 
 
@@ -93,6 +100,6 @@ def test_purge_expired_tokens_deletes_only_expired(user: User) -> None:
     out = StringIO()
     call_command("purge_expired_tokens", stdout=out)
 
-    assert AuthToken.objects.filter(key=hash_token(live_raw)).exists()
-    assert not AuthToken.objects.filter(key=hash_token(dead_raw)).exists()
+    assert _token_exists(live_raw)
+    assert not _token_exists(dead_raw)
     assert "Удалено истёкших токенов: 1" in out.getvalue()

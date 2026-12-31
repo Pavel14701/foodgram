@@ -76,6 +76,9 @@ def _write_data_dir(tmp_path: Path, *, enriched: bool) -> None:
             {"kind": "image", "file": "photos/extra/double.jpg"},
             {"kind": "link", "url": "https://www.youtube.com/watch?v=x"},
         ]
+        extra_dir = tmp_path / "photos" / "extra"
+        extra_dir.mkdir()
+        (extra_dir / "double.jpg").write_bytes(FAKE_JPEG_BYTES)
     (tmp_path / "recipes.json").write_text(
         json.dumps(
             {
@@ -93,10 +96,6 @@ def _write_data_dir(tmp_path: Path, *, enriched: bool) -> None:
         ),
         encoding="utf-8",
     )
-    if enriched:
-        extra_dir = tmp_path / "photos" / "extra"
-        extra_dir.mkdir()
-        (extra_dir / "double.jpg").write_bytes(FAKE_JPEG_BYTES)
 
 
 def test_seed_recipes_legacy_format_unchanged(tmp_path: Path) -> None:

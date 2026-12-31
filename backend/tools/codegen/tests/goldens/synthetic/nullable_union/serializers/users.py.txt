@@ -1,0 +1,20 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import final
+
+from rest_framework import serializers
+
+from api.serialization import (
+    OutStructSerializer,
+)
+
+
+@final
+class WidgetOutSerializer(OutStructSerializer):
+    """Виджет с nullable-полями через type-список и anyOf."""
+
+    id = serializers.IntegerField()
+    nickname = serializers.CharField(allow_null=True)
+    note = serializers.Field(
+        required=False,
+    )

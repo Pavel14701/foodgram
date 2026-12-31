@@ -26,8 +26,6 @@ introspect.py) и связывает операции спеки с метода
 связку делает infra/di.py), письма отправляет mail-worker.
 """
 
-from dmr.pagination import Paginated
-
 from api.generated.actor import AnonActor, AuthActor
 from api.generated.contracts import (
     ChangePasswordCommand,
@@ -52,6 +50,7 @@ from api.generated.schemas import (
     UserPublicOut,
     UserWithRecipesPublicOut,
 )
+from api.pagination import Paginated
 from foodgram.infra.ports import OutboxPort
 from foodgram.infra.storage import ObjectStoragePort
 from foodgram.services import (

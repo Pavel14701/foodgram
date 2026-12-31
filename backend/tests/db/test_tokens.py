@@ -28,7 +28,8 @@ SHA256_HEX_LENGTH = 64
 def test_hash_token_is_deterministic_sha256() -> None:
     """hash_token: детерминированный SHA-256, 64 hex-символа."""
     digest = hash_token("raw-key")
-    assert digest == hash_token("raw-key")
+    repeated = hash_token("raw-key")
+    assert digest == repeated
     assert len(digest) == SHA256_HEX_LENGTH
     assert digest != hash_token("other-key")
 

@@ -41,7 +41,7 @@ def test_docs_staff_session_200(db: None) -> None:  # noqa: ARG001
 
     info = json.loads(response.content)["info"]
     assert info["version"] == "1.0.0"  # api/version.SPEC_VERSION
-    assert info["title"] == "Foodgram API (DMR)"
+    assert info["title"] == "Foodgram API (DRF)"
 
 
 def test_docs_staff_token_200(db: None) -> None:  # noqa: ARG001

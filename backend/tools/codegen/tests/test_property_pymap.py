@@ -25,7 +25,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from dmr_codegen.universal.pymap import (
+from contract_codegen.universal.pymap import (
     NumericConstants,
     annotated_type,
     assert_supported,
@@ -316,7 +316,7 @@ def _meta_from_expr(expr: str) -> msgspec.Meta:
 
 
 def _runtime_expr(expr: str) -> Any:
-    """Собирает typing-объект из строки dmr_codegen.universal.pymap без eval.
+    """Собирает typing-объект из строки модуля pymap без eval.
 
     Грамматика - ровно та, что эмитит генератор на поддерживаемом
     подмножестве: примитивы, Literal, list[...], Annotated[...], union'ы.
@@ -348,7 +348,9 @@ def _runtime_expr(expr: str) -> Any:
             _runtime_expr(pieces[0]),
             _meta_from_expr(pieces[1]),
         ]
-    msg = f"выражение вне грамматики dmr_codegen.universal.pymap: {expr!r}"
+    msg = (
+        f"выражение вне грамматики contract_codegen.universal.pymap: {expr!r}"
+    )
     raise AssertionError(msg)
 
 

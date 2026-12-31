@@ -20,6 +20,8 @@ from recipes.models import Recipe
 pytestmark = pytest.mark.seed
 
 FAKE_JPEG_BYTES = b"\xff\xd8\xff\xe0fake"
+#: Обложка рецепта и один image-блок (без элементов галереи)
+COVER_AND_IMAGE_BLOCK: Final[int] = 2
 GALLERY_ITEMS: Final[int] = 2
 
 
@@ -102,7 +104,8 @@ def test_seed_recipes_enqueues_media_conversions(
         for call in mock_delay.call_args_list
     ]
     assert ("recipe.image_key", recipe.image_key) in enqueued
-    assert len(enqueued) == 2 + GALLERY_ITEMS  # обложка + блок + галереи
+    # обложка + блок + галереи
+    assert len(enqueued) == COVER_AND_IMAGE_BLOCK + GALLERY_ITEMS
     image_keys = [
         key for model, key in enqueued if model == "recipe_block.object_key"
     ]

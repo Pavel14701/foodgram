@@ -1,0 +1,16 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import final
+
+from rest_framework import serializers
+
+from api.serialization import (
+    OutStructSerializer,
+)
+
+
+@final
+class PingOutSerializer(OutStructSerializer):
+    """Статус сервиса."""
+
+    status = serializers.CharField()

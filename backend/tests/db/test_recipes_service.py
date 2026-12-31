@@ -2,6 +2,7 @@
 
 import re
 import zlib
+from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 from typing import Final
@@ -78,6 +79,8 @@ _BACKSLASH: Final[int] = 0x5C
 _OCTAL_MIN: Final[int] = 0x30
 _OCTAL_MAX: Final[int] = 0x37
 _OCTAL_DIGITS: Final[int] = 3
+#: Ширина glyph ID в байтах (Identity-H кодирует их парами)
+_GLYPH_WIDTH: Final[int] = 2
 
 
 def _pdf_page_count(pdf_bytes: bytes) -> int:
@@ -104,7 +107,7 @@ def _pdf_text(pdf_bytes: bytes) -> str:
     }
     fonts: dict[str, int] = {}
     font_block = re.search(rb"/Font\s*<<(.*?)>>", pdf_bytes, re.S)
-    if font_block:
+    if font_block is not None:
         fonts.update(
             (name.decode(), int(num))
             for name, num in re.findall(
@@ -136,9 +139,7 @@ def _pdf_stream(object_body: bytes) -> bytes | None:
         return None
     chunk = match.group(1)
     dictionary = object_body.split(b"stream", 1)[0]
-    if b"FlateDecode" in dictionary:
-        return zlib.decompress(chunk)
-    return chunk
+    return zlib.decompress(chunk) if b"FlateDecode" in dictionary else chunk
 
 
 def _hex_to_unicode(hexstr: bytes) -> str:
@@ -155,10 +156,12 @@ def _parse_cmap(data: bytes) -> dict[int, str]:
             for src, dst in _CMAP_PAIR_RE.findall(section)
         )
     for section in _CMAP_BFRANGE_RE.findall(data):
-        for lo, hi, base in _CMAP_TRIPLE_RE.findall(section):
-            lo_i, hi_i, base_i = (int(v, 16) for v in (lo, hi, base))
-            for code in range(lo_i, hi_i + 1):
-                mapping[code] = chr(base_i + code - lo_i)
+        for lo_hex, hi_hex, base_hex in _CMAP_TRIPLE_RE.findall(section):
+            low, high, base_start = (
+                int(value, 16) for value in (lo_hex, hi_hex, base_hex)
+            )
+            for code in range(low, high + 1):
+                mapping[code] = chr(base_start + code - low)
         ranges = re.findall(
             rb"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[(.*?)\]",
             section,
@@ -207,15 +210,17 @@ def _parse_pdf_string(raw: bytes) -> bytes:
     return bytes(out)
 
 
-def _glyphs_to_text(glyph_bytes: bytes, cmap: dict[int, str]) -> str:
+def _glyphs_to_text(glyph_bytes: bytes, cmap: Mapping[int, str]) -> str:
     """2-байтовые glyph ID (Identity-H) -> unicode по карте шрифта."""
-    chars: list[str] = []
-    for index in range(0, len(glyph_bytes) - len(glyph_bytes) % 2, 2):
-        stop = index + 2
-        chars.append(
-            cmap.get(int.from_bytes(glyph_bytes[index:stop], "big"), "")
+    even_length = len(glyph_bytes) - len(glyph_bytes) % 2
+    return "".join(
+        cmap.get(int.from_bytes(glyph_bytes[start:stop], "big"), "")
+        for start, stop in zip(
+            range(0, even_length, _GLYPH_WIDTH),
+            range(_GLYPH_WIDTH, even_length + 1, _GLYPH_WIDTH),
+            strict=True,
         )
-    return "".join(chars)
+    )
 
 
 def _content_text(
@@ -227,8 +232,9 @@ def _content_text(
     current: dict[int, str] = {}
     font_stack: list[dict[int, str]] = []
     for token in _TEXT_TOKEN_RE.finditer(content):
-        if token.group(1) is not None:
-            current = cmaps.get(token.group(1).decode(), {})
+        font_number = token.group(1)
+        if font_number is not None:
+            current = cmaps.get(font_number.decode(), {})
         elif token.group(2) is not None:
             chunks.append(
                 _glyphs_to_text(_parse_pdf_string(token.group(2)), current)
@@ -302,7 +308,7 @@ def recipes_service() -> RecipesService:
 
 @pytest.mark.parametrize(
     "command",
-    [
+    (
         UpdateRecipeCommand(recipe_id=1, name=""),
         UpdateRecipeCommand(recipe_id=1, name="x" * (MAX_NAME_LEN + 1)),
         UpdateRecipeCommand(recipe_id=1, blocks=[]),
@@ -310,7 +316,7 @@ def recipes_service() -> RecipesService:
         UpdateRecipeCommand(recipe_id=1, tags=[]),
         UpdateRecipeCommand(recipe_id=1, ingredients=[]),
         UpdateRecipeCommand(recipe_id=1, image_key="recipes/1/not-a-uuid.png"),
-    ],
+    ),
 )
 def test_update_recipe_rejects_invalid_patch_fields(
     recipes_service: RecipesService,

@@ -1,0 +1,51 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import final
+
+from rest_framework import serializers
+
+from api.generated.schemas import (
+    OrderIn,
+)
+from api.serialization import (
+    OutStructSerializer,
+    StrictSerializer,
+)
+
+
+@final
+class OrderCanceledPayloadSerializer(OutStructSerializer):
+    """Полезная нагрузка события orderCanceled."""
+
+    order_id = serializers.IntegerField()
+    reason = serializers.CharField()
+
+
+@final
+class OrderCreatedPayloadSerializer(OutStructSerializer):
+    """Полезная нагрузка события orderCreated."""
+
+    order_id = serializers.IntegerField()
+    title = serializers.CharField()
+
+
+@final
+class OrderInSerializer(StrictSerializer):
+    """Вход на создание заказа."""
+
+    title = serializers.CharField(allow_blank=True, max_length=100)
+
+    def to_struct(self) -> OrderIn:
+        """validated_data -> контрактная структура OrderIn."""
+        data = self.validated_data
+        return OrderIn(
+            title=data["title"],
+        )
+
+
+@final
+class OrderOutSerializer(OutStructSerializer):
+    """Созданный заказ."""
+
+    id = serializers.IntegerField()
+    title = serializers.CharField()

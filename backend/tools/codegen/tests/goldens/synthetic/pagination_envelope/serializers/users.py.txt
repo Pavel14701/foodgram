@@ -1,0 +1,17 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import final
+
+from rest_framework import serializers
+
+from api.serialization import (
+    OutStructSerializer,
+)
+
+
+@final
+class WidgetOutSerializer(OutStructSerializer):
+    """Элемент списка."""
+
+    id = serializers.IntegerField()
+    title = serializers.CharField()

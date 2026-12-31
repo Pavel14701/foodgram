@@ -14,6 +14,7 @@ from unittest.mock import patch
 
 import pytest
 from django.core.cache import cache
+from django.core.management import call_command
 from PIL import Image
 
 from api.generated.actor import AuthActor
@@ -165,7 +166,7 @@ class TestConvertTask:
         recipe.refresh_from_db()
         assert recipe.image_key == key
         assert storage.head_object(key=key) is not None
-        assert storage.head_object(key=key + ".avif") is None
+        assert storage.head_object(key=f"{key}.avif") is None
 
     def test_stale_row_keeps_original_and_discards_target(
         self,
@@ -182,8 +183,9 @@ class TestConvertTask:
 
         def race_swap(binding: Any, **kwargs: Any) -> int:
             # Пользователь успел заменить картинку на свой новый ключ
-            Recipe.objects.filter(pk=kwargs["pk"]).update(
-                image_key=BLOCK_KEY.format(pk=kwargs["pk"]),
+            recipe_pk = kwargs["pk"]
+            Recipe.objects.filter(pk=recipe_pk).update(
+                image_key=BLOCK_KEY.format(pk=recipe_pk),
             )
             return 0
 
@@ -508,8 +510,6 @@ class TestEnqueueCommand:
         django_capture_on_commit_callbacks: Any,
     ) -> None:
         """Не-.avif и непустые ключи четырёх полей; видео и .avif мимо."""
-        from django.core.management import call_command
-
         avatar = AVATAR_KEY.format(pk=user.pk)
         block = BLOCK_KEY.format(pk=user.pk)
         gallery = GALLERY_KEY.format(pk=user.pk)

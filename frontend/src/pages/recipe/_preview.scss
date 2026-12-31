@@ -1,0 +1,88 @@
+@use "../../styles/tokens" as t;
+
+// Полноэкранный предпросмотр: липкая верхняя панель + рецепт той же вёрсткой,
+// что страница (SingleCardView в том же Container),: превью равно странице.
+// Панель в потоке и прилипает к краю вьюпорта: контент начинается сразу
+// под ней и при прокрутке уходит под панель.
+.previewOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background-color: t.$color-white;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+// Верхняя панель прилипает к краю вьюпорта: "Опубликовать" и "✕ Вернуться"
+// доступны на любой глубине прокрутки и не перекрываются контентом.
+// Боковые паддинги: как у Container (50px / 20px на мобильных), чтобы
+// панель была по тем же краям, что шапка рецепта.
+.previewTop {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 50px;
+  background-color: t.$color-white;
+
+  @media screen and (max-width: t.$bp-small) {
+    padding: 12px 20px;
+  }
+}
+
+.previewHeading {
+  font-family: t.$font-display;
+  font-weight: 600;
+  font-size: 32px;
+  line-height: 110%;
+  color: t.$color-black;
+  margin: 0;
+
+  @media screen and (max-width: t.$bp-small) {
+    font-size: 24px;
+  }
+}
+
+.previewActions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+// Кнопка закрытия предпросмотра: в правом верхнем углу прилипшей панели;
+// глиф ✕ добавлен псевдоэлементом (разметка recipe-form не меняется)
+.previewReturn {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-pill;
+  font-size: 16px;
+  color: t.$color-text-secondary;
+  background-color: t.$color-white;
+
+  &::before {
+    content: "\2715";
+    font-size: 14px;
+    line-height: 1;
+    color: t.$color-black;
+  }
+
+  &:hover {
+    color: t.$color-black;
+    border-color: t.$color-black;
+  }
+
+  @media screen and (max-width: t.$bp-small) {
+    font-size: 14px;
+    padding: 6px 10px;
+  }
+}

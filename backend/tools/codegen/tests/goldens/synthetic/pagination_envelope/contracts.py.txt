@@ -1,9 +1,8 @@
 """Автогенерируется codegen.py — не править руками."""
 
-from typing import Any, Final, Protocol, TypeVar, final
+from typing import Annotated, Any, Final, Protocol, TypeVar, final
 
 import msgspec
-from dmr.pagination import Paginated
 
 from api.generated.actor import (
     AnonActor,
@@ -12,15 +11,20 @@ from api.generated.actor import (
 from api.generated.schemas import (
     WidgetOut,
 )
+from api.pagination import Paginated
 
+_DEFAULT_LISTWIDGETSQUERY_LIMIT: Final = 6
+_DEFAULT_LISTWIDGETSQUERY_PAGE: Final = 1
 _DEFAULT_LISTWIDGETS_LIMIT: Final = 6
 _DEFAULT_LISTWIDGETS_PAGE: Final = 1
+_LISTWIDGETSQUERY_LIMIT_GE_1: Final = 1
+_LISTWIDGETSQUERY_PAGE_GE_1: Final = 1
 
 
 class MissingType:
     """Сентинел отсутствующего поля (отличается от None).
 
-    Не сериализуется msgspec.encode — не логируется как JSON.
+    Не сериализуется msgspec.encode, поэтому не логируется как JSON.
     """
 
     __slots__ = ()
@@ -36,7 +40,7 @@ ServiceT = TypeVar("ServiceT")
 
 
 def to_missing(value: T | msgspec.UnsetType) -> T | MissingType:
-    """msgspec.UnsetType → MISSING, всё остальное — как есть."""
+    """msgspec.UnsetType превращает в MISSING, остальное проходит как есть."""
     return MISSING if isinstance(value, msgspec.UnsetType) else value
 
 
@@ -58,10 +62,6 @@ class ControllerRuntime(Protocol):
         """Собирает AnonActor для публичной операции."""
         ...
 
-    def raw_renderer(self, media_type: str) -> Any:
-        """Класс-рендерер не-JSON ответа для media_type."""
-        ...
-
     def find_user_by_token(
         self,
         raw_header: str,
@@ -70,7 +70,20 @@ class ControllerRuntime(Protocol):
         ...
 
     TokenAuth: type[Any]
-    AuthToken: type[Any]
+
+
+@final
+class ListWidgetsQuery(
+    msgspec.Struct, frozen=True, forbid_unknown_fields=True
+):
+    """Query-параметры ListWidgetsQuery из контракта."""
+
+    page: Annotated[int, msgspec.Meta(ge=_LISTWIDGETSQUERY_PAGE_GE_1)] = (
+        _DEFAULT_LISTWIDGETSQUERY_PAGE
+    )
+    limit: Annotated[int, msgspec.Meta(ge=_LISTWIDGETSQUERY_LIMIT_GE_1)] = (
+        _DEFAULT_LISTWIDGETSQUERY_LIMIT
+    )
 
 
 @final

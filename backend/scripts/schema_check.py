@@ -35,6 +35,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import sys
 from dataclasses import dataclass, field
@@ -72,6 +73,8 @@ UNAUTHORIZED_STATUS = 401
 NOT_FOUND_STATUS = 404
 # Причины остановки, не считающиеся сбоем прогона.
 ACCEPTED_STOP_REASONS = frozenset({StopReason.COMPLETED, StopReason.MAX_TIME})
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(slots=True)
@@ -198,58 +201,69 @@ def _print_scenario(event: events.ScenarioFinished) -> None:
     """Печатает одну строку по сценарию для логов CI."""
     phase = event.phase.value
     label = event.recorder.label
-    print(f"  [{phase}] {label}: {event.status.value}", flush=True)
+    logger.info("  [%s] %s: %s", phase, label, event.status.value)
     if event.skip_reason:
-        print(f"    пропущено: {event.skip_reason}", flush=True)
+        logger.info("    пропущено: %s", event.skip_reason)
 
 
-def _print_failures(stats: RunStats) -> None:
+def _print_failures(failures: list[RecordedFailure]) -> None:
     """Печатает список провалов с операцией и сообщением."""
-    print(f"Провалов: {len(stats.failures)}", flush=True)
-    for recorded in stats.failures:
+    failure_count = len(failures)
+    logger.info("Провалов: %s", failure_count)
+    for recorded in failures:
         failure = recorded.failure
-        print(f"  - {failure.operation}: {failure.title}", flush=True)
-        print(f"    {failure.message}", flush=True)
+        logger.info("  - %s: %s", failure.operation, failure.title)
+        logger.info("    %s", failure.message)
         if recorded.sample:
-            print(f"    воспроизведение: {recorded.sample}", flush=True)
+            logger.info("    воспроизведение: %s", recorded.sample)
 
 
-def _dedup_failures(stats: RunStats) -> None:
-    """Убирает дубли провалов (шринк Hypothesis повторяет запись)."""
+def _dedup_failures(stats: RunStats) -> list[RecordedFailure]:
+    """Убирает дубли провалов (шринк Hypothesis повторяет запись).
+
+    Возвращает новый список без изменений stats - побочных эффектов у
+    функции нет.
+    """
     unique: dict[tuple[str, str, str], RecordedFailure] = {}
     for recorded in stats.failures:
         failure = recorded.failure
         key = (str(failure.operation), failure.title, failure.message)
         unique.setdefault(key, recorded)
-    stats.failures = list(unique.values())
+    return list(unique.values())
 
 
-def _report(stats: RunStats, stop_reason: StopReason | None) -> int:
+def _report(
+    stats: RunStats,
+    stop_reason: StopReason | None,
+    failures: list[RecordedFailure],
+) -> int:
     """Печатает итог и возвращает код возврата."""
     suppressed = SUPPRESSED
-    print(
-        f"\nИтог: сценариев {stats.scenarios}, запросов {stats.requests}, "
-        f"проверок пройдено {stats.checks_passed}, "
-        f"провалено {stats.checks_failed}, подавлено: "
-        f"401={suppressed.auth_401}, "
-        f"django-404={suppressed.fallback_404}",
-        flush=True,
+    logger.info(
+        "\nИтог: сценариев %s, запросов %s, "
+        "проверок пройдено %s, провалено %s, подавлено: "
+        "401=%s, django-404=%s",
+        stats.scenarios,
+        stats.requests,
+        stats.checks_passed,
+        stats.checks_failed,
+        suppressed.auth_401,
+        suppressed.fallback_404,
     )
-    if stats.failures:
-        _print_failures(stats)
+    if failures:
+        _print_failures(failures)
     else:
-        print("Провалов нет", flush=True)
+        logger.info("Провалов нет")
     if stop_reason is not None and stop_reason not in ACCEPTED_STOP_REASONS:
         reason = stop_reason.value
-        print(f"Движок остановился раньше времени: {reason}", flush=True)
+        logger.info("Движок остановился раньше времени: %s", reason)
         return 1
     if stats.scenarios == 0 or stats.requests == 0:
-        print(
-            "Ни одного запроса не проверено — сервер или схема недоступны",
-            flush=True,
+        logger.info(
+            "Ни одного запроса не проверено — сервер или схема недоступны"
         )
         return 1
-    return 1 if stats.failures else 0
+    return 1 if failures else 0
 
 
 def main() -> int:
@@ -265,14 +279,14 @@ def main() -> int:
             stats.requests += len(event.recorder.interactions)
             _count_checks(event.recorder, stats)
             _print_scenario(event)
-        elif isinstance(event, events.NonFatalError):
+        if isinstance(event, events.NonFatalError):
             title = event.info.title
             message = event.info.message
-            print(f"  [warn] {title}: {message}", flush=True)
-        elif isinstance(event, events.FatalError):
-            print(f"  [fatal] {event.exception}", flush=True)
+            logger.info("  [warn] %s: %s", title, message)
+        if isinstance(event, events.FatalError):
+            logger.error("  [fatal] %s", event.exception)
             return 1
-        elif isinstance(event, events.EngineFinished):
+        if isinstance(event, events.EngineFinished):
             # after-run-провалы class-based проверок; их не было -
             # все проверки функции, но на всякий случай копим и их.
             stats.failures.extend(
@@ -280,9 +294,14 @@ def main() -> int:
                 for failure in event.failures
             )
             stop_reason = event.stop_reason
-    _dedup_failures(stats)
-    return _report(stats, stop_reason)
+    failures = _dedup_failures(stats)
+    return _report(stats, stop_reason, failures)
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stdout,
+        format="%(message)s",
+    )
     sys.exit(main())

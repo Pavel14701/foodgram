@@ -1,14 +1,15 @@
 [project]
 name = "foodgram"
 version = "0.1.0"
-description = "Foodgram backend (Django + DMR + Garage)"
+description = "Foodgram backend (Django + DRF + Garage)"
 authors = [
     { name = "Pavel14701", email = "pavelkutia@gmail.com" }
 ]
 requires-python = "~=3.15.2"
 dependencies = [
     "django>=6.1.4",
-    "django-modern-rest[msgspec]>=0.17.0,<0.18.0",
+    "djangorestframework==3.18.3",
+    "msgspec>=0.19.0",
     "django-stubs-ext>=6.1.3",
     "psycopg[binary,pool]>=3.3.10",
     "dishka",
@@ -26,7 +27,7 @@ dependencies = [
 
 [project.scripts]
 foodgram = "foodgram:main"
-foodgram-codegen = "dmr_codegen.foodgram.entry:main"
+foodgram-codegen = "contract_codegen.foodgram.entry:main"
 
 [dependency-groups]
 dev = [
@@ -46,14 +47,15 @@ dev = [
     "pyright>=1.1.414",
     "mutmut>=3.10.0",
     "hypothesis>=6.178.0",
-    "dmr-codegen",
+    "djangorestframework-stubs[compatible-mypy]==3.18.2",
+    "contract-codegen",
 ]
 
 [tool.uv.workspace]
 members = ["tools/codegen"]
 
 [tool.uv.sources]
-dmr-codegen = { workspace = true }
+contract-codegen = { workspace = true }
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14.0"]
@@ -69,7 +71,7 @@ ensure_newline_before_comments = true
 force_grid_wrap = 0
 split_on_trailing_comma = true
 src_paths = ["src", "."]
-known_first_party = ["api", "dmr_codegen", "foodgram", "media", "scripts",
+known_first_party = ["api", "contract_codegen", "foodgram", "media", "scripts",
                      "tests"]
 sections = [
     "FUTURE",
@@ -131,7 +133,7 @@ ignore = [
 convention = "google"
 
 [tool.ruff.lint.isort]
-known-first-party = ["api", "cart", "dmr_codegen", "foodgram", "mailings",
+known-first-party = ["api", "cart", "contract_codegen", "foodgram", "mailings",
                      "media", "recipes", "scripts", "tests"]
 split-on-trailing-comma = true
 
@@ -155,19 +157,13 @@ module = ["boto3.*", "botocore.*", "factory", "factory.*", "celery",
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
-# Сгенерированный транспорт-слой: parsed_* атрибуты DMR
-# расставляет динамически
+# Сгенерированный транспорт-слой, два следа динамической природы HTTP:
+# type-abstract - Protocol-классы как ключи dishka (mypy не разрешает
+# type[Protocol]-аргументы, см. дилемму "concrete class where
+# type[T] expected"); attr-defined - кастомные атрибуты request
+# (auth_token, auth_header_present), которых нет в заглушках Django.
 module = "api.generated.*"
-disable_error_code = [
-    "attr-defined",
-    "no-any-return",
-    "type-abstract",
-    "arg-type",
-]
-
-[[tool.mypy.overrides]]
-module = ["api.generated.controllers"]
-disallow_untyped_decorators = false
+disable_error_code = ["type-abstract", "attr-defined"]
 
 [[tool.mypy.overrides]]
 # Декоратор @app.task типизирован на стороне celery, которая для mypy
@@ -179,7 +175,7 @@ disallow_untyped_decorators = false
 # Standalone-пакет кодогенератора: строгие проверки живут в его
 # собственном pyproject (tools/codegen) — здесь используем его типы,
 # но ошибки не дублируем.
-module = ["dmr_codegen", "dmr_codegen.*"]
+module = ["contract_codegen", "contract_codegen.*"]
 follow_imports = "silent"
 
 [tool.pyright]
@@ -253,7 +249,7 @@ django_settings_module = "foodgram.settings"
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "foodgram.settings"
 python_files = ["test_*.py"]
-# tools/codegen/src — чтобы импорт dmr_codegen шёл из рабочего дерева
+# tools/codegen/src — чтобы импорт contract_codegen шёл из рабочего дерева
 # (и из mutants-копии mutmut, куда pyproject.toml копируется целиком).
 pythonpath = ["src", "tools/codegen/src"]
 testpaths = ["tests"]

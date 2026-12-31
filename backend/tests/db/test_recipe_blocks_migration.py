@@ -21,6 +21,10 @@ PREVIOUS = (
 FINAL = ("recipes", "0004_recipe_blocks")
 LEGACY_TEXT = "Рецепт один"
 ONLY_TEXT = "Только текст"
+#: Ключи обложек легаси-рецептов (хвост UUID различает рецепты)
+FULL_IMAGE_KEY = "recipes/{pk}/00000000-0000-0000-0000-000000000001.png"
+TEXT_ONLY_IMAGE_KEY = "recipes/{pk}/00000000-0000-0000-0000-000000000002.png"
+NO_TEXT_IMAGE_KEY = "recipes/{pk}/00000000-0000-0000-0000-000000000003.png"
 
 
 @pytest.mark.django_db(transaction=True)
@@ -28,7 +32,7 @@ def test_data_migration_converts_legacy_to_blocks(user: User) -> None:
     """Легаси text/attachments конвертируются в блоки контента."""
     # --- откат recipes к 0003 (модель RecipeAttachment существует) ---
     executor = MigrationExecutor(connection)
-    executor.migrate([PREVIOUS])
+    executor.migrate((PREVIOUS,))
     try:
         legacy_apps = executor.loader.project_state([PREVIOUS]).apps
         legacy_recipe = legacy_apps.get_model("recipes", "Recipe")
@@ -40,9 +44,7 @@ def test_data_migration_converts_legacy_to_blocks(user: User) -> None:
         recipe_full = legacy_recipe.objects.create(
             author_id=user.pk,
             name="Полный",
-            image_key=(
-                f"recipes/{user.pk}/00000000-0000-0000-0000-000000000001.png"
-            ),
+            image_key=FULL_IMAGE_KEY.format(pk=user.pk),
             text=LEGACY_TEXT,
             cooking_time=10,
         )
@@ -68,18 +70,14 @@ def test_data_migration_converts_legacy_to_blocks(user: User) -> None:
         recipe_text_only = legacy_recipe.objects.create(
             author_id=user.pk,
             name="Только текст",
-            image_key=(
-                f"recipes/{user.pk}/00000000-0000-0000-0000-000000000002.png"
-            ),
+            image_key=TEXT_ONLY_IMAGE_KEY.format(pk=user.pk),
             text=ONLY_TEXT,
             cooking_time=10,
         )
         recipe_no_text = legacy_recipe.objects.create(
             author_id=user.pk,
             name="Без текста",
-            image_key=(
-                f"recipes/{user.pk}/00000000-0000-0000-0000-000000000003.png"
-            ),
+            image_key=NO_TEXT_IMAGE_KEY.format(pk=user.pk),
             text="",
             cooking_time=10,
         )
@@ -92,7 +90,7 @@ def test_data_migration_converts_legacy_to_blocks(user: User) -> None:
     finally:
         # --- вперёд на 0004 (дата-миграция конвертирует легаси) ---
         executor = MigrationExecutor(connection)
-        executor.migrate([FINAL])
+        executor.migrate((FINAL,))
 
     migrated_apps = executor.loader.project_state([FINAL]).apps
     block_model = migrated_apps.get_model("recipes", "RecipeBlock")
@@ -102,6 +100,9 @@ def test_data_migration_converts_legacy_to_blocks(user: User) -> None:
     )
 
     # Полный рецепт: text(0) + image(1) + video(2) + video_link(3)
+    # Сравнение по pk: recipe_full - историческая модель из состояния
+    # миграции 0003, а block_model - из текущего состояния; Django
+    # запрещает фильтр экземпляром несовместимого класса модели.
     blocks = block_model.objects.filter(recipe_id=recipe_full.pk).order_by(
         "order",
     )

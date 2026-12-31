@@ -32,6 +32,9 @@ from tests.support.di import override_storage, reset_container
 DEFAULT_COOKING_TIME = 20
 DEFAULT_INGREDIENT_AMOUNT = 200
 
+#: In-memory брокер Celery для тестов: без внешней инфраструктуры.
+CELERY_MEMORY_BROKER = "memory://"
+
 #: Минимум частей пути файла слоя: ``<слой>/<test_*.py>``.
 MIN_LAYER_PATH_PARTS: Final[int] = 2
 
@@ -84,8 +87,11 @@ def _eager_celery(settings: Any) -> None:  # noqa: ANN401
     выполняется сразу после конвертации.
     """
     settings.CELERY_TASK_ALWAYS_EAGER = True
-    settings.CELERY_BROKER_URL = "memory://"
-    celery_app.conf.update(task_always_eager=True, broker_url="memory://")
+    settings.CELERY_BROKER_URL = CELERY_MEMORY_BROKER
+    celery_app.conf.update(
+        task_always_eager=True,
+        broker_url=CELERY_MEMORY_BROKER,
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -267,12 +273,14 @@ def pytest_collection_modifyitems(
             if name != marker and item.get_closest_marker(name) is not None
         ]
         if foreign or item.get_closest_marker(marker) is None:
-            found = sorted({m.name for m in item.iter_markers()})
+            found = sorted({mark.name for mark in item.iter_markers()})
+            file_label = relative.as_posix()
             violations.append(
-                f"tests/{relative.as_posix()}: pytestmark должен быть "
+                f"tests/{file_label}: pytestmark должен быть "
                 f"pytest.mark.{marker} (найдено: {found})",
             )
     if violations:
+        details = "\n".join(violations)
         raise pytest.UsageError(
-            "Раскладка тестов по слоям нарушена:\n" + "\n".join(violations),
+            f"Раскладка тестов по слоям нарушена:\n{details}",
         )

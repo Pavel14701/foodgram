@@ -9,6 +9,7 @@
 import datetime as dt
 
 import pytest
+from django.core import signing
 
 from foodgram.infra.mailer import Letter
 from mailings.domain import mask, policy, schedule
@@ -135,14 +136,10 @@ class TestUnsubscribeToken:
 
     def test_foreign_salt_token_is_none(self) -> None:
         # Подпись другой солью проекта не проходит отписку
-        from django.core import signing
-
         foreign = signing.dumps(USER_ID, salt="another_salt")
         assert parse_unsubscribe_token(foreign) is None
 
     def test_non_int_payload_is_none(self) -> None:
-        from django.core import signing
-
         forged = signing.dumps(str(USER_ID), salt="mailings_unsubscribe")
         assert parse_unsubscribe_token(forged) is None
 
@@ -237,7 +234,8 @@ class TestErrorMasking:
         assert len(clipped) == mask.MAX_ERROR_LENGTH
 
     def test_sanitize_masks_before_clip(self) -> None:
-        text = "failed for user@example.com " + "y" * 600
+        tail = "y" * 600
+        text = f"failed for user@example.com {tail}"
         clipped = mask.sanitize_error(text)
         assert "user@example.com" not in clipped
         assert len(clipped) <= mask.MAX_ERROR_LENGTH

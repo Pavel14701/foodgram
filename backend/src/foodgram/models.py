@@ -17,8 +17,7 @@ foodgram, а не в отдельном доменном приложении us
 
 Жизненный цикл токенов (выдача/поиск/отзыв/очистка) живёт в
 repositories/tokens.py: модель AuthToken остаётся "тонкой" - поля плюс
-методы протокола dmr TokenLikeSync, которые делегируют туда (сигнатуры
-протокола прибиты сгенерированным auth-слоем). hash_token
+методы issue/find_raw/revoke, которые делегируют туда. hash_token
 реэкспортируется отсюда для foodgram/infra/auth.py: файл прибит
 сгенерированным кодом и импортирует его из models.
 
@@ -35,10 +34,8 @@ from typing import ClassVar
 from django.contrib.auth.models import AbstractUser, BaseUserManager
 from django.db import models
 from django.utils import timezone
-from dmr.internal.types import EMPTY
-from dmr.security.token.token import TokenLikeSync
 
-from foodgram.domain.tokens import hash_token
+from foodgram.domain.tokens import UNSET, hash_token
 from foodgram.repositories.tokens import find_by_raw, issue_token
 
 # hash_token - реэкспорт из foodgram.domain.tokens: foodgram/infra/
@@ -114,12 +111,13 @@ class User(AbstractUser):
     REQUIRED_FIELDS = ["username", "first_name", "last_name"]
 
 
-class AuthToken(TokenLikeSync["User"], models.Model):
+class AuthToken(models.Model):
     """Токен авторизации (Authorization: Token <key>).
 
-    Методы протокола TokenLikeSync прибиты сгенерированным auth-слоем
-    (api/token_auth.py зовёт find_raw/is_active/get_user/mark_used) -
-    поэтому остаются на модели и делегируют жизненный цикл в tokens.py.
+    Методы issue/find_raw/get_user/mark_used/revoke остаются на модели:
+    их зовут сгенерированный auth-слой (api/token_auth.py - find_raw,
+    is_active, get_user, mark_used) и сервисы, жизненный цикл
+    делегирован в tokens.py.
     """
 
     key = models.CharField(primary_key=True, max_length=64)
@@ -152,7 +150,7 @@ class AuthToken(TokenLikeSync["User"], models.Model):
         """Foodgram не отслеживает last_used."""
 
     def revoke(self, *, at: dt.datetime | None = None) -> None:
-        """Отзывает токен (удаляет строку); ``at`` - часть протокола."""
+        """Отзывает токен (удаляет строку); ``at`` - прежняя сигнатура."""
         self.delete()
 
     @classmethod
@@ -161,7 +159,7 @@ class AuthToken(TokenLikeSync["User"], models.Model):
         *,
         user: AbstractUser,
         name: str,
-        expires_at: dt.datetime | None | object = EMPTY,
+        expires_at: dt.datetime | None | object = UNSET,
         token_size: int | None = None,
         token_secret: str | None = None,
         token_salt: str | None = None,
@@ -169,8 +167,8 @@ class AuthToken(TokenLikeSync["User"], models.Model):
     ) -> tuple[AuthToken, str]:
         """Создаёт токен; политика срока - вызывающий код (см. tokens).
 
-        token_size/secret/salt/algorithm - часть сигнатуры протокола
-        TokenLikeSync; foodgram их игнорирует (см.
+        token_size/secret/salt/algorithm - наследие прежней сигнатуры;
+        foodgram их игнорирует (см.
         foodgram.repositories.tokens.issue_token).
         """
         return issue_token(cls, user=user, name=name, expires_at=expires_at)
@@ -184,7 +182,7 @@ class AuthToken(TokenLikeSync["User"], models.Model):
         token_salt: str | None = None,
         token_algorithm: str | None = None,
     ) -> AuthToken | None:
-        """Ищет по "сырому" ключу; secret/salt/algorithm - протокол."""
+        """Ищет по "сырому" ключу; secret/salt/algorithm - наследие."""
         return find_by_raw(cls, raw_token)
 
 

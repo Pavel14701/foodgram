@@ -24,6 +24,11 @@ class CurrentTokenMiddleware:
         setattr(request, AUTH_TOKEN_ATTR, None)
         request.auth_header_present = raw is not None
         if raw is not None:
-            _, token = RUNTIME.find_user_by_token(raw)
+            user, token = RUNTIME.find_user_by_token(raw)
             setattr(request, AUTH_TOKEN_ATTR, token)
+            if user is not None:
+                # Токен аутентифицирован: request.user несёт пользователя
+                # токена (access-лог и docs_access читают request.user ниже
+                # по цепочке). Без токена остаётся сессионный пользователь.
+                request.user = user
         return self._get_response(request)

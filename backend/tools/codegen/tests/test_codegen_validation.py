@@ -1,24 +1,24 @@
-"""Юнит-тесты валидаций и защит кодогенератора (dmr_codegen)."""
+"""Юнит-тесты валидаций и защит кодогенератора (contract_codegen)."""
 
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from dmr_codegen.dmr.emit_schemas import gen_schemas
-from dmr_codegen.dmr.engine import resolve_service_files
-from dmr_codegen.dmr.wiring import wire_call_args
-from dmr_codegen.universal.introspect import (
+from contract_codegen.drf.engine import resolve_service_files
+from contract_codegen.drf.wiring import wire_call_args
+from contract_codegen.universal.emit_schemas import gen_schemas
+from contract_codegen.universal.introspect import (
     ServiceMethod,
     collect_service_methods,
 )
-from dmr_codegen.universal.pymap import (
+from contract_codegen.universal.pymap import (
     annotated_type,
     assert_supported,
     py_type,
     valid_pattern,
 )
-from dmr_codegen.universal.render import CodegenConfig, RenderConfig
+from contract_codegen.universal.render import CodegenConfig, RenderConfig
 
 
 def test_gen_schemas_detects_cyclic_refs() -> None:
@@ -179,10 +179,13 @@ def _glob_config(cwd: Path, services_glob: str) -> CodegenConfig:
             actor_module="gen.actor",
             auth_infra_module="infra.auth",
             token_auth_module="api.token_auth",
-            renderers_module="api.renderers",
+            serialization_module="api.serialization",
+            pagination_module="api.pagination",
+            views_module="api.views",
             resolve_module="infra.di",
-            models_module="models",
             content_disposition="",
+            serializer_modules={"": "schemas"},
+            viewset_modules={},
         ),
     )
 

@@ -14,13 +14,13 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from dmr_codegen.dmr.wiring import (
+from contract_codegen.drf.wiring import (
     ACTOR_PARAMS,
     WiredCall,
     WiredParam,
     wire_call_args,
 )
-from dmr_codegen.universal.introspect import ServiceMethod
+from contract_codegen.universal.introspect import ServiceMethod
 
 MAX_EXAMPLES: Final = 50
 PROPERTY: Final = settings(max_examples=MAX_EXAMPLES, deadline=None)
@@ -177,7 +177,7 @@ def _body_params(scenario: _Scenario) -> list[WiredParam]:
 
 
 def _expected_params(scenario: _Scenario) -> tuple[WiredParam, ...]:
-    """data_params по конвенции из документации dmr_codegen.dmr.wiring."""
+    """data_params по конвенции из документации contract_codegen.drf.wiring."""
     expected: list[WiredParam] = []
     query_map = dict(scenario.query)
     for name in scenario.params:

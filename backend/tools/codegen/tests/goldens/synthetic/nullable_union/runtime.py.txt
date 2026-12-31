@@ -4,11 +4,9 @@ from typing import Any
 
 from api.generated.actor import AnonActor, AuthActor
 from api.generated.contracts import ControllerRuntime
-from api.renderers import RawRenderer
 from api.token_auth import TokenAuth
 from foodgram.infra.auth import find_user_by_token
 from foodgram.infra.di import resolve
-from foodgram.models import AuthToken
 
 AUTH_TOKEN_ATTR = "auth_token"
 
@@ -21,7 +19,7 @@ def _token_key(request: Any) -> str | None:
 
 
 def _build_auth_actor(request: Any) -> AuthActor:
-    """Требует аутентификации; DMR-декоратор уже отработал auth-гейт."""
+    """Требует аутентификации; auth-цепочка DRF уже отработала гейт."""
     token_key = _token_key(request)
     if token_key is None:
         msg = f"Authenticated request is missing request.{AUTH_TOKEN_ATTR}.key"
@@ -49,10 +47,8 @@ class _Runtime:
     resolve = staticmethod(resolve)
     build_auth_actor = staticmethod(_build_auth_actor)
     build_anon_actor = staticmethod(_build_anon_actor)
-    raw_renderer = staticmethod(RawRenderer)
     find_user_by_token = staticmethod(find_user_by_token)
     TokenAuth = TokenAuth
-    AuthToken = AuthToken
 
 
 RUNTIME: ControllerRuntime = _Runtime()

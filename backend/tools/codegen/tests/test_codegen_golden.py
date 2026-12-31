@@ -1,10 +1,10 @@
 """Голден-тесты кодогенератора: вывод foodgram-codegen байт-в-байт.
 
-Полный процесс (dmr_codegen.dmr.engine.generate: build_artifacts +
+Полный процесс (contract_codegen.drf.engine.generate: build_artifacts +
 isort/ruff-форматирование) гоняется на боевой спеке (postman/specs/
 openapi.yaml + реальные сервисы) и на минимальных фикстурных спеках из
 golden_specs/, после чего каждый из 10 сгенерированных файлов
-сверяется байт-в-байт с фикстурой goldens/. Рефакторинг dmr_codegen
+сверяется байт-в-байт с фикстурой goldens/. Рефакторинг contract_codegen
 не может тихо поменять транспортный слой.
 
 Кейсы synthetic/<name> покрывают по одной "хитрой" фиче генератора:
@@ -27,7 +27,7 @@ Windows). Остальные байты сравниваются строго.
 дереву (копия конфига форматтеров backend), поэтому временные out_dir
 создаются внутри tools/codegen/tests/, а не в системном tmp.
 Синтетические спеки сервисов не требуют: методы синтезируются из
-спеки (dmr_codegen.dmr.operations), services_glob указывает на
+спеки (contract_codegen.drf.operations), services_glob указывает на
 временную директорию с одним посторонним сервисом (glob с нулём
 совпадений - ошибка генератора, а посторонние методы автосвязку не
 трогают).
@@ -42,9 +42,9 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
-from dmr_codegen.dmr.engine import generate
-from dmr_codegen.foodgram.entry import CONFIG
-from dmr_codegen.universal.render import CodegenConfig
+from contract_codegen.drf.engine import generate
+from contract_codegen.foodgram.entry import CONFIG
+from contract_codegen.universal.render import CodegenConfig
 
 TESTS_DIR = Path(__file__).resolve().parent
 GOLDENS_DIR = TESTS_DIR / "goldens"
@@ -76,28 +76,83 @@ SYNTHETIC_CASES: tuple[str, ...] = (
 #: Базовый набор файлов; реестры binary/webhooks эмитятся только при
 #: наличии соответствующих разделов в спеке (пустой реестр никем не
 #: потребляется, поэтому файл не создаётся).
-BASE_FILES: frozenset[str] = frozenset(
+#: Ядро любого запуска: шаблоны, контракт, конверт спеки, роутер.
+CORE_FILES: frozenset[str] = frozenset(
     {
         "actor.py",
         "auth.py",
         "contracts.py",
-        "controllers.py",
         "middleware.py",
+        "openapi.json",
         "runtime.py",
         "schemas.py",
+        "serializers/__init__.py",
         "urls.py",
+        "viewsets/__init__.py",
     },
 )
+#: Базовый набор foodgram: ядро + модули сериализаторов и ViewSet'ов;
+#: query-сериализаторы и модуль common появляются вместе со списками
+#: и конвертом пагинации. У синтетических спек свой набор модулей
+#: (модуль сериализаторов выводится по префиксам имени схемы).
+BASE_FILES: frozenset[str] = CORE_FILES | {
+    "serializers/auth.py",
+    "serializers/common.py",
+    "serializers/mailings.py",
+    "serializers/queries.py",
+    "serializers/recipes.py",
+    "serializers/uploads.py",
+    "serializers/users.py",
+    "viewsets/auth.py",
+    "viewsets/catalog.py",
+    "viewsets/mailings.py",
+    "viewsets/recipes.py",
+    "viewsets/subscriptions.py",
+    "viewsets/uploads.py",
+    "viewsets/users.py",
+}
 EXPECTED_FILES: dict[str, frozenset[str]] = {
     REAL_CASE: BASE_FILES,
-    "nullable_union": BASE_FILES,
-    "enum_literal": BASE_FILES,
-    "nested_arrays_meta": BASE_FILES,
-    "pagination_envelope": BASE_FILES,
-    "raw_text_response": BASE_FILES,
-    "binary_file": BASE_FILES | {"binary_protocol.py"},
-    "webhooks_empty": BASE_FILES,
-    "webhooks_events": BASE_FILES | {"webhooks.py"},
+    "nullable_union": CORE_FILES
+    | {
+        "serializers/users.py",
+        "viewsets/widgets.py",
+    },
+    "enum_literal": CORE_FILES
+    | {
+        "serializers/queries.py",
+        "serializers/users.py",
+        "viewsets/events.py",
+    },
+    "nested_arrays_meta": CORE_FILES
+    | {
+        "serializers/users.py",
+        "viewsets/matrices.py",
+    },
+    "pagination_envelope": CORE_FILES
+    | {
+        "serializers/common.py",
+        "serializers/queries.py",
+        "serializers/users.py",
+        "viewsets/widgets.py",
+    },
+    "raw_text_response": CORE_FILES | {"viewsets/notes.py"},
+    "binary_file": CORE_FILES
+    | {
+        "binary_protocol.py",
+        "viewsets/reports.py",
+    },
+    "webhooks_empty": CORE_FILES
+    | {
+        "serializers/users.py",
+        "viewsets/pings.py",
+    },
+    "webhooks_events": CORE_FILES
+    | {
+        "serializers/users.py",
+        "viewsets/orders.py",
+        "webhooks.py",
+    },
 }
 
 
@@ -144,7 +199,11 @@ def _generate_to_workspace(case: str, workspace: Path) -> Path:
     config = _case_config(case, workspace)
     generate(config)
     out_dir = config.out_dir
-    written = {path.name for path in out_dir.iterdir()}
+    written = {
+        str(path.relative_to(out_dir)).replace(os.sep, "/")
+        for path in out_dir.rglob("*")
+        if path.is_file()
+    }
     assert written == set(EXPECTED_FILES[case]), (
         f"Набор сгенерированных файлов изменился: {sorted(written)}"
         f" вместо {sorted(EXPECTED_FILES[case])} — обновите EXPECTED_FILES"
@@ -224,6 +283,7 @@ def _write_goldens(out_dir: Path, golden_dir: Path, case: str) -> None:
     for file_name in sorted(EXPECTED_FILES[case]):
         raw = (out_dir / file_name).read_bytes()
         golden_file = golden_dir / _golden_file_name(file_name)
+        golden_file.parent.mkdir(parents=True, exist_ok=True)
         golden_file.write_bytes(_normalize_newlines(raw))
 
 

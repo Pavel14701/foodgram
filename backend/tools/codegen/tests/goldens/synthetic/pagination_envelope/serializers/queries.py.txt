@@ -1,0 +1,26 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import final
+
+from rest_framework import serializers
+
+from api.generated.contracts import (
+    ListWidgetsQuery,
+)
+from api.serialization import QuerySerializer
+
+
+@final
+class ListWidgetsQuerySerializer(QuerySerializer):
+    """Query-параметры listWidgets из контракта."""
+
+    page = serializers.IntegerField(required=False, min_value=1)
+    limit = serializers.IntegerField(required=False, min_value=1)
+
+    def to_struct(self) -> ListWidgetsQuery:
+        """validated_data -> контрактная структура ListWidgetsQuery."""
+        data = self.validated_data
+        return ListWidgetsQuery(
+            page=data.get("page", 1),
+            limit=data.get("limit", 6),
+        )

@@ -39,7 +39,7 @@ def test_upload_cover_photo_uploads_and_names_key(tmp_path: Path) -> None:
     )
     assert image_key == "recipes/42/007.jpg"
     assert storage.head_object(key=image_key) is not None
-    assert reporter.messages == []
+    assert not reporter.messages
 
 
 def test_upload_cover_photo_missing_file_returns_empty(

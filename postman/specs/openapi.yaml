@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
-  title: Foodgram API (DMR)
+  title: Foodgram API (DRF)
   version: 1.0.0
   description: |
     Foodgram: сайт с рецептами. Пользователи публикуют рецепты с блоками
     контента, подписываются на авторов, ведут избранное и список покупок,
     выгружают список покупок в PDF. Это контракт API проекта; бэкенд
-    работает на django-modern-rest (DMR), не на DRF.
+    работает на Django REST Framework: DRF-сериализаторы валидируют
+    вход, ViewSet'ы обрабатывают запросы.
 
     Что даёт API:
     - Регистрация по email и вход: POST /api/v1/users/ и
@@ -44,8 +45,9 @@ info:
 
     Ошибки: единый формат ErrorModel {detail: ErrorDetail[]}, где
     ErrorDetail = {msg, type, loc?} (loc - массив строк и чисел).
-    Относится к 400, 401, 403, 404 и 422. DRF-формата
-    «поле: массив строк» и non_field_errors нет.
+    Относится к 400, 401, 403 и 404; 422 в контракте зарезервирован
+    и транспортом не возвращается. Формата «поле: массив строк»
+    (non_field_errors) нет.
 
     Авторизация: POST /api/v1/auth/token/login/ возвращает auth_token;
     заголовок `Authorization: Token <auth_token>`. Токен живёт
@@ -75,9 +77,8 @@ info:
       ошибка приходит как ErrorModel с 400.
     - Path-параметры целочисленные: Django `<int:...>` не матчит
       нецелочисленные значения и значения <= 0, это 404.
-    - 422 возможен только на dev/test: так DMR отвечает, когда ответ
-      контроллера не совпал с ResponseSpec. В проде validate_responses=False
-      и 422 не возвращается.
+    - 422 транспортом не возвращается: ответ всегда совпадает с
+      контрактом, проверку на dev-стенде делает schemathesis.
     - Повторные действия дают 400: повторная подписка, повторное добавление
       в избранное или корзину, отказ при отсутствии подписки/избранного/
       корзины, подписка на себя. Список в конце описания операций.
@@ -1901,8 +1902,8 @@ components:
     ErrorModel:
       type: object
       description: |
-        Единая обёртка ошибки DMR для 400, 401, 403, 404 и 422. DRF-формата
-        «поле: массив строк» и non_field_errors нет.
+        Единая обёртка ошибки для 400, 401, 403 и 404. Формата
+        «поле: массив строк» (non_field_errors) нет.
       additionalProperties: false
       required:
         - detail
@@ -1924,7 +1925,7 @@ components:
                 - size_bytes
     PaginatedIngredientOut:
       type: object
-      description: DMR-пагинированный список ингредиентов.
+      description: Пагинированный список ингредиентов.
       additionalProperties: false
       required:
         - count
@@ -1990,7 +1991,7 @@ components:
                 measurement_unit: шт
     PaginatedRecipeOut:
       type: object
-      description: DMR-пагинированный список рецептов.
+      description: Пагинированный список рецептов.
       additionalProperties: false
       required:
         - count
@@ -2143,7 +2144,7 @@ components:
                 is_in_shopping_cart: false
     PaginatedUserPublicOut:
       type: object
-      description: DMR-пагинированный список пользователей.
+      description: Пагинированный список пользователей.
       additionalProperties: false
       required:
         - count
@@ -2227,7 +2228,7 @@ components:
                 avatar: null
     PaginatedUserWithRecipesPublicOut:
       type: object
-      description: DMR-пагинированный список подписок с рецептами авторов.
+      description: Пагинированный список подписок с рецептами авторов.
       additionalProperties: false
       required:
         - count

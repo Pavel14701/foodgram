@@ -1,0 +1,44 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from http import HTTPStatus
+from typing import ClassVar, final
+
+from rest_framework.authentication import (
+    BaseAuthentication,
+)
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from api.generated.contracts import (
+    CreateMatrixCommand,
+    MatricesServicePort,
+)
+from api.generated.runtime import RUNTIME
+from api.generated.serializers.users import (
+    MatrixInSerializer,
+    MatrixOutSerializer,
+)
+from api.views import ContractViewSet
+
+
+@final
+class MatricesViewSet(ContractViewSet):
+    """Операции тега "Matrices" (пути /api/v1/**)."""
+
+    _auth_by_action: ClassVar[dict[str, tuple[BaseAuthentication, ...]]] = {
+        "create": (),
+    }
+
+    def create(
+        self, request: Request, *args: object, **kwargs: object
+    ) -> Response:
+        """POST /api/matrices/: Создание матрицы строк."""
+        serializer = MatrixInSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        payload = serializer.to_struct()
+        result = RUNTIME.resolve(MatricesServicePort).create_matrix(
+            command=CreateMatrixCommand(grid=payload.grid),
+        )
+        return Response(
+            MatrixOutSerializer(result).data, status=HTTPStatus.CREATED
+        )

@@ -1,4 +1,4 @@
-"""Пагинация Foodgram: единый строитель страницы Paginated.
+"""Пагинация Foodgram: конверт контракта и единый строитель страницы.
 
 Один типизированный строитель поверх django Paginator для всех
 списков (пользователи, подписки, ингредиенты) и один пустой envelope
@@ -8,17 +8,40 @@ foodgram.dto, recipes.queries и recipes.catalog - теперь элемент-�
 привязки. Лента рецептов (recipes.queries.feed) сознательно возвращает
 django-страницу моделей: маппинг её строк в Out-схемы требует
 viewer_id/storage и живёт в recipes.dto (recipe_list_page).
+
+Типы Page и Paginated - собственные (раньше они приходили из
+dmr.pagination): это часть контракта API (поля count/num_pages/
+per_page/page.number/object_list), поэтому живут рядом с его
+строителем, а не во фреймворке.
 """
 
-from collections.abc import Callable
-from typing import TypeVar
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from typing import Generic, TypeVar
 
 from django.core.paginator import Paginator
 from django.db.models import Model, QuerySet
-from dmr.pagination import Page, Paginated
 
 ModelT = TypeVar("ModelT", bound=Model)
 OutT = TypeVar("OutT")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Page(Generic[OutT]):
+    """Страница конверта: номер и элементы списка."""
+
+    number: int
+    object_list: Sequence[OutT]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Paginated(Generic[OutT]):
+    """Конверт пагинации контракта {count, num_pages, per_page, page}."""
+
+    count: int
+    num_pages: int
+    per_page: int
+    page: Page[OutT]
 
 
 def build_page(

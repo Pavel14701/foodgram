@@ -1,0 +1,51 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import ClassVar, Final, final
+
+from rest_framework.authentication import (
+    BaseAuthentication,
+)
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from api.generated.auth import token_auth_required
+from api.generated.contracts import (
+    ReportsServicePort,
+)
+from api.generated.runtime import RUNTIME
+from api.renderers import BinaryRenderer
+from api.views import ContractViewSet
+
+CONTENT_DISPOSITION: Final = 'attachment; filename="shopping-list.pdf"'
+
+
+@final
+class ApplicationPdfRenderer(BinaryRenderer):
+    """Рендерер application/pdf для бинарного ответа контракта."""
+
+    media_type = "application/pdf"
+    format = "pdf"
+
+
+@final
+class ReportsViewSet(ContractViewSet):
+    """Операции тега "Reports" (пути /api/v1/**)."""
+
+    lookup_url_kwarg = "report_id"
+    lookup_value_regex = "[1-9][0-9]*"
+
+    _auth_by_action: ClassVar[dict[str, tuple[BaseAuthentication, ...]]] = {
+        "list": (token_auth_required,),
+    }
+
+    def list(
+        self, request: Request, *args: object, **kwargs: object
+    ) -> Response:
+        """GET /api/reports/{report_id}/download/: Скачать отчёт (PDF)."""
+        raw = RUNTIME.resolve(ReportsServicePort).download_report(
+            actor=RUNTIME.build_auth_actor(request),
+        )
+        payload = raw if isinstance(raw, bytes) else b"".join(raw)
+        response = Response(payload, content_type="application/pdf")
+        response["Content-Disposition"] = CONTENT_DISPOSITION
+        return response

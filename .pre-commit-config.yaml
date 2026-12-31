@@ -26,14 +26,14 @@ repos:
         exclude: backend/.*/migrations/
 
       - id: isort-codegen
-        name: isort (dmr-codegen)
+        name: isort (contract-codegen)
         entry: uv run --project backend/tools/codegen --frozen isort --settings-path backend/tools/codegen --check --diff
         language: system
         types: [python]
         files: ^backend/tools/codegen/
 
       - id: ruff-codegen
-        name: ruff (dmr-codegen)
+        name: ruff (contract-codegen)
         entry: uv run --project backend/tools/codegen --frozen ruff check --config backend/tools/codegen/pyproject.toml
         language: system
         types: [python]
@@ -53,7 +53,7 @@ repos:
         pass_filenames: false
 
       - id: pytest-codegen
-        name: pytest (dmr-codegen)
+        name: pytest (contract-codegen)
         entry: uv run --directory backend/tools/codegen --frozen pytest -q
         language: system
         files: ^backend/tools/codegen/

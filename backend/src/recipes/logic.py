@@ -34,8 +34,6 @@ presentation, схема и направления - docs/ARCHITECTURE.md): кэ
 моделей; импорт СЕРВИСОВ чужого приложения запрещён).
 """
 
-from dmr.pagination import Paginated
-
 from api import pagination
 from api.errors import NotFound
 from api.generated.actor import AnonActor, AuthActor
@@ -60,6 +58,7 @@ from api.generated.schemas import (
     RecipeOut,
     TagOut,
 )
+from api.pagination import Paginated
 from foodgram import settings
 from foodgram.infra.ports import OutboxPort
 from foodgram.infra.storage import ObjectStoragePort

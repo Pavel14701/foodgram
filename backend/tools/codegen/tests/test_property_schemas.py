@@ -15,13 +15,16 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from dmr_codegen.dmr.emit_schemas import _dependency_order, gen_schemas
-from dmr_codegen.universal.pymap import (
+from contract_codegen.universal.emit_schemas import (
+    _dependency_order,
+    gen_schemas,
+)
+from contract_codegen.universal.pymap import (
     NumericConstants,
     annotated_type,
     py_type,
 )
-from dmr_codegen.universal.structs import (
+from contract_codegen.universal.structs import (
     default_expr,
     format_constants,
     gen_field,

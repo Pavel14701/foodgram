@@ -28,8 +28,8 @@ ErrorDetail:
 ErrorModel:
   type: object
   description: |
-    Единая обёртка ошибки DMR для 400, 401, 403, 404 и 422. DRF-формата
-    «поле: массив строк» и non_field_errors нет.
+    Единая обёртка ошибки для 400, 401, 403 и 404. Формата
+    «поле: массив строк» (non_field_errors) нет.
   additionalProperties: false
   required:
   - detail
@@ -51,7 +51,7 @@ ErrorModel:
       - size_bytes
 PaginatedIngredientOut:
   type: object
-  description: DMR-пагинированный список ингредиентов.
+  description: Пагинированный список ингредиентов.
   additionalProperties: false
   required:
   - count
@@ -117,7 +117,7 @@ PaginatedIngredientOut:
         measurement_unit: шт
 PaginatedRecipeOut:
   type: object
-  description: DMR-пагинированный список рецептов.
+  description: Пагинированный список рецептов.
   additionalProperties: false
   required:
   - count
@@ -267,7 +267,7 @@ PaginatedRecipeOut:
         is_in_shopping_cart: false
 PaginatedUserPublicOut:
   type: object
-  description: DMR-пагинированный список пользователей.
+  description: Пагинированный список пользователей.
   additionalProperties: false
   required:
   - count
@@ -351,7 +351,7 @@ PaginatedUserPublicOut:
         avatar: null
 PaginatedUserWithRecipesPublicOut:
   type: object
-  description: DMR-пагинированный список подписок с рецептами авторов.
+  description: Пагинированный список подписок с рецептами авторов.
   additionalProperties: false
   required:
   - count

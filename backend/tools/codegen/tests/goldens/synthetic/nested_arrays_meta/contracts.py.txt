@@ -21,7 +21,7 @@ _CREATEMATRIX_GRID_ITEM_MIN_LENGTH_2: Final = 2
 class MissingType:
     """Сентинел отсутствующего поля (отличается от None).
 
-    Не сериализуется msgspec.encode — не логируется как JSON.
+    Не сериализуется msgspec.encode, поэтому не логируется как JSON.
     """
 
     __slots__ = ()
@@ -37,7 +37,7 @@ ServiceT = TypeVar("ServiceT")
 
 
 def to_missing(value: T | msgspec.UnsetType) -> T | MissingType:
-    """msgspec.UnsetType → MISSING, всё остальное — как есть."""
+    """msgspec.UnsetType превращает в MISSING, остальное проходит как есть."""
     return MISSING if isinstance(value, msgspec.UnsetType) else value
 
 
@@ -59,10 +59,6 @@ class ControllerRuntime(Protocol):
         """Собирает AnonActor для публичной операции."""
         ...
 
-    def raw_renderer(self, media_type: str) -> Any:
-        """Класс-рендерер не-JSON ответа для media_type."""
-        ...
-
     def find_user_by_token(
         self,
         raw_header: str,
@@ -71,7 +67,6 @@ class ControllerRuntime(Protocol):
         ...
 
     TokenAuth: type[Any]
-    AuthToken: type[Any]
 
 
 @final

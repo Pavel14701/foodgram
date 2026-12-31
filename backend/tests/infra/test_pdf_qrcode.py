@@ -33,7 +33,8 @@ def test_qr_matrix_is_deterministic() -> None:
 
 def test_qr_matrix_for_long_url() -> None:
     """Длинный URL не ломает матрицу: размер растёт, тёмные модули есть."""
-    long_url = SAMPLE_URL + "section/" * 8
+    tail = "section/" * 8
+    long_url = f"{SAMPLE_URL}{tail}"
     matrix = qr_matrix(long_url)
     assert matrix.size > V4_MODULES
     assert matrix.dark_modules() > 0

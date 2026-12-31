@@ -6,11 +6,13 @@
 два домена (рецепты и аватары пользователя).
 """
 
+from http import HTTPStatus
+
 
 class DomainError(Exception):
     """Базовая доменная ошибка с HTTP-статусом и loc для ErrorDetail."""
 
-    status: int = 400
+    status: int = HTTPStatus.BAD_REQUEST
     loc: list[str | int] | None = None
 
     def __init__(
@@ -29,7 +31,7 @@ class DomainError(Exception):
 class ImageKeyNotFound(DomainError):
     """Объект по image_key/avatar_key отсутствует в storage."""
 
-    status = 400
+    status = HTTPStatus.BAD_REQUEST
 
     def __init__(self, loc_field: str) -> None:
         super().__init__("image not found in storage", loc=[loc_field])
@@ -38,7 +40,7 @@ class ImageKeyNotFound(DomainError):
 class ImageKeyForbidden(DomainError):
     """Ключ принадлежит другому пользователю."""
 
-    status = 403
+    status = HTTPStatus.FORBIDDEN
 
     def __init__(self) -> None:
         super().__init__("image key belongs to another user")
@@ -47,16 +49,38 @@ class ImageKeyForbidden(DomainError):
 class AlreadyExists(DomainError):
     """Повторное создание (подписка/избранное/корзина)."""
 
-    status = 400
+    status = HTTPStatus.BAD_REQUEST
 
 
 class NotFound(DomainError):
     """Объект не найден."""
 
-    status = 404
+    status = HTTPStatus.NOT_FOUND
 
 
 class SelfAction(DomainError):
     """Недопустимое действие над собой (подписка на себя)."""
 
-    status = 400
+    status = HTTPStatus.BAD_REQUEST
+
+
+def error_detail(
+    msg: str,
+    *,
+    error_type: str,
+    loc: list[str | int] | None = None,
+) -> dict[str, object]:
+    """Элемент ErrorDetail контракта {msg, type, loc?}.
+
+    Ключ loc отсутствует, когда его нет (контракт помечает его
+    необязательным): клиентов он интересует только там, где есть.
+    """
+    detail: dict[str, object] = {"msg": msg, "type": error_type}
+    if loc is not None:
+        detail["loc"] = loc
+    return detail
+
+
+def error_body(*details: dict[str, object]) -> dict[str, object]:
+    """Тело ErrorModel контракта: {"detail": [ErrorDetail, ...]}."""
+    return {"detail": list(details)}

@@ -1,0 +1,326 @@
+@use "../../styles/tokens" as t;
+
+// Блоковый редактор контента (текст / фото / видео / галерея)
+// Отступ до действий даёт .section на обёртке
+.blocksEditor {
+  text-align: left;
+}
+
+.blocksLabel {
+  display: block;
+  font-family: t.$font-display;
+  font-weight: 600;
+  font-size: 18px;
+  color: t.$color-black;
+  margin-bottom: 8px;
+}
+
+.blocksHint {
+  font-size: 14px;
+  line-height: 130%;
+  color: t.$color-text-secondary;
+  margin: 0 0 16px;
+}
+
+.blocksAddRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+// Компактные ghost-кнопки "+ Текст / + Фото / + Видео / + Галерея":
+// нейтральная заливка, hover: чёрный текст (без синего)
+.blocksAddButton {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border: none;
+  border-radius: t.$radius-sm;
+  background-color: rgba(0, 0, 0, 0.05);
+  font-family: t.$font-display;
+  font-size: 14px;
+  color: t.$color-text-secondary;
+  user-select: none;
+
+  &:hover {
+    color: t.$color-black;
+    background-color: rgba(0, 0, 0, 0.09);
+  }
+}
+
+// Поток блоков: пишущая поверхность без карточного хрома
+.blocksList {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.blockCard {
+  position: relative;
+  min-width: 0;
+}
+
+// Подсветка первого незаполненного места при неудачной публикации (2 с):
+// ошибка: красная, как подсказка рядом
+.validationHighlight {
+  box-shadow: 0 0 0 2px t.$color-error;
+  border-radius: t.$radius-sm;
+}
+
+.validationMessage {
+  font-size: 13px;
+  line-height: 130%;
+  color: t.$color-error;
+  margin: 6px 0 0;
+  text-align: left;
+}
+
+.blockCardHighlight {
+  border-color: t.$color-error;
+  box-shadow: 0 0 0 2px t.$color-error;
+}
+
+// Контролы блока (↑ ↓ ✕): панель В потоке над телом блока, у правого
+// края верхней строки: ничего не перекрывает и не выходит наружу блока.
+// Видны всегда (на таче hover нет); одинаковые для всех kind.
+.blockControls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 34px;
+  margin-bottom: 8px;
+}
+
+.blockControl {
+  cursor: pointer;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: t.$radius-sm;
+
+  // Визуально 34x34, hit-зона 44x44 (псевдоэлемент не двигает layout)
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -5px;
+  }
+
+  svg path {
+    stroke: t.$color-text-secondary;
+  }
+
+  &:hover {
+    svg path {
+      stroke: t.$color-black;
+    }
+  }
+}
+
+.blockControlDisabled {
+  cursor: default;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.blockControlRemove {
+  &:hover {
+    svg path {
+      stroke: t.$color-error;
+    }
+  }
+}
+
+.blockBody {
+  min-width: 0;
+}
+
+.blockFileRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.blockFileButton {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-pill;
+  font-size: 16px;
+  color: t.$color-black;
+  width: fit-content;
+
+  &:hover {
+    border-color: t.$color-black;
+    color: t.$color-black;
+  }
+}
+
+.blockFileInput {
+  display: none;
+}
+
+.blockProgress {
+  font-size: 13px;
+  color: t.$color-text-secondary;
+  white-space: nowrap;
+}
+
+.blockErrorText {
+  font-size: 13px;
+  color: t.$color-error;
+}
+
+.blockFileTitle {
+  font-size: 14px;
+  color: t.$color-black;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+// Компактное превью фото-блока: натуральные пропорции, кап по высоте -
+// в редакторе это миниатюра, а не статья (4:3 -> 320x240, 3:4 -> 180x240)
+.blockPreviewImage {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 240px;
+  margin: 12px auto 0;
+  border-radius: t.$radius-md;
+  user-select: none;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    max-height: 180px;
+  }
+}
+
+// WYSIWYG "Широкая" = баннер: мини-баннер на всю ширину формы с
+// cover-кропом, как на странице (обычная/float-варианты: натуральные)
+.blockPreviewImageWide {
+  width: 100%;
+  height: 120px;
+  object-fit: cover;
+  object-position: center;
+
+  @media screen and (max-width: t.$bp-mobile) {
+    height: 90px;
+  }
+}
+
+// Превью видео-файла: компактный плеер 16:9 по центру (427x240)
+.blockPreviewVideo {
+  display: block;
+  width: 100%;
+  max-width: 427px;
+  max-height: 240px;
+  aspect-ratio: 16 / 9;
+  margin: 12px auto 0;
+  border-radius: t.$radius-md;
+  background-color: t.$color-black;
+}
+
+// Обёртка превью фото-блока
+.blockPreviewWrap {
+  position: relative;
+  width: 100%;
+}
+
+// Переключатель разметки фото-блока ("Обычная / Широкая / Слева / Справа"):
+// компактный segmented-control под превью, виден постоянно: контрол
+// находится рядом с тем, что меняет (не прячется за hover)
+.blockLayoutToggle {
+  // flex + fit-content: авто-маргины центрируют блок-элемент
+  // (inline-flex авто-маргинами не центрируется: пилюля липла к левому краю)
+  display: flex;
+  width: fit-content;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 8px auto 0;
+  padding: 4px;
+  border-radius: t.$radius-pill;
+  background-color: t.$color-white;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+}
+
+.blockLayoutOption {
+  cursor: pointer;
+  border: none;
+  border-radius: t.$radius-pill;
+  background: none;
+  padding: 5px 12px;
+  font-family: t.$font-display;
+  font-size: 13px;
+  color: t.$color-text-secondary;
+
+  &:hover {
+    color: t.$color-black;
+  }
+}
+
+// Активная опция: чёрная пилюля с белым текстом (конвенция активных
+// состояний: активное: чёрный, синий на "активном" не бывает)
+.blockLayoutOptionActive {
+  background-color: t.$color-black;
+  color: t.$color-white;
+
+  &:hover {
+    color: t.$color-white;
+  }
+}
+
+// Переключатель "Файл | Ссылка" видео-блока
+.blockVideoToggle {
+  display: inline-flex;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-pill;
+  overflow: hidden;
+  margin-bottom: 14px;
+}
+
+.blockVideoOption {
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 8px 20px;
+  font-size: 15px;
+  color: t.$color-text-secondary;
+
+  &:hover {
+    color: t.$color-black;
+  }
+}
+
+// Активная опция: чёрная пилюля, как у переключателя разметки фото
+.blockVideoOptionActive {
+  background-color: t.$color-black;
+  color: t.$color-white;
+
+  &:hover {
+    color: t.$color-white;
+  }
+}
+
+.blockLinkInput {
+  min-width: 260px;
+
+  @media screen and (max-width: t.$bp-form) {
+    min-width: 0;
+    width: 100%;
+  }
+}

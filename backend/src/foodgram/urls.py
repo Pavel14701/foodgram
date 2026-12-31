@@ -2,13 +2,10 @@
 
 from django.contrib import admin
 from django.urls import include, path
-from dmr.openapi import build_schema
-from dmr.openapi.views import OpenAPIJsonView, RedocView, SwaggerView
+from django.views.generic import TemplateView
 
+from api.docs import openapi_json
 from api.docs_access import staff_docs
-from api.generated.urls import router
-
-schema = build_schema(router)
 
 urlpatterns = [
     # Админка - staff-only (вход через bootstrap_admin), см. README.
@@ -17,20 +14,25 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("api.generated.urls")),
     # Документация: staff-only в проде, открыта при DEBUG
-    # (см. api/docs_access).
+    # (см. api/docs_access). Схема - сгенерированная копия бандла
+    # спеки (api/docs.py); UI - локальные шаблоны с CDN-скриптами.
     path(
         "api/docs/openapi.json/",
-        staff_docs(OpenAPIJsonView.as_view(schema)),
+        staff_docs(openapi_json),
         name="openapi-json",
     ),
     path(
         "api/docs/redoc/",
-        staff_docs(RedocView.as_view(schema)),
+        staff_docs(
+            TemplateView.as_view(template_name="api/redoc.html"),
+        ),
         name="redoc",
     ),
     path(
         "api/docs/swagger/",
-        staff_docs(SwaggerView.as_view(schema)),
+        staff_docs(
+            TemplateView.as_view(template_name="api/swagger.html"),
+        ),
         name="swagger",
     ),
 ]

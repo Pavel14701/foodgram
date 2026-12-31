@@ -1,0 +1,45 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from typing import final
+
+from rest_framework import serializers
+
+from api.generated.schemas import (
+    MatrixIn,
+)
+from api.serialization import (
+    OutStructSerializer,
+    StrictSerializer,
+)
+
+
+@final
+class MatrixInSerializer(StrictSerializer):
+    """Входная матрица: массив массивов строк."""
+
+    grid = serializers.ListField(
+        child=serializers.ListField(
+            child=serializers.CharField(min_length=1, max_length=8),
+            min_length=2,
+            max_length=4,
+        ),
+        allow_empty=False,
+        max_length=10,
+    )
+
+    def to_struct(self) -> MatrixIn:
+        """validated_data -> контрактная структура MatrixIn."""
+        data = self.validated_data
+        return MatrixIn(
+            grid=data["grid"],
+        )
+
+
+@final
+class MatrixOutSerializer(OutStructSerializer):
+    """Сохранённая матрица с той же структурой вложенности."""
+
+    id = serializers.IntegerField()
+    grid = serializers.ListField(
+        child=serializers.ListField(child=serializers.Field())
+    )

@@ -27,10 +27,10 @@ def test_list_tags_cached(
 ) -> None:
     """Повторный list_tags берётся из кэша - число запросов не растёт."""
     service = CatalogService(storage=storage)
-    assert len(service.list_tags()) == 0
+    assert not service.list_tags()
     with CaptureQueriesContext(connection) as context:
         service.list_tags()
-    assert len(context) == 0
+    assert not context
 
 
 def test_tag_invalidation_on_create(

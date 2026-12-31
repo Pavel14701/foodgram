@@ -26,7 +26,6 @@ from typing import TYPE_CHECKING, Literal, cast
 
 import msgspec
 from django.core.paginator import Page as DjangoPage
-from dmr.pagination import Page, Paginated
 
 from api.errors import NotFound
 from api.generated.schemas import (
@@ -39,6 +38,7 @@ from api.generated.schemas import (
     RecipeOut,
     TagOut,
 )
+from api.pagination import Page, Paginated
 from foodgram.infra.storage import ObjectStoragePort, keys
 from foodgram.presentation.dto import user_public as user_public
 from recipes.models import (

@@ -20,12 +20,11 @@ def _row(
     group: str | None = None,
 ) -> RecipeIngredientInput:
     """Строка состава; group=None - поле не передаётся."""
-    if group is None:
-        return RecipeIngredientInput(id=ingredient_id, amount=amount)
+    optional: dict[str, str] = {} if group is None else {"group": group}
     return RecipeIngredientInput(
         id=ingredient_id,
         amount=amount,
-        group=group,
+        **optional,
     )
 
 

@@ -24,10 +24,14 @@ from foodgram.services import authentication, email_confirmation
 
 pytestmark = pytest.mark.db
 
-NOW = timezone.now()
 TTL = dt.timedelta(minutes=60)
 PASSWORD = "secret-pass-1"
 KEY_HASH_LEN = 64
+
+
+def _now() -> dt.datetime:
+    """Текущее время теста (не момент импорта модуля)."""
+    return timezone.now()
 
 
 def _make_user(email: str = "tok@example.com") -> User:
@@ -65,6 +69,7 @@ def test_issue_returns_raw_and_stores_only_hash(user: User) -> None:
 
 def test_consume_returns_user_and_marks_used(user: User) -> None:
     """Валидный consume возвращает владельца и ставит used_at."""
+    now = _now()
     raw = email_tokens.issue(
         user=user,
         kind=EmailToken.KIND_RESET_PASSWORD,
@@ -73,15 +78,16 @@ def test_consume_returns_user_and_marks_used(user: User) -> None:
     consumed = email_tokens.consume(
         raw=raw,
         kind=EmailToken.KIND_RESET_PASSWORD,
-        now=NOW,
+        now=now,
     )
     assert consumed == user
     token = EmailToken.objects.get(user=user)
-    assert token.used_at == NOW
+    assert token.used_at == now
 
 
 def test_consume_is_one_time(user: User) -> None:
     """Повторный переход по той же ссылке - недействителен."""
+    now = _now()
     raw = email_tokens.issue(
         user=user,
         kind=EmailToken.KIND_CONFIRM_EMAIL,
@@ -90,14 +96,14 @@ def test_consume_is_one_time(user: User) -> None:
     assert email_tokens.consume(
         raw=raw,
         kind=EmailToken.KIND_CONFIRM_EMAIL,
-        now=NOW,
+        now=now,
     )
     # Повторный переход по той же ссылке - недействителен
     assert (
         email_tokens.consume(
             raw=raw,
             kind=EmailToken.KIND_CONFIRM_EMAIL,
-            now=NOW,
+            now=now,
         )
         is None
     )
@@ -114,7 +120,7 @@ def test_consume_rejects_expired_token(user: User) -> None:
         email_tokens.consume(
             raw=raw,
             kind=EmailToken.KIND_CONFIRM_EMAIL,
-            now=NOW + TTL + dt.timedelta(minutes=1),
+            now=_now() + TTL + dt.timedelta(minutes=1),
         )
         is None
     )
@@ -131,7 +137,7 @@ def test_consume_rejects_wrong_kind(user: User) -> None:
         email_tokens.consume(
             raw=raw,
             kind=EmailToken.KIND_RESET_PASSWORD,
-            now=NOW,
+            now=_now(),
         )
         is None
     )
@@ -146,9 +152,9 @@ def test_consume_rejects_unknown_raw(user: User) -> None:
     )
     assert (
         email_tokens.consume(
-            raw="0" * 64,
+            raw="0" * KEY_HASH_LEN,
             kind=EmailToken.KIND_CONFIRM_EMAIL,
-            now=NOW,
+            now=_now(),
         )
         is None
     )
@@ -156,6 +162,7 @@ def test_consume_rejects_unknown_raw(user: User) -> None:
 
 def test_revoke_pending_invalidates_old_links(user: User) -> None:
     """Resend: старые неиспользованные ссылки перестают работать."""
+    now = _now()
     first = email_tokens.issue(
         user=user,
         kind=EmailToken.KIND_CONFIRM_EMAIL,
@@ -169,7 +176,7 @@ def test_revoke_pending_invalidates_old_links(user: User) -> None:
     email_tokens.revoke_pending(
         user_id=user.pk,
         kind=EmailToken.KIND_CONFIRM_EMAIL,
-        now=NOW,
+        now=now,
     )
     # Обе старые ссылки недействительны (resend отзывает неиспользованные)
     for raw in (first, second):
@@ -177,7 +184,7 @@ def test_revoke_pending_invalidates_old_links(user: User) -> None:
             email_tokens.consume(
                 raw=raw,
                 kind=EmailToken.KIND_CONFIRM_EMAIL,
-                now=NOW,
+                now=now,
             )
             is None
         )
@@ -185,6 +192,7 @@ def test_revoke_pending_invalidates_old_links(user: User) -> None:
 
 def test_revoke_pending_keeps_other_kind(user: User) -> None:
     """Отзыв только своего kind: confirm не трогает reset."""
+    now = _now()
     confirm_raw = email_tokens.issue(
         user=user,
         kind=EmailToken.KIND_CONFIRM_EMAIL,
@@ -193,13 +201,13 @@ def test_revoke_pending_keeps_other_kind(user: User) -> None:
     email_tokens.revoke_pending(
         user_id=user.pk,
         kind=EmailToken.KIND_RESET_PASSWORD,
-        now=NOW,
+        now=now,
     )
     assert (
         email_tokens.consume(
             raw=confirm_raw,
             kind=EmailToken.KIND_CONFIRM_EMAIL,
-            now=NOW,
+            now=now,
         )
         is not None
     )
@@ -207,6 +215,7 @@ def test_revoke_pending_keeps_other_kind(user: User) -> None:
 
 def test_purge_expired_removes_only_expired(user: User) -> None:
     """Уборка удаляет только истёкшие, свежий продолжает работать."""
+    purge_at = _now() + dt.timedelta(hours=1)
     email_tokens.issue(
         user=user,
         kind=EmailToken.KIND_CONFIRM_EMAIL,
@@ -217,14 +226,14 @@ def test_purge_expired_removes_only_expired(user: User) -> None:
         kind=EmailToken.KIND_RESET_PASSWORD,
         ttl=dt.timedelta(hours=10),
     )
-    deleted = email_tokens.purge_expired(now=NOW + dt.timedelta(hours=1))
+    deleted = email_tokens.purge_expired(now=purge_at)
     assert deleted == 1
     # Свежий токен пережил уборку и продолжает работать
     assert (
         email_tokens.consume(
             raw=long_raw,
             kind=EmailToken.KIND_RESET_PASSWORD,
-            now=NOW + dt.timedelta(hours=1),
+            now=purge_at,
         )
         is not None
     )
@@ -240,7 +249,7 @@ def test_activation_required_blocks_login_until_confirm(
         ttl=TTL,
     )
     user.is_active = False
-    user.save(update_fields=["is_active"])
+    user.save(update_fields=("is_active",))
     command = LoginCommand(email=user.email, password=PASSWORD)
     with override_settings(AUTH_EMAIL_ACTIVATION_REQUIRED=True):
         # Вход до подтверждения запрещён (пароль верный, аккаунт неактивен)

@@ -1,13 +1,12 @@
 """Тесты глобального обработчика ошибок foodgram_error_handler."""
 
-import json
 from http import HTTPStatus
 from unittest.mock import MagicMock, patch
 
 import pytest
 from django.db.utils import DataError
-from django.http import HttpResponse
-from dmr.errors import ErrorType
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
 
 from api.error_handler import foodgram_error_handler
 from api.errors import (
@@ -21,19 +20,7 @@ from api.errors import (
 
 pytestmark = pytest.mark.unit
 
-
-def _dummy_controller() -> MagicMock:
-    controller = MagicMock()
-
-    def _to_error(payload: object, *, status_code: HTTPStatus) -> HttpResponse:
-        return HttpResponse(
-            json.dumps(payload),
-            status=int(status_code),
-            content_type="application/json",
-        )
-
-    controller.to_error.side_effect = _to_error
-    return controller
+_ERROR_CONTEXT: dict[str, object] = {"view": MagicMock(), "request": None}
 
 
 @pytest.mark.parametrize(
@@ -62,34 +49,41 @@ def test_foodgram_error_handler_formats_domain_errors(
     expected_loc: list[str | int] | None,
 ) -> None:
     """DomainError и подклассы превращаются в ErrorModel с нужным статусом."""
-    endpoint = MagicMock()
-    controller = _dummy_controller()
+    response = foodgram_error_handler(exc, _ERROR_CONTEXT)
 
-    response = foodgram_error_handler(endpoint, controller, exc)
-
+    assert isinstance(response, Response)
     assert response.status_code == expected_status
-    body = json.loads(response.content)
+    body = response.data
     detail = body["detail"][0]
     assert detail["msg"] == str(exc)
-    assert detail["type"] == ErrorType.user_msg
+    assert detail["type"] == "user_msg"
     assert detail.get("loc") == expected_loc
 
 
 def test_foodgram_error_handler_delegates_non_domain_exceptions() -> None:
-    """Не-доменные исключения уходят в dmr_global_error_handler."""
-    endpoint = MagicMock()
-    controller = _dummy_controller()
+    """Не-доменные исключения уходят в штатный обработчик DRF."""
     unexpected = RuntimeError("boom")
-    fallback_response = HttpResponse(status=HTTPStatus.INTERNAL_SERVER_ERROR)
+    fallback = Response({}, status=HTTPStatus.INTERNAL_SERVER_ERROR)
 
     with patch(
-        "api.error_handler.dmr_global_error_handler",
-        return_value=fallback_response,
+        "api.error_handler.drf_exception_handler",
+        return_value=fallback,
     ) as fallback_mock:
-        response = foodgram_error_handler(endpoint, controller, unexpected)
+        response = foodgram_error_handler(unexpected, _ERROR_CONTEXT)
 
-    assert response is fallback_response
-    fallback_mock.assert_called_once_with(endpoint, controller, unexpected)
+    assert response is fallback
+    fallback_mock.assert_called_once_with(unexpected, _ERROR_CONTEXT)
+
+
+def test_foodgram_error_handler_returns_none_for_500() -> None:
+    """Без ответа от обработчика DRF - None (django.request логирует 500)."""
+    with patch(
+        "api.error_handler.drf_exception_handler",
+        return_value=None,
+    ):
+        response = foodgram_error_handler(RuntimeError("boom"), _ERROR_CONTEXT)
+
+    assert response is None
 
 
 def test_foodgram_error_handler_maps_overflow_to_400() -> None:
@@ -98,14 +92,13 @@ def test_foodgram_error_handler_maps_overflow_to_400() -> None:
     Регрессия: /api/v1/recipes/?author=2**63 пробивал ORM-фильтр до 500;
     найдено schemathesis-прогоном.
     """
-    endpoint = MagicMock()
-    controller = _dummy_controller()
+    response = foodgram_error_handler(OverflowError(), _ERROR_CONTEXT)
 
-    response = foodgram_error_handler(endpoint, controller, OverflowError())
-
+    assert isinstance(response, Response)
     assert response.status_code == HTTPStatus.BAD_REQUEST
-    body = json.loads(response.content)
+    body = response.data
     assert body["detail"][0]["msg"] == "integer value out of range"
+    assert body["detail"][0]["type"] == "user_msg"
 
 
 def test_foodgram_error_handler_maps_data_error_to_400() -> None:
@@ -114,15 +107,42 @@ def test_foodgram_error_handler_maps_data_error_to_400() -> None:
     Регрессия: мусорные байты в ?tags= или email роняли psycopg DataError
     в 500; найдено schemathesis-прогоном v1.
     """
-    endpoint = MagicMock()
-    controller = _dummy_controller()
-
     response = foodgram_error_handler(
-        endpoint,
-        controller,
         DataError("NUL bytes not allowed"),
+        _ERROR_CONTEXT,
     )
 
+    assert isinstance(response, Response)
     assert response.status_code == HTTPStatus.BAD_REQUEST
-    body = json.loads(response.content)
+    body = response.data
     assert body["detail"][0]["msg"] == "invalid text value in request"
+
+
+def test_foodgram_error_handler_maps_validation_to_error_model() -> None:
+    """ValidationError DRF (поле -> список ошибок) -> ErrorModel с loc."""
+    exc = ValidationError({"email": ["bad input"]})
+
+    response = foodgram_error_handler(exc, _ERROR_CONTEXT)
+
+    assert isinstance(response, Response)
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+    body = response.data
+    detail = body["detail"][0]
+    assert detail["msg"] == "bad input"
+    assert detail["type"] == "value_error"
+    assert detail["loc"] == ["email"]
+
+
+def test_foodgram_error_handler_maps_validation_list_to_no_loc() -> None:
+    """ValidationError без поля (список) -> ErrorModel без loc."""
+    exc = ValidationError(["non-field problem"])
+
+    response = foodgram_error_handler(exc, _ERROR_CONTEXT)
+
+    assert isinstance(response, Response)
+    assert response.status_code == HTTPStatus.BAD_REQUEST
+    body = response.data
+    detail = body["detail"][0]
+    assert detail["msg"] == "non-field problem"
+    assert detail["type"] == "value_error"
+    assert "loc" not in detail

@@ -33,9 +33,13 @@ from mailings.services.outbox import (
 
 pytestmark = pytest.mark.db
 
-NOW = timezone.now()
 #: settings.MAIL_OUTBOX_MAX_ATTEMPTS по умолчанию (для теста исчерпания)
 MAX_ATTEMPTS = 5
+
+
+def _now() -> dt.datetime:
+    """Текущее время теста (не момент импорта модуля)."""
+    return timezone.now()
 
 
 class FlakyMailer:
@@ -60,7 +64,7 @@ def _enqueue(kind: str = "confirm_email") -> OutboxLetter:
         subject="Тема",
         body_text="Текст",
         body_html="<p>Текст</p>",
-        now=NOW,
+        now=_now(),
     )
 
 
@@ -106,14 +110,14 @@ def test_newsletter_token_reaches_mime_bytes_raw(settings: Any) -> None:
     row = _enqueue(kind=OutboxLetter.Kind.NEWSLETTER)
     token = make_unsubscribe_token(user_id=7)
     row.unsubscribe_token = token
-    row.save(update_fields=["unsubscribe_token"])
+    row.save(update_fields=("unsubscribe_token",))
 
     mailer = DjangoMailer(from_email="Foodgram <noreply@food.example.com>")
     mailer.send(to_letter(row))
 
     assert len(mail.outbox) == 1
     payload = mail.outbox[0].message().as_bytes()
-    lines = payload.splitlines()
+    lines: list[bytes] = payload.splitlines()
     url = f"{settings.BASE_URL}/unsubscribe?token={token}"
     assert f"List-Unsubscribe: <{url}>".encode("ascii") in lines
     assert b"List-Unsubscribe-Post: List-Unsubscribe=One-Click" in lines
@@ -122,11 +126,12 @@ def test_newsletter_token_reaches_mime_bytes_raw(settings: Any) -> None:
 def test_due_batch_skips_future_letters() -> None:
     """Воркер берёт только письма с наступившим сроком попытки."""
     letter = _enqueue()
-    letter.next_attempt_at = NOW + dt.timedelta(hours=1)
-    letter.save(update_fields=["next_attempt_at"])
-    assert outbox.due_batch(now=NOW, limit=10) == []
+    now = _now()
+    letter.next_attempt_at = now + dt.timedelta(hours=1)
+    letter.save(update_fields=("next_attempt_at",))
+    assert not outbox.due_batch(now=now, limit=10)
     # Срок наступил - письмо выбрано
-    assert outbox.due_batch(now=NOW + dt.timedelta(hours=2), limit=10) == [
+    assert outbox.due_batch(now=now + dt.timedelta(hours=2), limit=10) == [
         letter,
     ]
 
@@ -135,7 +140,7 @@ def test_process_outbox_once_sends_and_marks_sent() -> None:
     """Успешный проход: sent-статистика и статус SENT у строки."""
     letter = _enqueue()
     mailer = MemoryMailer()
-    stats = process_outbox_once(mailer=mailer, now=NOW)
+    stats = process_outbox_once(mailer=mailer, now=_now())
     assert stats == OutboxRunStats(sent=1, failed=0)
     letter.refresh_from_db()
     assert letter.status == OutboxLetter.Status.SENT
@@ -147,9 +152,10 @@ def test_process_outbox_once_sends_and_marks_sent() -> None:
 def test_process_outbox_once_records_failure_with_backoff() -> None:
     """Неудача: attempts+1, бэкофф; после паузы - отправлено."""
     letter = _enqueue()
+    now = _now()
     stats = process_outbox_once(
         mailer=FlakyMailer(failures=1),
-        now=NOW,
+        now=now,
         batch_size=10,
     )
     assert stats == OutboxRunStats(sent=0, failed=1)
@@ -158,18 +164,18 @@ def test_process_outbox_once_records_failure_with_backoff() -> None:
     assert letter.attempts == 1
     assert letter.status == OutboxLetter.Status.PENDING
     assert letter.last_error == "smtp down"
-    assert letter.next_attempt_at == NOW + dt.timedelta(minutes=1)
+    assert letter.next_attempt_at == now + dt.timedelta(minutes=1)
     # Раньше срока воркер письмо снова не берёт
     again = process_outbox_once(
         mailer=FlakyMailer(failures=0),
-        now=NOW + dt.timedelta(seconds=30),
+        now=now + dt.timedelta(seconds=30),
         batch_size=10,
     )
     assert again == OutboxRunStats(sent=0, failed=0)
     # После бэкоффа - отправлено второй попыткой
     final = process_outbox_once(
         mailer=FlakyMailer(failures=0),
-        now=NOW + dt.timedelta(minutes=2),
+        now=now + dt.timedelta(minutes=2),
         batch_size=10,
     )
     assert final == OutboxRunStats(sent=1, failed=0)
@@ -179,7 +185,7 @@ def test_process_outbox_once_fails_after_max_attempts() -> None:
     """После MAIL_OUTBOX_MAX_ATTEMPTS письмо закрывается failed."""
     letter = _enqueue()
     stats = OutboxRunStats(sent=0, failed=0)
-    moment = NOW
+    moment = _now()
     for _ in range(MAX_ATTEMPTS):
         stats = process_outbox_once(
             mailer=FlakyMailer(failures=10**6),
@@ -201,7 +207,7 @@ def test_worker_never_raises_on_mailer_errors() -> None:
     _enqueue()
     stats = process_outbox_once(
         mailer=FlakyMailer(failures=10**6),
-        now=NOW,
+        now=_now(),
         batch_size=10,
     )
     assert stats.failed == 1
@@ -213,7 +219,7 @@ def test_batch_size_limits_one_pass() -> None:
         _enqueue()
     stats = process_outbox_once(
         mailer=MemoryMailer(),
-        now=NOW,
+        now=_now(),
         batch_size=2,
     )
     assert stats == OutboxRunStats(sent=2, failed=0)
@@ -227,9 +233,10 @@ def test_batch_size_limits_one_pass() -> None:
 
 def test_sent_letter_not_picked_again() -> None:
     """Отправленное письмо больше не выбирается (status=sent)."""
+    now = _now()
     letter = _enqueue()
-    outbox.mark_sent(letter, now=NOW)
-    assert outbox.due_batch(now=NOW, limit=10) == []
+    outbox.mark_sent(letter, now=now)
+    assert not outbox.due_batch(now=now, limit=10)
 
 
 def test_last_error_masks_email_and_is_clipped() -> None:
@@ -243,7 +250,7 @@ def test_last_error_masks_email_and_is_clipped() -> None:
     )
     stats = process_outbox_once(
         mailer=FlakyMailer(failures=1, message=noisy),
-        now=NOW,
+        now=_now(),
         batch_size=10,
     )
     assert stats.failed == 1

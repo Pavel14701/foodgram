@@ -715,8 +715,8 @@ export interface components {
       loc?: (string | number)[];
     };
     /**
-     * @description Единая обёртка ошибки DMR для 400, 401, 403, 404 и 422. DRF-формата
-     *     «поле: массив строк» и non_field_errors нет.
+     * @description Единая обёртка ошибки для 400, 401, 403 и 404. Формата
+     *     «поле: массив строк» (non_field_errors) нет.
      * @example {
      *       "detail": [
      *         {
@@ -744,7 +744,7 @@ export interface components {
       detail: components["schemas"]["ErrorDetail"][];
     };
     /**
-     * @description DMR-пагинированный список ингредиентов.
+     * @description Пагинированный список ингредиентов.
      * @example {
      *       "count": 12,
      *       "num_pages": 2,
@@ -811,7 +811,7 @@ export interface components {
       };
     };
     /**
-     * @description DMR-пагинированный список рецептов.
+     * @description Пагинированный список рецептов.
      * @example {
      *       "count": 21,
      *       "num_pages": 4,
@@ -995,7 +995,7 @@ export interface components {
       };
     };
     /**
-     * @description DMR-пагинированный список пользователей.
+     * @description Пагинированный список пользователей.
      * @example {
      *       "count": 12,
      *       "num_pages": 2,
@@ -1080,7 +1080,7 @@ export interface components {
       };
     };
     /**
-     * @description DMR-пагинированный список подписок с рецептами авторов.
+     * @description Пагинированный список подписок с рецептами авторов.
      * @example {
      *       "count": 5,
      *       "num_pages": 1,

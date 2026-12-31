@@ -2,7 +2,7 @@
 
 import msgspec
 
-from api.generated.controllers import ListRecipesQuery
+from api.generated.contracts import ListRecipesQuery
 
 
 def test_query_mutable_default_is_per_instance() -> None:

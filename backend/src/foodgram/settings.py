@@ -4,9 +4,7 @@ import os
 from pathlib import Path
 
 import django_stubs_ext
-from dmr.openapi.config import OpenAPIConfig
 
-from api.version import SPEC_VERSION
 from foodgram.infra.logging import configure_logging
 
 django_stubs_ext.monkeypatch()
@@ -52,7 +50,8 @@ def _default_broker_url(redis_url: str) -> str:
     head, _, db = redis_url.rpartition("/")
     if db.isdigit():
         return f"{head}/1"
-    return f"{redis_url.rstrip('/')}/1"
+    bare = redis_url.rstrip("/")
+    return f"{bare}/1"
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -85,6 +84,8 @@ def validate_secret_key(*, debug: bool, secret: str) -> None:
     """
     if debug or secret not in _INSECURE_SECRET_KEYS:
         return
+    # Импорт на месте: ImproperlyConfigured нужен только на пути ошибки,
+    # импорт настроек остаётся лёгким для тестов и кодогенератора.
     from django.core.exceptions import ImproperlyConfigured
 
     raise ImproperlyConfigured(
@@ -121,7 +122,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.admin",
-    "dmr",  # шаблоны redoc/swagger для /api/docs/
+    "rest_framework",  # DRF: сериализаторы и ViewSet транспорта контракта
     "api",
     "recipes",
     "cart",
@@ -135,20 +136,36 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     # Админка : session/auth - её вход (system-checks
     # admin.E408/admin.E410), messages - flash-сообщения (admin.E405),
-    # csrf - защита форм cookie-сессии. API не затронут: контроллеры DMR
+    # csrf - защита форм cookie-сессии. API не затронут: ViewSet'ы DRF
     # csrf_exempt по умолчанию, авторизация у него по заголовку Token.
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Токен авторизации: request.auth_token и request.user (пользователь
+    # токена) - до access-лога, чтобы в лог попадал авторизованный
+    # пользователь. Без заголовка остаётся сессионный пользователь Django.
+    "api.generated.middleware.CurrentTokenMiddleware",
     # access-лог и X-Request-ID: после auth (user доступен),
-    # до messages/токена - request-id накрывает остаток цепочки шагов
+    # до messages - request-id накрывает остаток цепочки шагов
     "api.request_log.RequestLoggingMiddleware",
     # per-IP ограничение публичных auth-операций (429 по контракту)
     "api.ip_throttle.IpThrottleMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
-    "api.generated.middleware.CurrentTokenMiddleware",
 ]
+
+# Транспорт контракта: JSON-only (браузерный рендер и согласование
+# содержимого не нужны), auth-классы назначаются по операциям в
+# generated-ViewSet'ах (см. api.views.ContractViewSet), ошибки - через
+# foodgram_error_handler в формате ErrorModel контракта.
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.AllowAny"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "EXCEPTION_HANDLER": "api.error_handler.foodgram_error_handler",
+    "VIEW_DESCRIPTION_FUNCTION": ("rest_framework.views.get_view_description"),
+}
 
 # Шаблоны нужны только админке (system-check admin.E403: обязателен
 # context processor request); API отдаёт JSON и шаблоны не рендерит.
@@ -353,16 +370,6 @@ PRESIGN_EXPIRES_IN = _env_int("PRESIGN_EXPIRES_IN", 300)
 
 
 BASE_URL = _env_str("BASE_URL", "http://localhost:5173").rstrip("/")
-
-DMR_SETTINGS = {
-    "validate_responses": DEBUG,
-    "global_error_handler": "api.error_handler.foodgram_error_handler",
-    "openapi_config": OpenAPIConfig(
-        title="Foodgram API (DMR)",
-        version=SPEC_VERSION,
-        openapi_version="3.1.0",
-    ),
-}
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

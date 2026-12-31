@@ -43,10 +43,12 @@ class RecordingShoppingListPDF(ShoppingListPDF):
     def _arg_text(args: tuple[Any, ...], kwargs: dict[str, Any]) -> str:
         """Текст вызова cell/multi_cell: kwarg text или 3-й аргумент."""
         if "text" in kwargs:
-            return str(kwargs["text"])
-        if len(args) > TEXT_ARG_INDEX:
-            return str(args[TEXT_ARG_INDEX])
-        return ""
+            text = kwargs["text"]
+        elif len(args) > TEXT_ARG_INDEX:
+            text = args[TEXT_ARG_INDEX]
+        else:
+            text = ""
+        return str(text)
 
     def cell(self, *args: Any, **kwargs: Any) -> Any:
         self._record(self._arg_text(args, kwargs))
@@ -222,7 +224,7 @@ def test_recipe_without_url_has_no_links() -> None:
     )
     pdf = _build_pages(document)
     assert pdf.page_no() == FIRST_RECIPES_PAGE
-    assert _annotation_uris(pdf) == []
+    assert not _annotation_uris(pdf)
     assert "Суп" in _page_text(pdf, FIRST_RECIPES_PAGE)
 
 

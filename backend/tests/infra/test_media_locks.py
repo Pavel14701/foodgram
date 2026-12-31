@@ -10,6 +10,10 @@ from media.infra.locks import LOCK_TIMEOUT_SECONDS, acquire
 
 pytestmark = pytest.mark.infra
 
+#: Адрес Garage дев-стенда и публичный хост для теста адаптера
+GARAGE_INTERNAL_ENDPOINT = "http://garage:3900"
+GARAGE_PUBLIC_HOST = "http://localhost:3902/foodgram"
+
 
 class _StubS3:
     """Минимальный дубль boto3-клиента: только get_object."""
@@ -50,12 +54,12 @@ def test_inmemory_get_object_missing_is_key_error() -> None:
 def test_garage_get_object_reads_body() -> None:
     """GarageS3Storage.get_object читает Body до конца и отдаёт bytes."""
     storage = GarageS3Storage(
-        internal_endpoint="http://garage:3900",
+        internal_endpoint=GARAGE_INTERNAL_ENDPOINT,
         bucket="foodgram",
         access_key="ak",
         secret_key="sk",
         region="garage",
-        public_host="http://localhost:3902/foodgram",
+        public_host=GARAGE_PUBLIC_HOST,
     )
     stub = _StubS3(b"original-bytes")
     storage._client = stub

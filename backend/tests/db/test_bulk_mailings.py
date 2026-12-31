@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from api.generated.actor import AuthActor
@@ -22,6 +23,7 @@ from foodgram.infra.di import resolve
 from foodgram.infra.ports import MassRecipient
 from foodgram.infra.storage import InMemoryStorage
 from foodgram.models import Subscription, User
+from mailings.domain import schedule as digest_schedule
 from mailings.domain import unsubscribe
 from mailings.models import DigestRun, Newsletter, OutboxLetter
 from mailings.services import bulk, digest, newsletter
@@ -30,8 +32,6 @@ from recipes.logic import RecipesService
 from recipes.models import Ingredient, Recipe, Tag
 
 pytestmark = pytest.mark.db
-
-NOW = timezone.now()
 
 #: Окно дайджеста "протухает" ровно через 7 дней - рецепт старше
 #: границы письма не попадает
@@ -45,7 +45,7 @@ BULK_RECIPIENT_USER_ID = 42
 
 def _confirmed_recipient(user: User) -> User:
     """Делает пользователя допустимым получателем рассылок."""
-    user.email_confirmed_at = NOW
+    user.email_confirmed_at = timezone.now()
     user.mailouts_enabled = True
     user.is_active = True
     user.save(update_fields=["email_confirmed_at", "mailouts_enabled"])
@@ -123,7 +123,7 @@ class TestNewRecipeNotifications:
         assert "Иван" in letter.subject
         assert "Борщ" in letter.subject
         assert "Здравствуйте, Анна!" in letter.body_text
-        assert f"{author.pk}" in letter.body_text  # ссылка на рецепт
+        assert str(author.pk) in letter.body_text  # ссылка на рецепт
         assert "unsubscribe?token=" in letter.body_text
         assert "unsubscribe?token=" in letter.body_html
         assert '<img src="' in letter.body_html  # обложка - только URL
@@ -198,8 +198,6 @@ class TestNewRecipeNotifications:
         storage: InMemoryStorage,
     ) -> None:
         """Откат транзакции создания удаляет и строки outbox (атомарно)."""
-        from django.db import transaction
-
         author = _confirmed_recipient(
             User.objects.create_user(
                 email="author3@example.com",
@@ -255,7 +253,7 @@ class TestUnsubscribeHeadersSurviveOutbox:
             user_id=BULK_RECIPIENT_USER_ID,
             email="bulk@example.com",
             first_name="Анна",
-            email_confirmed_at=NOW,
+            email_confirmed_at=timezone.now(),
             mailouts_enabled=True,
             is_active=True,
         )
@@ -316,8 +314,9 @@ class TestNewsletterDistribution:
             subject="Встреча сообщества",
             body_text="Привет!\n\nПриходите в субботу.",
         )
+        now = timezone.now()
 
-        enqueued = newsletter.distribute(item, now=NOW)
+        enqueued = newsletter.distribute(item, now=now)
 
         assert enqueued == 1
         letters = OutboxLetter.objects.all()
@@ -353,15 +352,16 @@ class TestNewsletterDistribution:
             subject="Тема",
             body_text="Тело",
         )
-        first = newsletter.distribute(item, now=NOW)
+        now = timezone.now()
+        first = newsletter.distribute(item, now=now)
         assert first == 1
 
-        second = newsletter.distribute(item, now=NOW + dt.timedelta(hours=1))
+        second = newsletter.distribute(item, now=now + dt.timedelta(hours=1))
 
         assert second == 0
         assert OutboxLetter.objects.count() == 1
         item.refresh_from_db()
-        assert item.sent_at == NOW
+        assert item.sent_at == now
         assert item.recipients_count == 1
 
 
@@ -380,6 +380,7 @@ class TestDigest:
 
     def test_digest_with_new_recipes(self) -> None:
         """Новые рецепты за окно -> письма, DigestRun, пункты письма."""
+        now = timezone.now()
         author = User.objects.create_user(
             email="dauthor@example.com",
             password="x-pass-1234",
@@ -394,7 +395,7 @@ class TestDigest:
             cooking_time=10,
         )
 
-        enqueued = digest.run_digest(now=NOW)
+        enqueued = digest.run_digest(now=now)
 
         assert enqueued == 1
         letters = OutboxLetter.objects.all()
@@ -410,6 +411,7 @@ class TestDigest:
 
     def test_digest_second_run_same_period_is_noop(self) -> None:
         """Идемпотентность периода: повторный запуск писем не ставит."""
+        now = timezone.now()
         author = User.objects.create_user(
             email="dauthor2@example.com",
             password="x-pass-1234",
@@ -423,9 +425,9 @@ class TestDigest:
             text="Т",
             cooking_time=10,
         )
-        assert digest.run_digest(now=NOW) == 1
+        assert digest.run_digest(now=now) == 1
 
-        again = digest.run_digest(now=NOW + dt.timedelta(minutes=5))
+        again = digest.run_digest(now=now + dt.timedelta(minutes=5))
 
         assert again == 0
         assert OutboxLetter.objects.count() == 1
@@ -433,7 +435,7 @@ class TestDigest:
 
     def test_digest_without_recipes_records_empty_period(self) -> None:
         """Нет новых рецептов - письма не шлются, период фиксируется."""
-        enqueued = digest.run_digest(now=NOW)
+        enqueued = digest.run_digest(now=timezone.now())
 
         assert enqueued == 0
         assert OutboxLetter.objects.count() == 0
@@ -442,6 +444,7 @@ class TestDigest:
 
     def test_digest_window_excludes_old_recipes(self) -> None:
         """Рецепты старше 7 дней в дайджест не попадают."""
+        now = timezone.now()
         author = User.objects.create_user(
             email="dauthor3@example.com",
             password="x-pass-1234",
@@ -456,14 +459,15 @@ class TestDigest:
             cooking_time=10,
         )
         Recipe.objects.filter(pk=stale.pk).update(
-            created_at=NOW - dt.timedelta(days=OLD_RECIPE_DAYS),
+            created_at=now - dt.timedelta(days=OLD_RECIPE_DAYS),
         )
 
-        assert digest.run_digest(now=NOW) == 0
+        assert digest.run_digest(now=now) == 0
         assert OutboxLetter.objects.count() == 0
 
     def test_digest_limits_recipes_and_counts_extra(self) -> None:
         """Максимум 12 пунктов в письме; остальные - "и ещё N"."""
+        now = timezone.now()
         author = User.objects.create_user(
             email="dauthor4@example.com",
             password="x-pass-1234",
@@ -479,12 +483,10 @@ class TestDigest:
                 cooking_time=10,
             )
 
-        assert digest.run_digest(now=NOW) == 1
+        assert digest.run_digest(now=now) == 1
 
         letter = OutboxLetter.objects.get()
         # Окно забирает 12 свежих (Рецепт 12 ... Рецепт 1): лимит письма
-        from mailings.domain import schedule as digest_schedule
-
         limit = digest_schedule.MAX_RECIPES
         shown = [
             seq
@@ -502,9 +504,10 @@ class TestDigest:
         settings: Any,
     ) -> None:
         """maybe_run_digest: None вне расписания; письмо - в час X."""
+        now = timezone.now()
         settings.DIGEST_ENABLED = True
-        settings.DIGEST_WEEKDAY = NOW.weekday()
-        settings.DIGEST_HOUR = NOW.hour
+        settings.DIGEST_WEEKDAY = now.weekday()
+        settings.DIGEST_HOUR = now.hour
         author = User.objects.create_user(
             email="dauthor5@example.com",
             password="x-pass-1234",
@@ -518,18 +521,19 @@ class TestDigest:
             text="Т",
             cooking_time=10,
         )
-        assert digest.maybe_run_digest(now=NOW) == 1
+        assert digest.maybe_run_digest(now=now) == 1
 
-        settings.DIGEST_HOUR = (NOW.hour + 1) % 24
-        settings.DIGEST_WEEKDAY = (NOW.weekday() + 1) % 7
-        assert digest.maybe_run_digest(now=NOW) is None
+        settings.DIGEST_HOUR = (now.hour + 1) % 24
+        settings.DIGEST_WEEKDAY = (now.weekday() + 1) % 7
+        assert digest.maybe_run_digest(now=now) is None
 
     def test_maybe_run_digest_disabled(
         self,
         settings: Any,
     ) -> None:
         """DIGEST_ENABLED=false - расписание не наступает никогда."""
+        now = timezone.now()
         settings.DIGEST_ENABLED = False
-        settings.DIGEST_WEEKDAY = NOW.weekday()
-        settings.DIGEST_HOUR = NOW.hour
-        assert digest.maybe_run_digest(now=NOW) is None
+        settings.DIGEST_WEEKDAY = now.weekday()
+        settings.DIGEST_HOUR = now.hour
+        assert digest.maybe_run_digest(now=now) is None

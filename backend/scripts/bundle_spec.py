@@ -51,8 +51,9 @@ securitySchemes (из root.yaml), parameters, responses, schemas.
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlsplit
@@ -104,7 +105,10 @@ PATHS_KEY = "paths"
 NESTED_SOURCE_DEPTH = 2
 DUMP_WIDTH = 100
 DIFF_SNIPPET_LIMIT = 120
-BUNDLE_LABEL = f"{BUNDLE_REL.as_posix()} (бандл)"
+BUNDLE_REL_POSIX = BUNDLE_REL.as_posix()
+BUNDLE_LABEL = f"{BUNDLE_REL_POSIX} (бандл)"
+
+logger = logging.getLogger(__name__)
 
 
 class BundleSpecError(Exception):
@@ -172,13 +176,20 @@ def _pointer_step(
             raise BundleSpecError(msg)
         return current[token]
     if isinstance(current, list):
-        if not token.isdecimal() or int(token) >= len(current):
+        if not token.isdecimal():
             msg = (
                 f"$ref {ref!r}: указатель '#'{pointer} не найден в {where}"
                 f" (нет индекса {token!r})"
             )
             raise BundleSpecError(msg)
-        return current[int(token)]
+        index = int(token)
+        if index >= len(current):
+            msg = (
+                f"$ref {ref!r}: указатель '#'{pointer} не найден в {where}"
+                f" (нет индекса {token!r})"
+            )
+            raise BundleSpecError(msg)
+        return current[index]
     msg = (
         f"$ref {ref!r}: указатель '#'{pointer} упирается в скаляр в"
         f" {where} (нет узла {token!r})"
@@ -261,9 +272,10 @@ class _Assembler:
         """Сливает исходники по структуре и перезаписывает ссылки."""
         root = self._loader.load(self._root_source, ROOT_SOURCE_NAME)
         if not isinstance(root, dict):
+            root_type = type(root).__name__
             msg = (
                 f"Корневой файл {self._root_source} должен быть"
-                " YAML-отображением"
+                f" YAML-отображением (получен {root_type})"
             )
             raise BundleSpecError(msg)
         if PATHS_KEY in root:
@@ -287,7 +299,7 @@ class _Assembler:
             bundle[COMPONENTS_KEY] = components
         return bundle
 
-    def _merge_components(self, root: dict[str, Any]) -> dict[str, Any]:
+    def _merge_components(self, root: Mapping[str, Any]) -> dict[str, Any]:
         """Собирает components: root + parameters + responses + schemas."""
         root_components = root.get(COMPONENTS_KEY, {})
         if not isinstance(root_components, dict):
@@ -401,7 +413,9 @@ class _Assembler:
         return (
             LOCAL_REF_PREFIX
             + POINTER_SEPARATOR
-            + POINTER_SEPARATOR.join(_escape_segment(s) for s in segments)
+            + POINTER_SEPARATOR.join(
+                _escape_segment(segment) for segment in segments
+            )
         )
 
 
@@ -429,6 +443,29 @@ def _local_pointer(ref: str) -> str:
     return ref[start:]
 
 
+def _visit_pointer(
+    bundle: dict[str, Any],
+    pointer: str,
+    stack: list[str],
+    done: set[str],
+) -> None:
+    """Обходит узел по указателю и проверяет вложенные ссылки."""
+    if pointer in done:
+        return
+    if pointer in stack:
+        chain = " -> ".join(
+            f"{LOCAL_REF_PREFIX}{item}" for item in [*stack, pointer]
+        )
+        msg = f"Циклическая ссылка в собранном бандле: {chain}"
+        raise BundleSpecError(msg)
+    stack.append(pointer)
+    node = _resolve_pointer(bundle, pointer, BUNDLE_LABEL, pointer)
+    for ref in _collect_refs(node):
+        _visit_pointer(bundle, _local_pointer(ref), stack, done)
+    stack.pop()
+    done.add(pointer)
+
+
 def _validate_bundle(bundle: dict[str, Any]) -> None:
     """Самопроверка бандла: ссылки разрешимы, циклов нет.
 
@@ -438,26 +475,8 @@ def _validate_bundle(bundle: dict[str, Any]) -> None:
     """
     stack: list[str] = []
     done: set[str] = set()
-
-    def visit(pointer: str) -> None:
-        """Обходит узел по указателю и проверяет вложенные ссылки."""
-        if pointer in done:
-            return
-        if pointer in stack:
-            chain = " -> ".join(
-                f"{LOCAL_REF_PREFIX}{item}" for item in [*stack, pointer]
-            )
-            msg = f"Циклическая ссылка в собранном бандле: {chain}"
-            raise BundleSpecError(msg)
-        stack.append(pointer)
-        node = _resolve_pointer(bundle, pointer, BUNDLE_LABEL, pointer)
-        for ref in _collect_refs(node):
-            visit(_local_pointer(ref))
-        stack.pop()
-        done.add(pointer)
-
     for ref in _collect_refs(bundle):
-        visit(_local_pointer(ref))
+        _visit_pointer(bundle, _local_pointer(ref), stack, done)
 
 
 def _represent_str(dumper: _BundleDumper, data: str) -> Any:
@@ -608,25 +627,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.check:
             return _run_check()
         lines = write_bundle(SOURCES_ROOT, BUNDLE_PATH)
-        print(f"Бандл записан: {BUNDLE_REL.as_posix()} ({lines} строк)")
-        return 0
     except BundleSpecError as exc:
-        print(f"Ошибка сборки бандла: {exc}", file=sys.stderr)
+        logger.error("Ошибка сборки бандла: %s", exc)
         return 1
+    logger.info("Бандл записан: %s (%s строк)", BUNDLE_REL_POSIX, lines)
+    return 0
 
 
 def _run_check() -> int:
     """Режим --check: сверка без записи; 0 - актуален, 1 - разошёлся."""
     summary = check_bundle(SOURCES_ROOT, BUNDLE_PATH)
     if summary is None:
-        print(
-            f"Бандл {BUNDLE_REL.as_posix()} актуален"
-            " (совпадает с модульными исходниками)"
+        logger.info(
+            "Бандл %s актуален (совпадает с модульными исходниками)",
+            BUNDLE_REL_POSIX,
         )
         return 0
-    print(summary, file=sys.stderr)
+    logger.error("%s", summary)
     return 1
 
 
 if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stdout,
+        format="%(message)s",
+    )
     sys.exit(main())

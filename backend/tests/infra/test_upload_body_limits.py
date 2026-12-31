@@ -65,11 +65,11 @@ def _infra_skip_mark() -> pytest.MarkDecorator:
 
 @pytest.mark.parametrize(
     "conf_path",
-    [
+    (
         STORAGE_PROXY_CONF,
         pytest.param(GATEWAY_PROD_CONF, marks=_infra_skip_mark()),
         pytest.param(NGINX_HOST_CONF, marks=_infra_skip_mark()),
-    ],
+    ),
 )
 def test_body_limit_covers_upload_contract(conf_path: Path) -> None:
     """client_max_body_size есть и не меньше максимума контракта."""

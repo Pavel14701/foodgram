@@ -1,0 +1,9 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from api.generated.viewsets.notes import (
+    NotesViewSet,
+)
+
+__all__ = [
+    "NotesViewSet",
+]

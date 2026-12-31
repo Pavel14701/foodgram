@@ -64,7 +64,7 @@ def test_inactive_user_cannot_login_or_access_profile(
 ) -> None:
     """Неактивный пользователь получает 401 на login и get_current_user."""
     user.is_active = False
-    user.save(update_fields=["is_active"])
+    user.save(update_fields=("is_active",))
 
     with pytest.raises(DomainError) as login_err:
         auth_users_service.login(

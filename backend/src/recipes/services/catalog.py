@@ -15,13 +15,13 @@ import msgspec
 from django.core.cache import cache
 from django.db import IntegrityError, models
 from django.db.models import QuerySet
-from dmr.pagination import Paginated
 from msgspec.json import decode as msgspec_decode
 from msgspec.json import encode as msgspec_encode
 
 from api import pagination
 from api.errors import AlreadyExists
 from api.generated.schemas import IngredientOut, TagOut
+from api.pagination import Paginated
 from recipes.models import Ingredient, Tag
 from recipes.presentation import dto
 from recipes.repositories.cache import (

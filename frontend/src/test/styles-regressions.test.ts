@@ -24,7 +24,6 @@ import {
  * (стили блоков статьи), чтобы статические проверки жили в одном месте.
  */
 
-const RECIPE_MODULE = "src/pages/recipe.module.scss";
 const CARD_MODULE = "src/components/card.module.scss";
 const SINGLE_CARD_MODULE = "src/pages/single-card/single-card.module.scss";
 const BLOCKS_MODULE = "src/components/recipe-blocks/recipe-blocks.module.scss";
@@ -32,17 +31,49 @@ const TEXT_EDITOR_MODULE =
   "src/components/recipe-text-editor/recipe-text-editor.module.scss";
 const EMAIL_STATUS_MODULE = "src/pages/email-status.module.scss";
 
+/**
+ * Стиль страницы редактора собран из частей: recipe.module.scss только
+ * подключает их через @use в исходном порядке правил. Проверки читают
+ * конкатенацию частей: тот же набор правил, что раньше в одном файле.
+ */
+const RECIPE_PARTIALS = [
+  "src/pages/recipe/_form.scss",
+  "src/pages/recipe/_ingredients.scss",
+  "src/pages/recipe/_blocks.scss",
+  "src/pages/recipe/_gallery-editor.scss",
+  "src/pages/recipe/_preview.scss",
+  "src/pages/recipe/_tags.scss",
+];
+
+function readRecipeModule(): string {
+  return RECIPE_PARTIALS.map((path) => readModule(path)).join("\n");
+}
+
 /** Полные строчные // -комментарии из TSX-исходника. */
 function stripLineComments(source: string): string {
   return source.replace(/^ *\/\/.*$/gm, "");
 }
 
+/**
+ * Исходники формы рецепта: сам компонент, разделы (теги, ингредиенты,
+ * блоки, предпросмотр) и общие константы, вынесенные из него. Проверки
+ * читают конкатенацию: разметка та же, что раньше в одном файле index.tsx.
+ */
+const FORM_SOURCES = [
+  "src/components/recipe-form/index.tsx",
+  "src/components/recipe-form/shared.ts",
+  "src/components/recipe-form/tags-section.tsx",
+  "src/components/recipe-form/ingredients-section.tsx",
+  "src/components/recipe-form/blocks-editor.tsx",
+  "src/components/recipe-form/block-body.tsx",
+  "src/components/recipe-form/preview-overlay.tsx",
+];
+
 function readFormSource(): string {
   return stripLineComments(
-    readFileSync(
-      resolve(process.cwd(), "src/components/recipe-form/index.tsx"),
-      "utf8",
-    ),
+    FORM_SOURCES.map((path) =>
+      readFileSync(resolve(process.cwd(), path), "utf8"),
+    ).join("\n"),
   );
 }
 
@@ -88,7 +119,7 @@ describe("Баг №11: пагинация: компактный ряд, кле�
 });
 
 describe("Баг №13: у рядов кнопок есть зазор, кнопки не склеены", () => {
-  const recipe = readModule(RECIPE_MODULE);
+  const recipe = readRecipeModule();
   const card = readModule(CARD_MODULE);
   const singleCard = readModule(SINGLE_CARD_MODULE);
 
@@ -155,7 +186,13 @@ describe("Баг №13: у рядов кнопок есть зазор, кноп
       ".buttonSubscribe",
     ]);
     const violations: string[] = [];
-    for (const modulePath of listScssModules(resolve(process.cwd(), "src"))) {
+    // Части recipe.module.scss не *.module.scss: обходим их вместе с
+    // модулями, чтобы эвристика по-прежнему видела ряды редактора рецепта.
+    const sources = [
+      ...listScssModules(resolve(process.cwd(), "src")),
+      ...RECIPE_PARTIALS,
+    ];
+    for (const modulePath of sources) {
       const moduleSource = readModule(modulePath);
       for (const rule of flattenRules(parseScss(moduleSource))) {
         const direct = directDeclarations(rule.body);
@@ -197,7 +234,7 @@ describe("Баг №13: у рядов кнопок есть зазор, кноп
 });
 
 describe("Баг №12: превью медиа в редакторе: миниатюра, не статья", () => {
-  const source = readModule(RECIPE_MODULE);
+  const source = readRecipeModule();
 
   it("превью фото: кап по высоте 240px, без капа ширины и драга", () => {
     const direct = directDeclarations(ruleBody(source, ".blockPreviewImage"));
@@ -231,7 +268,7 @@ describe("Баг №12: превью медиа в редакторе: мини�
 });
 
 describe("Переключатель разметки: центрированный segmented-control", () => {
-  const source = readModule(RECIPE_MODULE);
+  const source = readRecipeModule();
 
   it("flex + fit-content + авто-маргины; не inline-flex; не прячется", () => {
     const direct = directDeclarations(ruleBody(source, ".blockLayoutToggle"));
@@ -353,7 +390,7 @@ describe("Баг №14: галерея: центрированный ряд на
 });
 
 describe("Масштаб отступов: секции формы 40px, без магических хаков", () => {
-  const source = readModule(RECIPE_MODULE);
+  const source = readRecipeModule();
 
   it(".section: 40px (32px на <=820)", () => {
     expect(ruleBodies(source, ".section")).toHaveLength(1);
@@ -375,7 +412,7 @@ describe("Масштаб отступов: секции формы 40px, без 
 });
 
 describe("Deslop: без бейджа разметки; панель контролов блока: в потоке", () => {
-  const source = readModule(RECIPE_MODULE);
+  const source = readRecipeModule();
 
   it("класс .blockLayoutBadge вычищен", () => {
     expect(source).not.toContain(".blockLayoutBadge");
@@ -426,7 +463,7 @@ describe("Deslop: подсказка блочного редактора: одн
 
   it("старая формулировка («стрелками слева от блока») не вернулась", () => {
     expect(source).not.toContain("слева от блока");
-    expect(readModule(RECIPE_MODULE)).not.toContain("слева от блока");
+    expect(readRecipeModule()).not.toContain("слева от блока");
   });
 });
 
@@ -577,7 +614,7 @@ describe("Конвенция цвета: карусель галереи: чёр
 });
 
 describe("Конвенция цвета: активные опции переключателей редактора: чёрные", () => {
-  const source = readModule(RECIPE_MODULE);
+  const source = readRecipeModule();
 
   it("активная опция «Файл | Ссылка»: чёрная пилюля с белым текстом", () => {
     const direct = directDeclarations(
@@ -662,10 +699,7 @@ describe("Конвенция цвета: синий в редакторе: то�
   // Рецидив отслеживается по каждому правилу (селектор -> тело), нарушитель
   // падает с именем селектора.
   it("recipe.module.scss (страница редактора): синего нет нигде", () => {
-    const violations = findAccentViolations(
-      parseScss(readModule(RECIPE_MODULE)),
-      [],
-    );
+    const violations = findAccentViolations(parseScss(readRecipeModule()), []);
     expect(violations).toEqual([]);
   });
 
@@ -743,7 +777,7 @@ describe("Deslop: поиск тега: один label, счётчик, без д
 });
 
 describe("Предпросмотр формы = страница рецепта (SingleCardView)", () => {
-  const recipe = readModule(RECIPE_MODULE);
+  const recipe = readRecipeModule();
   const formSource = readFormSource();
   const cardPage = stripLineComments(
     readFileSync(

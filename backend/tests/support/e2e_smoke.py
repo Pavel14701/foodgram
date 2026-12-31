@@ -6,12 +6,17 @@ createRecipe -> download.
 
 import http.client
 import json
+import logging
+import os
+import sys
 import urllib.error
 import urllib.request
+from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any
 
-BASE = "http://localhost:8000"
+#: Адрес API: по умолчанию дев-стенд, переопределяется окружением.
+BASE = os.environ.get("E2E_BASE_URL", "http://localhost:8000")
 GARAGE_HOST = "localhost"
 GARAGE_PORT = 3900
 SAMPLE_IMAGE_BYTES = 64
@@ -19,11 +24,20 @@ RECIPE_COOKING_TIME = 30
 SAMPLE_INGREDIENT_ID = 1
 SAMPLE_INGREDIENT_AMOUNT = 100
 
+logger = logging.getLogger(__name__)
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        stream=sys.stdout,
+        format="%(message)s",
+    )
+
 
 def call(
     method: str,
     path: str,
-    payload: dict[str, Any] | None = None,
+    payload: Mapping[str, Any] | None = None,
     token: str | None = None,
 ) -> tuple[int, bytes]:
     """Выполняет HTTP-запрос к API и возвращает (status, body)."""
@@ -56,10 +70,10 @@ status, body = call(
     },
 )
 if status == HTTPStatus.BAD_REQUEST and b"already exists" in body:
-    print("1 register: пользователь уже есть — ок")
+    logger.info("1 register: пользователь уже есть — ок")
 else:
     assert status == HTTPStatus.CREATED, body
-    print("1 register:", status)
+    logger.info("1 register: %s", status)
 
 status, body = call(
     "POST",
@@ -71,7 +85,7 @@ status, body = call(
 )
 assert status == HTTPStatus.OK, body
 token = json.loads(body)["auth_token"]
-print("2 login:", status, "token ok")
+logger.info("2 login: %s token ok", status)
 
 status, body = call(
     "POST",
@@ -85,7 +99,8 @@ status, body = call(
 )
 assert status == HTTPStatus.OK, (status, body)
 presign = json.loads(body)
-print("3 presign:", status, presign["object_key"][:40])
+object_key = presign["object_key"]
+logger.info("3 presign: %s %s", status, object_key[:40])
 
 # PUT по presigned URL: подпись включает Host garage:3900,
 # поэтому соединяемся на localhost:3900 (проброшенный порт),
@@ -101,7 +116,7 @@ connection.request(
     },
 )
 with connection.getresponse() as put_response:
-    print("4 PUT to garage:", put_response.status)
+    logger.info("4 PUT to garage: %s", put_response.status)
     assert put_response.status == HTTPStatus.OK
 
 status, body = call(
@@ -109,7 +124,7 @@ status, body = call(
     "/api/v1/recipes/",
     {
         "name": "E2E рецепт",
-        "image_key": presign["object_key"],
+        "image_key": object_key,
         "tags": ["lunch", "dinner"],
         "cooking_time": RECIPE_COOKING_TIME,
         "ingredients": [
@@ -126,13 +141,13 @@ status, body = call(
 )
 assert status == HTTPStatus.CREATED, (status, body)
 recipe_id = json.loads(body)["id"]
-print("5 createRecipe:", status, "id =", recipe_id)
+logger.info("5 createRecipe: %s id = %s", status, recipe_id)
 
 status, body = call("GET", f"/api/v1/recipes/{recipe_id}/", token=token)
 assert status == HTTPStatus.OK
 recipe = json.loads(body)
 assert recipe["is_favorited"] is False
-print("6 getRecipe:", status, "image url ok")
+logger.info("6 getRecipe: %s image url ok", status)
 
 status, body = call(
     "POST",
@@ -141,7 +156,7 @@ status, body = call(
 )
 assert status == HTTPStatus.CREATED
 assert json.loads(body)["is_favorited"] is True
-print("7 favorite:", status)
+logger.info("7 favorite: %s", status)
 
 status, _ = call(
     "POST",
@@ -155,11 +170,13 @@ status, body = call(
     token=token,
 )
 assert status == HTTPStatus.OK
-assert len(body) > 0
-print("8 download:", status, len(body), "bytes")
+assert body
+body_length = len(body)
+logger.info("8 download: %s %s bytes", status, body_length)
 
 status, body = call("GET", "/api/v1/recipes/?tags=lunch")
 assert status == HTTPStatus.OK
-print("9 list by tag:", status, "count:", json.loads(body)["count"])
+list_count = json.loads(body)["count"]
+logger.info("9 list by tag: %s count: %s", status, list_count)
 
-print("E2E СМОУК ПОЛНОСТЬЮ ЗЕЛЁНЫЙ")
+logger.info("E2E СМОУК ПОЛНОСТЬЮ ЗЕЛЁНЫЙ")

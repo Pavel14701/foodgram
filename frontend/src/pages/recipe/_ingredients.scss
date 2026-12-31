@@ -1,0 +1,166 @@
+@use "../../styles/tokens" as t;
+
+.ingredientsAddedItemTitle {
+  max-width: 200px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
+}
+
+.ingredientsAddedItem {
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  padding: 5px 16px;
+  width: fit-content;
+  border: 1px solid t.$color-muted;
+  border-radius: t.$radius-pill;
+}
+
+.ingredientsAddedItemRemove {
+  cursor: pointer;
+  margin-left: 14px;
+}
+
+.error {
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 130%;
+  color: t.$color-error;
+  margin-top: 8px;
+  margin-left: 200px;
+  text-align: left;
+
+  @media screen and (max-width: t.$bp-form) {
+    margin-left: 0;
+  }
+
+  @media screen and (max-width: t.$bp-small) {
+    text-align: center;
+  }
+}
+
+.errorIngredient {
+  padding-left: 200px;
+  text-align: left;
+}
+
+// Кастомный ингредиент
+.customIngredient {
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.customIngredientOffer {
+  cursor: pointer;
+  display: inline-block;
+  font-size: 16px;
+  font-weight: 600;
+  color: t.$color-black;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.customIngredientRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.customIngredientUnitInput {
+  max-width: 160px;
+}
+
+.customIngredientCreate {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  color: t.$color-black;
+  margin-bottom: 20px;
+  white-space: nowrap;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.customIngredientCancel {
+  cursor: pointer;
+  font-size: 16px;
+  color: t.$color-text-secondary;
+  margin-bottom: 20px;
+  white-space: nowrap;
+
+  &:hover {
+    color: t.$color-black;
+  }
+}
+
+// Вариации ингредиентов ("или то, или то"): нейтральная рамка (токен
+// рамок проекта), без синего
+.ingredientsAddedItemGrouped {
+  border-color: t.$color-border;
+}
+
+.ingredientsAddedItemSelected {
+  border-color: t.$color-badge;
+  background-color: rgba(255, 132, 19, 0.08);
+}
+
+.ingredientsAddedItemVariants {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  color: t.$color-text-secondary;
+  border: 1px solid t.$color-border;
+  border-radius: t.$radius-pill;
+  padding: 1px 10px;
+  margin-left: 4px;
+  user-select: none;
+
+  &:hover {
+    color: t.$color-black;
+    background-color: rgba(0, 0, 0, 0.04);
+  }
+}
+
+.variationActions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.variationMerge {
+  cursor: pointer;
+  font-size: 16px;
+  font-weight: 600;
+  color: t.$color-black;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.variationCancel {
+  cursor: pointer;
+  font-size: 16px;
+  color: t.$color-text-secondary;
+
+  &:hover {
+    color: t.$color-black;
+  }
+}
+
+.variationLabel {
+  font-size: 15px;
+  line-height: 130%;
+  color: t.$color-text-secondary;
+  margin: 0 0 8px;
+  text-align: left;
+}

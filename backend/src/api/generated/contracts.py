@@ -1,9 +1,17 @@
 """Автогенерируется codegen.py — не править руками."""
 
-from typing import Annotated, Any, Final, Literal, Protocol, TypeVar, final
+from typing import (
+    Annotated,
+    Any,
+    ClassVar,
+    Final,
+    Literal,
+    Protocol,
+    TypeVar,
+    final,
+)
 
 import msgspec
-from dmr.pagination import Paginated
 
 from api.generated.actor import (
     AnonActor,
@@ -23,27 +31,56 @@ from api.generated.schemas import (
     UserPublicOut,
     UserWithRecipesPublicOut,
 )
+from api.pagination import Paginated
 
 _CREATERECIPE_TAGS_ITEM_MIN_LENGTH_1: Final = 1
+_DEFAULT_LISTRECIPESQUERY_IS_FAVORITED: Final = 0
+_DEFAULT_LISTRECIPESQUERY_IS_IN_SHOPPING_CART: Final = 0
+_DEFAULT_LISTRECIPESQUERY_LIMIT: Final = 6
+_DEFAULT_LISTRECIPESQUERY_PAGE: Final = 1
 _DEFAULT_LISTRECIPES_IS_FAVORITED: Final = 0
 _DEFAULT_LISTRECIPES_IS_IN_SHOPPING_CART: Final = 0
 _DEFAULT_LISTRECIPES_LIMIT: Final = 6
 _DEFAULT_LISTRECIPES_PAGE: Final = 1
+_DEFAULT_LISTSUBSCRIPTIONSQUERY_LIMIT: Final = 6
+_DEFAULT_LISTSUBSCRIPTIONSQUERY_PAGE: Final = 1
+_DEFAULT_LISTSUBSCRIPTIONSQUERY_RECIPES_LIMIT: Final = 3
 _DEFAULT_LISTSUBSCRIPTIONS_LIMIT: Final = 6
 _DEFAULT_LISTSUBSCRIPTIONS_PAGE: Final = 1
 _DEFAULT_LISTSUBSCRIPTIONS_RECIPES_LIMIT: Final = 3
+_DEFAULT_LISTUSERSQUERY_LIMIT: Final = 6
+_DEFAULT_LISTUSERSQUERY_PAGE: Final = 1
 _DEFAULT_LISTUSERS_LIMIT: Final = 6
 _DEFAULT_LISTUSERS_PAGE: Final = 1
+_DEFAULT_SEARCHINGREDIENTSQUERY_LIMIT: Final = 6
+_DEFAULT_SEARCHINGREDIENTSQUERY_PAGE: Final = 1
 _DEFAULT_SEARCHINGREDIENTS_LIMIT: Final = 6
 _DEFAULT_SEARCHINGREDIENTS_PAGE: Final = 1
+_DEFAULT_SUBSCRIBEQUERY_RECIPES_LIMIT: Final = 3
 _DEFAULT_SUBSCRIBE_RECIPES_LIMIT: Final = 3
+_LISTRECIPESQUERY_LIMIT_GE_1: Final = 1
+_LISTRECIPESQUERY_LIMIT_LE_100: Final = 100
+_LISTRECIPESQUERY_PAGE_GE_1: Final = 1
+_LISTSUBSCRIPTIONSQUERY_LIMIT_GE_1: Final = 1
+_LISTSUBSCRIPTIONSQUERY_LIMIT_LE_100: Final = 100
+_LISTSUBSCRIPTIONSQUERY_PAGE_GE_1: Final = 1
+_LISTSUBSCRIPTIONSQUERY_RECIPES_LIMIT_GE_0: Final = 0
+_LISTSUBSCRIPTIONSQUERY_RECIPES_LIMIT_LE_50: Final = 50
+_LISTUSERSQUERY_LIMIT_GE_1: Final = 1
+_LISTUSERSQUERY_LIMIT_LE_100: Final = 100
+_LISTUSERSQUERY_PAGE_GE_1: Final = 1
+_SEARCHINGREDIENTSQUERY_LIMIT_GE_1: Final = 1
+_SEARCHINGREDIENTSQUERY_LIMIT_LE_100: Final = 100
+_SEARCHINGREDIENTSQUERY_PAGE_GE_1: Final = 1
+_SUBSCRIBEQUERY_RECIPES_LIMIT_GE_0: Final = 0
+_SUBSCRIBEQUERY_RECIPES_LIMIT_LE_50: Final = 50
 _UPDATERECIPE_TAGS_ITEM_MIN_LENGTH_1: Final = 1
 
 
 class MissingType:
     """Сентинел отсутствующего поля (отличается от None).
 
-    Не сериализуется msgspec.encode — не логируется как JSON.
+    Не сериализуется msgspec.encode, поэтому не логируется как JSON.
     """
 
     __slots__ = ()
@@ -59,7 +96,7 @@ ServiceT = TypeVar("ServiceT")
 
 
 def to_missing(value: T | msgspec.UnsetType) -> T | MissingType:
-    """msgspec.UnsetType → MISSING, всё остальное — как есть."""
+    """msgspec.UnsetType превращает в MISSING, остальное проходит как есть."""
     return MISSING if isinstance(value, msgspec.UnsetType) else value
 
 
@@ -81,10 +118,6 @@ class ControllerRuntime(Protocol):
         """Собирает AnonActor для публичной операции."""
         ...
 
-    def raw_renderer(self, media_type: str) -> Any:
-        """Класс-рендерер не-JSON ответа для media_type."""
-        ...
-
     def find_user_by_token(
         self,
         raw_header: str,
@@ -93,7 +126,102 @@ class ControllerRuntime(Protocol):
         ...
 
     TokenAuth: type[Any]
-    AuthToken: type[Any]
+
+
+@final
+class ListRecipesQuery(
+    msgspec.Struct, frozen=True, forbid_unknown_fields=True
+):
+    """Query-параметры ListRecipesQuery из контракта."""
+
+    __dmr_force_list__: ClassVar[frozenset[str]] = frozenset({"tags"})
+    page: Annotated[int, msgspec.Meta(ge=_LISTRECIPESQUERY_PAGE_GE_1)] = (
+        _DEFAULT_LISTRECIPESQUERY_PAGE
+    )
+    limit: Annotated[
+        int,
+        msgspec.Meta(
+            ge=_LISTRECIPESQUERY_LIMIT_GE_1, le=_LISTRECIPESQUERY_LIMIT_LE_100
+        ),
+    ] = _DEFAULT_LISTRECIPESQUERY_LIMIT
+    is_favorited: Literal[0, 1] = _DEFAULT_LISTRECIPESQUERY_IS_FAVORITED
+    is_in_shopping_cart: Literal[0, 1] = (
+        _DEFAULT_LISTRECIPESQUERY_IS_IN_SHOPPING_CART
+    )
+    author: int | msgspec.UnsetType = msgspec.UNSET
+    tags: list[str] = []
+
+
+@final
+class ListSubscriptionsQuery(
+    msgspec.Struct, frozen=True, forbid_unknown_fields=True
+):
+    """Query-параметры ListSubscriptionsQuery из контракта."""
+
+    page: Annotated[
+        int, msgspec.Meta(ge=_LISTSUBSCRIPTIONSQUERY_PAGE_GE_1)
+    ] = _DEFAULT_LISTSUBSCRIPTIONSQUERY_PAGE
+    limit: Annotated[
+        int,
+        msgspec.Meta(
+            ge=_LISTSUBSCRIPTIONSQUERY_LIMIT_GE_1,
+            le=_LISTSUBSCRIPTIONSQUERY_LIMIT_LE_100,
+        ),
+    ] = _DEFAULT_LISTSUBSCRIPTIONSQUERY_LIMIT
+    recipes_limit: Annotated[
+        int,
+        msgspec.Meta(
+            ge=_LISTSUBSCRIPTIONSQUERY_RECIPES_LIMIT_GE_0,
+            le=_LISTSUBSCRIPTIONSQUERY_RECIPES_LIMIT_LE_50,
+        ),
+    ] = _DEFAULT_LISTSUBSCRIPTIONSQUERY_RECIPES_LIMIT
+
+
+@final
+class ListUsersQuery(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Query-параметры ListUsersQuery из контракта."""
+
+    page: Annotated[int, msgspec.Meta(ge=_LISTUSERSQUERY_PAGE_GE_1)] = (
+        _DEFAULT_LISTUSERSQUERY_PAGE
+    )
+    limit: Annotated[
+        int,
+        msgspec.Meta(
+            ge=_LISTUSERSQUERY_LIMIT_GE_1, le=_LISTUSERSQUERY_LIMIT_LE_100
+        ),
+    ] = _DEFAULT_LISTUSERSQUERY_LIMIT
+
+
+@final
+class SearchIngredientsQuery(
+    msgspec.Struct, frozen=True, forbid_unknown_fields=True
+):
+    """Query-параметры SearchIngredientsQuery из контракта."""
+
+    page: Annotated[
+        int, msgspec.Meta(ge=_SEARCHINGREDIENTSQUERY_PAGE_GE_1)
+    ] = _DEFAULT_SEARCHINGREDIENTSQUERY_PAGE
+    limit: Annotated[
+        int,
+        msgspec.Meta(
+            ge=_SEARCHINGREDIENTSQUERY_LIMIT_GE_1,
+            le=_SEARCHINGREDIENTSQUERY_LIMIT_LE_100,
+        ),
+    ] = _DEFAULT_SEARCHINGREDIENTSQUERY_LIMIT
+    name: str | msgspec.UnsetType = msgspec.UNSET
+
+
+@final
+class SubscribeQuery(msgspec.Struct, frozen=True, forbid_unknown_fields=True):
+    """Query-параметры SubscribeQuery из контракта."""
+
+    recipes_limit: Annotated[
+        int,
+        msgspec.Meta(
+            ge=_SUBSCRIBEQUERY_RECIPES_LIMIT_GE_0,
+            le=_SUBSCRIBEQUERY_RECIPES_LIMIT_LE_50,
+        ),
+    ] = _DEFAULT_SUBSCRIBEQUERY_RECIPES_LIMIT
 
 
 @final

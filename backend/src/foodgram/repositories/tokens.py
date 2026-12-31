@@ -2,22 +2,24 @@
 
 Data-часть прежнего foodgram/tokens.py (хэширование и генерация
 ключей - в foodgram.domain.tokens). Операции вынесены из модели
-AuthToken: модель остаётся "тонкой" - поля и методы протокола dmr
-TokenLikeSync (issue/find_raw/revoke/...), которые делегируют сюда,
-потому что сигнатуры протокола прибиты сгенерированным auth-слоем
-(api.token_auth зовёт find_raw/is_active). Модель передаётся
-параметром: foodgram.models импортирует этот модуль на уровне модуля,
-обратный импорт модели дал бы цикл.
+AuthToken: модель остаётся "тонкой" - поля и методы issue/find_raw/
+revoke, которые делегируют сюда. Модель передаётся параметром:
+foodgram.models импортирует этот модуль на уровне модуля, обратный
+импорт модели дал бы цикл.
 """
 
 import datetime as dt
 from typing import TYPE_CHECKING, cast
 
 from django.utils import timezone
-from dmr.internal.types import EMPTY
-from dmr.security.token.constants import TOKEN_DEFAULT_EXPIRY
 
-from foodgram.domain.tokens import generate_raw_key, hash_token
+from foodgram.domain.tokens import (
+    TOKEN_DEFAULT_EXPIRY,
+    UNSET,
+    UnsetType,
+    generate_raw_key,
+    hash_token,
+)
 
 if TYPE_CHECKING:
     from django.contrib.auth.models import AbstractUser
@@ -33,7 +35,7 @@ def issue_token(
     *,
     user: AbstractUser,
     name: str,
-    expires_at: dt.datetime | None | object = EMPTY,
+    expires_at: dt.datetime | None | object = UNSET,
     token_size: int | None = None,
     token_secret: str | None = None,
     token_salt: str | None = None,
@@ -42,25 +44,25 @@ def issue_token(
     """Создаёт токен: сырой ключ отдаётся клиенту один раз.
 
     Срок жизни - политика вызывающего кода (доменная логика): явный
-    expires_at сохраняется как есть, EMPTY - дефолт протокола dmr
-    (TOKEN_DEFAULT_EXPIRY). name/token_size/secret/salt/algorithm -
-    часть сигнатуры протокола TokenLikeSync; foodgram их намеренно
-    игнорирует: имя токена не хранится (нет поля), хэш ключа -
-    бессолевой SHA-256 (см. foodgram.domain.tokens.hash_token).
+    expires_at сохраняется как есть, UNSET - дефолтный срок
+    TOKEN_DEFAULT_EXPIRY. name/token_size/secret/salt/algorithm -
+    наследие прежней сигнатуры; foodgram их намеренно игнорирует:
+    имя токена не хранится (нет поля), хэш ключа - бессолевой
+    SHA-256 (см. foodgram.domain.tokens.hash_token).
     """
-    # Протокол типизирует сентинел как object - сужаем на его границе
-    expiry = cast("dt.datetime | EMPTY | None", expires_at)
+    # Сентинел типизируется как object - сужаем на его границе
+    expiry = cast("dt.datetime | UnsetType | None", expires_at)
     if expiry is None:
         raise ValueError(MSG_NO_PERPETUAL_TOKENS)
+    if isinstance(expiry, UnsetType):
+        expires_value: dt.datetime = timezone.now() + TOKEN_DEFAULT_EXPIRY
+    else:
+        expires_value = expiry
     raw = generate_raw_key()
     token = model(
         key=hash_token(raw),
         user_id=user.pk,
-        expires_at=(
-            timezone.now() + TOKEN_DEFAULT_EXPIRY
-            if expiry is EMPTY
-            else expiry
-        ),
+        expires_at=expires_value,
     )
     token.save()
     return token, raw

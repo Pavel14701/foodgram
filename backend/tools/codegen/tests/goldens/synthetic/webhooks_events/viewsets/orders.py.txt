@@ -1,0 +1,44 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from http import HTTPStatus
+from typing import ClassVar, final
+
+from rest_framework.authentication import (
+    BaseAuthentication,
+)
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from api.generated.contracts import (
+    CreateOrderCommand,
+    OrdersServicePort,
+)
+from api.generated.runtime import RUNTIME
+from api.generated.serializers.users import (
+    OrderInSerializer,
+    OrderOutSerializer,
+)
+from api.views import ContractViewSet
+
+
+@final
+class OrdersViewSet(ContractViewSet):
+    """Операции тега "Orders" (пути /api/v1/**)."""
+
+    _auth_by_action: ClassVar[dict[str, tuple[BaseAuthentication, ...]]] = {
+        "create": (),
+    }
+
+    def create(
+        self, request: Request, *args: object, **kwargs: object
+    ) -> Response:
+        """POST /api/orders/: Создание заказа."""
+        serializer = OrderInSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        payload = serializer.to_struct()
+        result = RUNTIME.resolve(OrdersServicePort).create_order(
+            command=CreateOrderCommand(title=payload.title),
+        )
+        return Response(
+            OrderOutSerializer(result).data, status=HTTPStatus.CREATED
+        )

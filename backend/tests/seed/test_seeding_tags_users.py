@@ -26,7 +26,7 @@ def test_upsert_tags_creates_defaults_once() -> None:
     created = upsert_tags()
     assert len(created) == len(DEFAULT_TAGS)
     assert Tag.objects.count() == len(DEFAULT_TAGS)
-    assert upsert_tags() == []
+    assert not upsert_tags()
 
 
 def test_upsert_tags_skips_existing_slug() -> None:
@@ -86,7 +86,7 @@ def test_upsert_users_disables_mailouts_on_rerun() -> None:
     # Имитируем "старую" запись: рассылки включены и email подтверждён
     user.mailouts_enabled = True
     user.email_confirmed_at = timezone.now()
-    user.save(update_fields=["mailouts_enabled", "email_confirmed_at"])
+    user.save(update_fields=("mailouts_enabled", "email_confirmed_at"))
 
     assert upsert_users(payload) == []
     user.refresh_from_db()

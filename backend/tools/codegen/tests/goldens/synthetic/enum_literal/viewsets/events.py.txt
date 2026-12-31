@@ -1,0 +1,51 @@
+"""Автогенерируется codegen.py — не править руками."""
+
+from http import HTTPStatus
+from typing import ClassVar, final
+
+from rest_framework.authentication import (
+    BaseAuthentication,
+)
+from rest_framework.request import Request
+from rest_framework.response import Response
+
+from api.generated.contracts import (
+    EventsServicePort,
+    ListEventsCommand,
+    to_missing,
+)
+from api.generated.runtime import RUNTIME
+from api.generated.serializers.queries import (
+    ListEventsQuerySerializer,
+)
+from api.generated.serializers.users import (
+    EventOutSerializer,
+)
+from api.serialization import query_data
+from api.views import ContractViewSet
+
+
+@final
+class EventsViewSet(ContractViewSet):
+    """Операции тега "Events" (пути /api/v1/**)."""
+
+    _auth_by_action: ClassVar[dict[str, tuple[BaseAuthentication, ...]]] = {
+        "list": (),
+    }
+
+    def list(
+        self, request: Request, *args: object, **kwargs: object
+    ) -> Response:
+        """GET /api/events/: Список событий с enum-фильтрами."""
+        query = ListEventsQuerySerializer(
+            data=query_data(request.query_params)
+        )
+        query.is_valid(raise_exception=True)
+        filters = query.to_struct()
+        result = RUNTIME.resolve(EventsServicePort).list_events(
+            command=ListEventsCommand(
+                severity=to_missing(filters.severity),
+                order=to_missing(filters.order),
+            ),
+        )
+        return Response(EventOutSerializer(result).data, status=HTTPStatus.OK)
