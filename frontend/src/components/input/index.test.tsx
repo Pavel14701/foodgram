@@ -56,4 +56,38 @@ describe("Input", () => {
     );
     expect(screen.getByText("Название рецепта")).toBeInTheDocument();
   });
+
+  it("без видимой метки доступное имя берётся из placeholder", () => {
+    render(
+      <Input name="email" placeholder="Email" onChange={() => undefined} />,
+    );
+    expect(screen.getByRole("textbox", { name: "Email" })).toBeInTheDocument();
+  });
+
+  it("с видимой меткой placeholder не становится доступным именем", () => {
+    render(
+      <Input
+        name="email"
+        label="Почта"
+        placeholder="Email"
+        onChange={() => undefined}
+      />,
+    );
+    expect(screen.getByRole("textbox", { name: "Почта" })).toBeInTheDocument();
+    expect(screen.queryByRole("textbox", { name: "Email" })).toBeNull();
+  });
+
+  it("явный aria-label сильнее подписи из placeholder", () => {
+    render(
+      <Input
+        aria-label="Количество ингредиента"
+        type="number"
+        placeholder="0"
+        onChange={() => undefined}
+      />,
+    );
+    expect(
+      screen.getByRole("spinbutton", { name: "Количество ингредиента" }),
+    ).toBeInTheDocument();
+  });
 });

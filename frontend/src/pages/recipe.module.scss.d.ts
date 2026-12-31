@@ -62,7 +62,6 @@ export type Styles = {
   ingredientsAddedItemVariants: string;
   ingredientsAmountInput: string;
   ingredientsAmountInputContainer: string;
-  ingredientsAmountInputContainerMob: string;
   ingredientsAmountValue: string;
   ingredientsInput: string;
   ingredientsInputs: string;

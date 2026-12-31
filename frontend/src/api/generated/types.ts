@@ -2531,19 +2531,6 @@ export interface components {
         "application/json": components["schemas"]["ErrorModel"];
       };
     };
-    /**
-     * @description Ответ контроллера не совпал с ResponseSpec (ErrorModel). Возникает
-     *     только на dev/test; в проде validate_responses=False и 422 не
-     *     возвращается.
-     */
-    UnprocessableEntity: {
-      headers: {
-        [name: string]: unknown;
-      };
-      content: {
-        "application/json": components["schemas"]["ErrorModel"];
-      };
-    };
     /** @description Слишком много попыток (rate limit), повторите позже */
     TooManyRequests: {
       headers: {
@@ -2618,7 +2605,6 @@ export interface operations {
       };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
-      422: components["responses"]["UnprocessableEntity"];
       429: components["responses"]["TooManyRequests"];
     };
   };
@@ -2661,7 +2647,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description DMR-пагинированный список пользователей */
+      /** @description Пагинированный список пользователей */
       200: {
         headers: {
           [name: string]: unknown;
@@ -2700,7 +2686,6 @@ export interface operations {
       };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   registerUser: {
@@ -2749,7 +2734,6 @@ export interface operations {
         };
       };
       400: components["responses"]["BadRequest"];
-      422: components["responses"]["UnprocessableEntity"];
       429: components["responses"]["TooManyRequests"];
     };
   };
@@ -2785,7 +2769,6 @@ export interface operations {
         };
       };
       401: components["responses"]["Unauthorized"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   updateMe: {
@@ -2818,7 +2801,6 @@ export interface operations {
       };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   changePassword: {
@@ -2896,7 +2878,6 @@ export interface operations {
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   deleteAvatar: {
@@ -3073,7 +3054,6 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   listSubscriptions: {
@@ -3101,7 +3081,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description DMR-пагинированный список подписок */
+      /** @description Пагинированный список подписок */
       200: {
         headers: {
           [name: string]: unknown;
@@ -3153,7 +3133,6 @@ export interface operations {
       };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   subscribe: {
@@ -3220,7 +3199,6 @@ export interface operations {
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   unsubscribe: {
@@ -3312,7 +3290,6 @@ export interface operations {
       };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   listRecipes: {
@@ -3358,7 +3335,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description DMR-пагинированный список рецептов */
+      /** @description Пагинированный список рецептов */
       200: {
         headers: {
           [name: string]: unknown;
@@ -3369,7 +3346,6 @@ export interface operations {
       };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   createRecipe: {
@@ -3498,7 +3474,6 @@ export interface operations {
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   downloadShoppingCart: {
@@ -3626,7 +3601,6 @@ export interface operations {
       };
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   deleteRecipe: {
@@ -3743,7 +3717,6 @@ export interface operations {
       401: components["responses"]["Unauthorized"];
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   addFavorite: {
@@ -3832,7 +3805,6 @@ export interface operations {
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   removeFavorite: {
@@ -3892,7 +3864,6 @@ export interface operations {
         };
       };
       404: components["responses"]["NotFound"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   addToShoppingCart: {
@@ -3981,7 +3952,6 @@ export interface operations {
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
       404: components["responses"]["NotFound"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   removeFromShoppingCart: {
@@ -4036,7 +4006,7 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description DMR-пагинированный список ингредиентов */
+      /** @description Пагинированный список ингредиентов */
       200: {
         headers: {
           [name: string]: unknown;
@@ -4068,7 +4038,6 @@ export interface operations {
         };
       };
       400: components["responses"]["BadRequest"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   createIngredient: {
@@ -4112,7 +4081,6 @@ export interface operations {
       };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   listTags: {
@@ -4152,7 +4120,6 @@ export interface operations {
           "application/json": components["schemas"]["TagOut"][];
         };
       };
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
   createTag: {
@@ -4195,7 +4162,6 @@ export interface operations {
       };
       400: components["responses"]["BadRequest"];
       401: components["responses"]["Unauthorized"];
-      422: components["responses"]["UnprocessableEntity"];
     };
   };
 }

@@ -125,8 +125,7 @@ export function Card({
           >
             {is_in_shopping_cart ? (
               <>
-                <Icons.CheckIcon />
-                Рецепт добавлен
+                <Icons.CheckIcon />В списке покупок
               </>
             ) : (
               <>
@@ -147,6 +146,9 @@ export function Card({
             className={cn(styles["card__save-button"], {
               [styles["card__save-button_active"]]: is_favorited,
             })}
+            aria-label={
+              is_favorited ? "Удалить из избранного" : "Добавить в избранное"
+            }
             data-tooltip-id={String(id)}
             data-tooltip-content={
               is_favorited ? "Удалить из избранного" : "Добавить в избранное"

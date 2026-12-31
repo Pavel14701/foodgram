@@ -87,7 +87,7 @@ describe("Unsubscribe", () => {
   it("пока запрос в полёте: «Отписываемся...»", () => {
     unsubscribeMock.mockReturnValue(new Promise(() => undefined));
     renderPage(false, "/unsubscribe?token=abc");
-    expect(screen.getByText("Отписываемся…")).toBeInTheDocument();
+    expect(screen.getByText("Отписываемся...")).toBeInTheDocument();
   });
 
   it("успех у анонима: текст отписки и «Войти»", async () => {

@@ -105,7 +105,7 @@ describe("EmailConfirm", () => {
   it("пока запрос в полёте: состояние загрузки", () => {
     confirmEmailMock.mockReturnValue(new Promise(() => undefined));
     renderPage(false, "/email-confirm?token=abc");
-    expect(screen.getByText("Подтверждаем почту…")).toBeInTheDocument();
+    expect(screen.getByText("Подтверждаем почту...")).toBeInTheDocument();
   });
 
   it("успех: статус и кнопка «К рецептам»; анону кэш не патчится", async () => {

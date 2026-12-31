@@ -63,6 +63,9 @@ export function Input({
     fieldError !== undefined && fieldError !== ""
       ? fieldError
       : submitError?.submitError;
+  // Доступное имя: без видимой метки подписью поля служит placeholder
+  // (явный aria-label из пропсов всегда сильнее - он приходит в rest).
+  const fallbackAriaLabel = label ? undefined : placeholder;
 
   return (
     <div className={cn(styles.input, className)}>
@@ -77,6 +80,7 @@ export function Input({
           placeholder={placeholder}
           required={required}
           name={name}
+          aria-label={fallbackAriaLabel}
           className={cn(styles.inputField, inputClassName, {
             [styles.inputError]: Boolean(errorText),
           })}

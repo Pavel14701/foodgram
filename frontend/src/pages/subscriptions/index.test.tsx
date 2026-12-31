@@ -112,7 +112,7 @@ describe("Subscriptions", () => {
       "4",
       "100",
     ]);
-    expect(screen.getByText("…")).toBeInTheDocument();
+    expect(screen.getByText("...")).toBeInTheDocument();
     expect(screen.queryByText("50")).not.toBeInTheDocument();
   });
 

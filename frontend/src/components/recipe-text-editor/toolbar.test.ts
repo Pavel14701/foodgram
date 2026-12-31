@@ -27,7 +27,7 @@ function createEditor(content: string): Editor {
     extensions: [
       StarterKit.configure({ heading: { levels: [2, 3] } }),
       Link.configure({ openOnClick: false, autolink: true }),
-      Placeholder.configure({ placeholder: "Расскажите рецепт…" }),
+      Placeholder.configure({ placeholder: "Расскажите рецепт..." }),
       Markdown.configure({ html: false, breaks: false }),
     ],
     content,

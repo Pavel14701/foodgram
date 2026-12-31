@@ -257,7 +257,7 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** Значение декларации → паттерн: пробелы схлопываются, кавычки сняты. */
+/** Значение декларации -> паттерн: пробелы схлопываются, кавычки сняты. */
 function valuePattern(expected: string): string {
   return expected
     .replace(quotePattern, "")
@@ -276,7 +276,7 @@ function declarationPattern(property: string, expected?: string): RegExp {
 /**
  * Есть ли в тексте декларация `property: expected` (или просто
  * `property:`, если expected не задан). Границы свойства строгие:
- * поиск "width" не матчит "max-width", значение — по границе `;`/`}`.
+ * поиск "width" не матчит "max-width", значение - по границе `;`/`}`.
  */
 export function hasDeclaration(
   body: string,
@@ -301,20 +301,20 @@ function toBodyList(received: unknown): string[] {
 function previewText(received: unknown): string {
   const raw =
     typeof received === "string" ? received : JSON.stringify(received);
-  return raw.length > 160 ? `${raw.slice(0, 160)}…` : raw;
+  return raw.length > 160 ? `${raw.slice(0, 160)}...` : raw;
 }
 
 declare module "vitest" {
   interface Assertion<R, T> {
     /**
      * string: тело содержит декларацию. string[]: ХОТЯ БЫ ОДНО тело
-     * содержит (`.not` — ни одно). Значение опционально: проверка
+     * содержит (`.not` - ни одно). Значение опционально: проверка
      * только свойства.
      */
     toContainDeclaration: (property: string, expectedValue?: T) => R;
     /**
      * Для списка тел: КАЖДОЕ тело содержит декларацию («все вхождения»;
-     * `.not` — хотя бы одно тело без неё).
+     * `.not` - хотя бы одно тело без неё).
      */
     eachToContainDeclaration: (property: string, expectedValue?: T) => R;
   }
@@ -373,7 +373,7 @@ export function readModule(relativePath: string): string {
 
 /**
  * Селектор правила с путём вложенности: `&` разворачивается в родителя,
- * остальное склеивается пробелом (`.text` → `a` = ".text a").
+ * остальное склеивается пробелом (`.text` -> `a` = ".text a").
  */
 function fullSelectorPath(parentPath: string, selector: string): string {
   if (parentPath === "") return selector;
@@ -383,7 +383,7 @@ function fullSelectorPath(parentPath: string, selector: string): string {
 
 /**
  * Разрешён ли селектор allowlist'ом: совпадение по последнему звену пути
- * с учётом псевдоклассов (`.linkCard` матчит `.linkCard:hover`, `a` —
+ * с учётом псевдоклассов (`.linkCard` матчит `.linkCard:hover`, `a` -
  * `.editorArea a` и `.editorArea a:hover`, но не `.editorArea`).
  */
 function isSelectorAllowed(
@@ -402,7 +402,7 @@ function isSelectorAllowed(
 /**
  * Нарушители цветовой конвенции: правила, в СОБСТВЕННЫХ декларациях
  * которых (вложенные правила проверяются отдельно) встречается синий
- * — `t.$color-accent` или его rgb-запись `rgba(74, 97, 221` — при том
+ * - `t.$color-accent` или его rgb-запись `rgba(74, 97, 221` - при том
  * что их селектор не в allowlist. Возвращает полные пути селекторов
  * (для сообщения об ошибке с именем нарушившего селектора).
  */

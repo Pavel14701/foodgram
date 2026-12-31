@@ -56,7 +56,7 @@ describe("RecipeForm (mode=create): блоки контента", () => {
     expect(screen.queryByRole("toolbar")).toBeNull();
     // плейсхолдеры: первый текст-блок и последующие
     expect(
-      document.querySelector('[data-placeholder="Расскажите рецепт…"]'),
+      document.querySelector('[data-placeholder="Расскажите рецепт..."]'),
     ).not.toBeNull();
     // контролы блока (↑ ↓ ✕): панель над телом блока, всегда в DOM
     expect(
@@ -67,8 +67,8 @@ describe("RecipeForm (mode=create): блоки контента", () => {
     const placeholders = Array.from(
       document.querySelectorAll("[data-placeholder]"),
     ).map((element) => element.getAttribute("data-placeholder"));
-    expect(placeholders).toContain("Расскажите рецепт…");
-    expect(placeholders).toContain("Ещё раздел…");
+    expect(placeholders).toContain("Расскажите рецепт...");
+    expect(placeholders).toContain("Ещё раздел...");
     await userEvent.click(screen.getByText("+ Фото"));
     expect(screen.getByText("Прикрепить фото")).toBeInTheDocument();
     await userEvent.click(screen.getByText("+ Видео"));

@@ -35,7 +35,7 @@ export interface RecipeTextEditorProps {
   onReady?: (editor: Editor) => void;
 }
 
-const DEFAULT_PLACEHOLDER = "Расскажите рецепт…";
+const DEFAULT_PLACEHOLDER = "Расскажите рецепт...";
 
 /**
  * WYSIWYG-редактор текст-блока (методика VC.ru / Palta): чистая пишущая

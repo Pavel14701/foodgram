@@ -141,16 +141,16 @@ describe("варианты показа галереи (layout)", () => {
     expect(GALLERY_LAYOUT_LABELS.carousel).toBe("Карусель");
     expect(GALLERY_LAYOUT_LABELS.collage).toBe("Коллаж");
     expect(GALLERY_LAYOUT_TITLES.normal).toBe(
-      "Ряд — фото по центру, переносятся на новую строку",
+      "Ряд - фото по центру, переносятся на новую строку",
     );
     expect(GALLERY_LAYOUT_TITLES.strip).toBe(
-      "Лента — одна строка, листается вбок",
+      "Лента - одна строка, листается вбок",
     );
     expect(GALLERY_LAYOUT_TITLES.carousel).toBe(
-      "Карусель — по одному фото со стрелками",
+      "Карусель - по одному фото со стрелками",
     );
     expect(GALLERY_LAYOUT_TITLES.collage).toBe(
-      "Коллаж — сетка с крупным первым фото",
+      "Коллаж - сетка с крупным первым фото",
     );
   });
 

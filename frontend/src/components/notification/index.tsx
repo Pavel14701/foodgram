@@ -21,7 +21,11 @@ export function Notification({
     <div className={cn(styles.container, className)} {...rest}>
       <p className={styles.text}>{text}</p>
       {onClose && (
-        <button className={styles.closeBtn} onClick={onClose}>
+        <button
+          className={styles.closeBtn}
+          aria-label="Закрыть"
+          onClick={onClose}
+        >
           <Icons.PopupClose />
         </button>
       )}

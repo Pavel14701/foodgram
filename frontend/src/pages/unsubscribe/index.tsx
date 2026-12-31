@@ -65,7 +65,7 @@ export function Unsubscribe({
         <meta name="description" content="Фудграм - Отписка от рассылок" />
         <meta property="og:title" content="Отписка от рассылок" />
         {status === "loading" && (
-          <h1 className={styles.title}>Отписываемся…</h1>
+          <h1 className={styles.title}>Отписываемся...</h1>
         )}
         {status === "success" && (
           <>

@@ -129,6 +129,7 @@ export function SingleCardView({
                   modifier="style_none"
                   clickHandler={actions.onCopyLink}
                   className={cn(styles["single-card__save-button"])}
+                  aria-label="Скопировать ссылку на рецепт"
                   data-tooltip-id="tooltip-copy"
                   data-tooltip-content="Скопировать прямую ссылку на рецепт"
                   data-tooltip-place="top"
@@ -145,6 +146,11 @@ export function SingleCardView({
                         [styles["single-card__save-button_active"]]:
                           actions.isFavorited,
                       })}
+                      aria-label={
+                        actions.isFavorited
+                          ? "Удалить из избранного"
+                          : "Добавить в избранное"
+                      }
                       data-tooltip-id="tooltip-save"
                       data-tooltip-content={
                         actions.isFavorited
@@ -203,6 +209,11 @@ export function SingleCardView({
                     actions.isSubscribed ? "style_dark" : "style_light"
                   }
                   clickHandler={actions.onToggleSubscribe}
+                  aria-label={
+                    actions.isSubscribed
+                      ? "Отписаться от автора"
+                      : "Подписаться на автора"
+                  }
                   data-tooltip-id="tooltip-subscribe"
                   data-tooltip-content={
                     actions.isSubscribed
@@ -230,8 +241,7 @@ export function SingleCardView({
                 >
                   {actions.isInShoppingCart ? (
                     <>
-                      <Icons.CheckIcon />
-                      Рецепт добавлен
+                      <Icons.CheckIcon />В списке покупок
                     </>
                   ) : (
                     <>

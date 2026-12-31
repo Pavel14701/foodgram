@@ -85,7 +85,7 @@ export function EmailConfirm({
         <meta name="description" content="Фудграм - Подтверждение почты" />
         <meta property="og:title" content="Подтверждение почты" />
         {status === "loading" && (
-          <h1 className={styles.title}>Подтверждаем почту…</h1>
+          <h1 className={styles.title}>Подтверждаем почту...</h1>
         )}
         {status === "success" && (
           <>

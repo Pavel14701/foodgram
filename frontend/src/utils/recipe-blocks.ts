@@ -101,8 +101,8 @@ export const IMAGE_LAYOUT_LABELS: Record<RecipeImageLayout, string> = {
  * (вторичные пояснения: в тултипах, не на странице).
  */
 export const IMAGE_LAYOUT_TITLES: Record<RecipeImageLayout, string> = {
-  normal: "Компактнее — в колонке текста",
-  wide: "Баннер на всю ширину — фото обрежется по высоте",
+  normal: "Компактнее - в колонке текста",
+  wide: "Баннер на всю ширину - фото обрежется по высоте",
   float_left: "Фото слева, текст обтекает справа",
   float_right: "Фото справа, текст обтекает слева",
 };
@@ -139,10 +139,10 @@ export const GALLERY_LAYOUT_LABELS: Record<RecipeGalleryLayout, string> = {
  * переключателя (вторичные пояснения: в тултипах, не на странице).
  */
 export const GALLERY_LAYOUT_TITLES: Record<RecipeGalleryLayout, string> = {
-  normal: "Ряд — фото по центру, переносятся на новую строку",
-  strip: "Лента — одна строка, листается вбок",
-  carousel: "Карусель — по одному фото со стрелками",
-  collage: "Коллаж — сетка с крупным первым фото",
+  normal: "Ряд - фото по центру, переносятся на новую строку",
+  strip: "Лента - одна строка, листается вбок",
+  carousel: "Карусель - по одному фото со стрелками",
+  collage: "Коллаж - сетка с крупным первым фото",
 };
 
 /** Порядок вариантов показа галереи в переключателе редактора. */

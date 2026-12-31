@@ -8,7 +8,12 @@ import { RecipeForm } from "../index";
 
 vi.mock("../../../api", async () => (await import("./api-mock")).apiModule);
 
-import { getRecipeMock, listTagsMock, updateRecipeMock } from "./api-mock";
+import {
+  deleteRecipeMock,
+  getRecipeMock,
+  listTagsMock,
+  updateRecipeMock,
+} from "./api-mock";
 import { TAGS, elementAt } from "./helpers";
 
 describe("RecipeForm (mode=edit)", () => {
@@ -70,6 +75,7 @@ describe("RecipeForm (mode=edit)", () => {
     listTagsMock.mockReset().mockResolvedValue(TAGS);
     getRecipeMock.mockReset().mockResolvedValue(savedRecipe);
     updateRecipeMock.mockReset().mockResolvedValue(savedRecipe);
+    deleteRecipeMock.mockReset().mockResolvedValue(undefined);
     renderWithQuery(
       <MemoryRouter initialEntries={["/recipes/7/edit"]}>
         <Routes>
@@ -152,5 +158,62 @@ describe("RecipeForm (mode=edit)", () => {
       "gallery",
     ]);
     expect(await screen.findByText("Страница рецепта")).toBeInTheDocument();
+  });
+
+  it("текущая обложка показана превью по сохранённой ссылке, файл не перезагружают", async () => {
+    await screen.findByDisplayValue("Борщ");
+    // Превью обложки: существующая ссылка на изображение в фоне плитки
+    const preview = await screen.findByText("Загрузить фото");
+    const container = preview.closest("div");
+    if (container === null) {
+      throw new Error("не найден контейнер поля обложки");
+    }
+    const tile = container.querySelector('div[style*="background-image"]');
+    if (tile === null) {
+      throw new Error("не найдена плитка превью обложки");
+    }
+    expect(tile.getAttribute("style")).toContain(
+      "https://example.com/old.jpg",
+    );
+    // Файл не выбран: сохранение уходит без перезаливки обложки
+    const coverInput = document.querySelector<HTMLInputElement>(
+      'input[type="file"]',
+    );
+    expect(coverInput?.value).toBe("");
+  });
+
+  it("поле количества в форме одно, без скрытого дубля", async () => {
+    await screen.findByDisplayValue("Борщ");
+    // Строка "в количестве" одна: скрытый мобильный дубль удалён
+    expect(screen.getAllByText(/в количестве/)).toHaveLength(1);
+    expect(
+      screen.getByRole("spinbutton", { name: "Количество ингредиента" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("spinbutton")).toHaveLength(1);
+    // Разделитель строки ингредиента одинаков во всех режимах
+    const row = screen.getByText("Мука").parentElement;
+    expect(row?.textContent).toContain("Мука - 300");
+  });
+
+  it("«Удалить» - кнопка с ролью button, мутация стартует после подтверждения", async () => {
+    await screen.findByDisplayValue("Борщ");
+    const deleteButton = screen.getByRole("button", { name: "Удалить" });
+    await userEvent.click(deleteButton);
+    // Диалог подтверждения открыт, мутация ещё не стартовала
+    expect(
+      screen.getByText("Вы уверены, что хотите удалить рецепт?"),
+    ).toBeInTheDocument();
+    expect(deleteRecipeMock).not.toHaveBeenCalled();
+    // "Нет": диалог закрывается, рецепт остаётся
+    await userEvent.click(screen.getByRole("button", { name: "Нет" }));
+    expect(
+      screen.queryByText("Вы уверены, что хотите удалить рецепт?"),
+    ).toBeNull();
+    expect(deleteRecipeMock).not.toHaveBeenCalled();
+    // "Да": мутация удаления стартует один раз
+    await userEvent.click(deleteButton);
+    await userEvent.click(screen.getByRole("button", { name: "Да" }));
+    expect(deleteRecipeMock).toHaveBeenCalledTimes(1);
+    expect(deleteRecipeMock).toHaveBeenCalledWith(7);
   });
 });

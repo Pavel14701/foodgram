@@ -56,7 +56,7 @@ function parseWindowCells(markup: string): (number | "dots")[] {
   const cells: (number | "dots")[] = [];
   for (const raw of rawTexts) {
     const text = raw.slice(1, -1);
-    if (text === "…") {
+    if (text === "...") {
       cells.push("dots");
     } else if (text !== "") {
       cells.push(Number(text));
@@ -182,7 +182,7 @@ describe("Pagination", () => {
     expect(screen.getByText("51")).toBeInTheDocument();
     expect(screen.getByText("120")).toBeInTheDocument();
     // по многоточию с обеих сторон окна
-    expect(screen.getAllByText("…")).toHaveLength(2);
+    expect(screen.getAllByText("...")).toHaveLength(2);
     // далёкие страницы в DOM не попадают
     expect(screen.queryByText("2")).not.toBeInTheDocument();
     expect(screen.queryByText("100")).not.toBeInTheDocument();
@@ -202,7 +202,7 @@ describe("Pagination", () => {
     expect(screen.getByText("1")).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByText("4")).toBeInTheDocument();
-    expect(screen.getByText("…")).toBeInTheDocument();
+    expect(screen.getByText("...")).toBeInTheDocument();
     // сразу после первой страницы многоточия нет
     const numbers = screen
       .getAllByText(/^[0-9]+$/)
@@ -244,7 +244,7 @@ describe("Pagination", () => {
       "4",
       "100",
     ]);
-    expect(screen.getByText("…")).toBeInTheDocument();
+    expect(screen.getByText("...")).toBeInTheDocument();
   });
 
   it("ровно 8 страниц: уже окно с многоточием", () => {
@@ -266,7 +266,7 @@ describe("Pagination", () => {
       "4",
       "8",
     ]);
-    expect(screen.getByText("…")).toBeInTheDocument();
+    expect(screen.getByText("...")).toBeInTheDocument();
     expect(screen.queryByText("5")).not.toBeInTheDocument();
     expect(screen.queryByText("7")).not.toBeInTheDocument();
   });
@@ -290,7 +290,7 @@ describe("Pagination", () => {
       "4",
       "6",
     ]);
-    expect(screen.getByText("…")).toBeInTheDocument();
+    expect(screen.getByText("...")).toBeInTheDocument();
     expect(screen.queryByText("5")).not.toBeInTheDocument();
   });
 
@@ -311,7 +311,7 @@ describe("Pagination", () => {
       "5",
       "6",
     ]);
-    expect(screen.getByText("…")).toBeInTheDocument();
+    expect(screen.getByText("...")).toBeInTheDocument();
     expect(screen.getByText("4")).toHaveClass("paginationItemActive");
   });
 
@@ -334,7 +334,7 @@ describe("Pagination", () => {
       "4",
       "5",
     ]);
-    expect(screen.queryByText("…")).not.toBeInTheDocument();
+    expect(screen.queryByText("...")).not.toBeInTheDocument();
   });
 
   it("таблица окон: края + соседи активной, добор со свободной стороны", () => {
@@ -432,7 +432,7 @@ describe("Pagination", () => {
         onPageChange={onPageChange}
       />,
     );
-    const dots = screen.getAllByText("…");
+    const dots = screen.getAllByText("...");
     expect(dots).toHaveLength(2);
     for (const dot of dots) {
       // "..." скрыто от доступности и не является кнопкой
@@ -441,6 +441,6 @@ describe("Pagination", () => {
       await userEvent.click(dot);
     }
     expect(onPageChange).not.toHaveBeenCalled();
-    expect(screen.queryByRole("button", { name: "…" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "..." })).toBeNull();
   });
 });

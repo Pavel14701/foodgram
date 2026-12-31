@@ -28,6 +28,7 @@ import { FileInput } from "../file-input";
 import { Form } from "../form";
 import { Input } from "../input";
 import { Main } from "../main";
+import { Popup } from "../popup";
 import { Title } from "../title";
 import { UserContext } from "../../contexts";
 import { BlocksEditor } from "./blocks-editor";
@@ -70,6 +71,9 @@ export function RecipeForm({
 
   // Блоковый редактор: открытый предпросмотр
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  // Диалог подтверждения удаления рецепта
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
 
   // Валидация: скролл к незаполненному месту + акцентная подсветка на 2 с;
   // текст подсказки живёт у якоря, пока пользователь не изменит поле/блок.
@@ -114,7 +118,8 @@ export function RecipeForm({
       highlightTimerRef.current = null;
     }
     setHighlightAnchor(null);
-    setValidationHint((prev) => (prev === null ? prev : null));
+    // Подсказка живёт у якоря, пока пользователь не изменит поле/блок.
+    setValidationHint(null);
     if (submitError.submitError !== "") {
       setSubmitError({ submitError: "" });
     }
@@ -547,7 +552,6 @@ export function RecipeForm({
                 ? validationHint.message
                 : null
             }
-            mode={mode}
             ingredientValue={ingredientValue}
             visibleIngredients={visibleIngredients}
             knownUnits={knownUnits}
@@ -576,30 +580,6 @@ export function RecipeForm({
             onRemove={handleRemoveIngredient}
             variationGroups={variationGroupList}
           />
-          {isEdit && (
-            <div
-              className={cn(
-                styles.ingredientsAmountInputContainer,
-                styles.ingredientsAmountInputContainerMob,
-              )}
-            >
-              <p className={styles.amountText}>в количестве </p>
-              <Input
-                className={styles.ingredientsAmountInput}
-                inputClassName={styles.ingredientsAmountValue}
-                onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                  handleIngredientAmountChange(event.target.value);
-                }}
-                placeholder="0"
-                value={ingredientValue.amount}
-              />
-              {ingredientValue.measurement_unit !== "" && (
-                <div className={styles.measurementUnit}>
-                  {ingredientValue.measurement_unit}
-                </div>
-              )}
-            </div>
-          )}
           <div
             ref={timeAnchorRef}
             className={cn(styles.cookingTime, styles.section, {
@@ -682,14 +662,15 @@ export function RecipeForm({
                 >
                   Сохранить
                 </Button>
-                <div
+                <button
+                  type="button"
                   className={styles.deleteRecipe}
                   onClick={() => {
-                    deleteMutation.mutate();
+                    setDeleteConfirmOpen(true);
                   }}
                 >
                   Удалить
-                </div>
+                </button>
               </>
             ) : (
               <Button
@@ -706,6 +687,18 @@ export function RecipeForm({
             <p className={styles.error}>{submitError.submitError}</p>
           )}
         </Form>
+        {deleteConfirmOpen && (
+          <Popup
+            title="Вы уверены, что хотите удалить рецепт?"
+            onSubmit={() => {
+              setDeleteConfirmOpen(false);
+              deleteMutation.mutate();
+            }}
+            onClose={() => {
+              setDeleteConfirmOpen(false);
+            }}
+          />
+        )}
       </Container>
       {previewOpen && (
         <PreviewOverlay

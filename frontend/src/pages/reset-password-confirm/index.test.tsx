@@ -190,4 +190,10 @@ describe("ResetPasswordConfirm", () => {
       screen.queryByRole("button", { name: "Сохранить" }),
     ).not.toBeInTheDocument();
   });
+
+  it("у полей нового пароля есть доступные имена", () => {
+    renderPage();
+    expect(screen.getByLabelText("Новый пароль")).toBeInTheDocument();
+    expect(screen.getByLabelText("Повторите пароль")).toBeInTheDocument();
+  });
 });

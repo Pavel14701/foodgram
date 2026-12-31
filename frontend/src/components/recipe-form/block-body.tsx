@@ -49,7 +49,7 @@ export function BlockBody({
       {block.kind === "text" && (
         <RecipeTextEditor
           initialMarkdown={block.text}
-          placeholder={isFirstText ? "Расскажите рецепт…" : "Ещё раздел…"}
+          placeholder={isFirstText ? "Расскажите рецепт..." : "Ещё раздел..."}
           onChange={(markdown) => {
             onPatch({ text: markdown });
           }}
@@ -193,6 +193,7 @@ export function BlockBody({
           {block.source === "link" && (
             <div>
               <Input
+                aria-label="Ссылка на видео"
                 inputClassName={styles.blockLinkInput}
                 placeholder="https://ссылка на видео"
                 value={block.url}
@@ -212,6 +213,7 @@ export function BlockBody({
       {block.kind === "video_link" && (
         <div>
           <Input
+            aria-label="Ссылка на видео"
             inputClassName={styles.blockLinkInput}
             placeholder="https://ссылка на видео"
             value={block.url}

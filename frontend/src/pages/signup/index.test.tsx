@@ -47,4 +47,19 @@ describe("SignUp", () => {
       "Такой email уже есть",
     );
   });
+
+  it("у всех полей регистрации есть доступные имена", () => {
+    renderSignUp({});
+    expect(screen.getByRole("textbox", { name: "Имя" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Фамилия" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Имя пользователя" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Адрес электронной почты" }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Пароль")).toBeInTheDocument();
+  });
 });

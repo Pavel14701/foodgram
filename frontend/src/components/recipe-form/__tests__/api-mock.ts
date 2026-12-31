@@ -12,6 +12,7 @@ export const searchIngredientsMock = vi.fn();
 export const createIngredientMock = vi.fn();
 export const createRecipeMock = vi.fn();
 export const updateRecipeMock = vi.fn();
+export const deleteRecipeMock = vi.fn();
 export const getRecipeMock = vi.fn();
 export const uploadAttachmentMock = vi.fn();
 
@@ -54,7 +55,7 @@ export const apiModule = {
       createRecipe: (...args: unknown[]) => createRecipeMock(...args),
       updateRecipe: (...args: unknown[]) => updateRecipeMock(...args),
       getRecipe: (...args: unknown[]) => getRecipeMock(...args),
-      deleteRecipe: vi.fn().mockResolvedValue(undefined),
+      deleteRecipe: (...args: unknown[]) => deleteRecipeMock(...args),
     },
   },
 };

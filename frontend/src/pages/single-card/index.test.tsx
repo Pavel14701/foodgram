@@ -303,3 +303,39 @@ describe("SingleCard: инвалидация зависимых запросов
     expect(queryClient.getQueryState(plainListKey)?.isInvalidated).toBe(false);
   });
 });
+
+describe("SingleCard: доступные имена кнопок", () => {
+  beforeEach(() => {
+    getRecipeMock.mockReset().mockResolvedValue(recipe);
+  });
+
+  it("иконки-кнопки шапки имеют доступные имена", async () => {
+    renderCard(true);
+    await screen.findByRole("heading", { level: 1 });
+    expect(
+      screen.getByRole("button", { name: "Скопировать ссылку на рецепт" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Добавить в избранное" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Подписаться на автора" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Добавить в покупки" }),
+    ).toBeInTheDocument();
+  });
+
+  it("рецепт в списке покупок: кнопка читается как «В списке покупок»", async () => {
+    getRecipeMock.mockReset().mockResolvedValue({
+      ...recipe,
+      is_in_shopping_cart: true,
+    });
+    renderCard(true);
+    await screen.findByRole("heading", { level: 1 });
+    expect(
+      screen.getByRole("button", { name: "В списке покупок" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Рецепт добавлен")).toBeNull();
+  });
+});

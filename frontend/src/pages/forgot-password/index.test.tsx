@@ -91,4 +91,9 @@ describe("ForgotPassword", () => {
     ).toBeInTheDocument();
     expect(screen.queryByText(SUCCESS_MESSAGE)).not.toBeInTheDocument();
   });
+
+  it("у поля почты есть доступное имя", () => {
+    render(<ForgotPassword />);
+    expect(screen.getByRole("textbox", { name: "Email" })).toBeInTheDocument();
+  });
 });

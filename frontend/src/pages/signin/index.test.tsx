@@ -80,4 +80,10 @@ describe("SignIn", () => {
     const link = screen.getByRole("link", { name: "Забыли пароль?" });
     expect(link).toHaveAttribute("href", "/forgot-password");
   });
+
+  it("у полей входа есть доступные имена", () => {
+    renderSignIn();
+    expect(screen.getByRole("textbox", { name: "Email" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Пароль")).toBeInTheDocument();
+  });
 });

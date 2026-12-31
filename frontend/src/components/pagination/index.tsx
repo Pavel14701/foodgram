@@ -93,7 +93,7 @@ export function Pagination({
             key={`dots-${String(index)}`}
             aria-hidden="true"
           >
-            …
+            ...
           </div>
         ) : (
           <button

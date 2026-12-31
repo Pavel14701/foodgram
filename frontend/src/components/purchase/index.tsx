@@ -89,6 +89,7 @@ export function Purchase({
         <a
           href="#"
           className={styles.purchaseDelete}
+          aria-label="Удалить из списка покупок"
           onClick={(event) => {
             event.preventDefault();
             setToDelete(true);

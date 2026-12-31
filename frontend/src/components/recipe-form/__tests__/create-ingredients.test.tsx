@@ -48,6 +48,14 @@ describe("RecipeForm (mode=create): ингредиенты", () => {
     expect(createRecipeMock).not.toHaveBeenCalled();
   });
 
+  it("добавленная строка ингредиента с тем же разделителем, что в правке", async () => {
+    await screen.findByText("Теги");
+    await addIngredient("Мука", "200");
+    const row = screen.getByText("Мука").parentElement;
+    expect(row?.textContent).toContain("Мука - 200");
+    expect(row?.textContent).not.toContain("Мука ,");
+  });
+
   it("не найденный ингредиент создаётся инлайн и подставляется в селект", async () => {
     await screen.findByText("Теги");
     createIngredientMock.mockResolvedValue({

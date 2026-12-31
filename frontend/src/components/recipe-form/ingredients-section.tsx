@@ -11,7 +11,7 @@ import { Input } from "../input";
 import { formatIngredientVariants } from "../../utils/ingredients";
 import type { IngredientDraft } from "../../utils/ingredients";
 import styles from "../../pages/recipe.module.scss";
-import type { IngredientOut, IngredientValue, RecipeFormMode } from "./shared";
+import type { IngredientOut, IngredientValue } from "./shared";
 
 interface IngredientsSectionProps {
   /** Якорь раздела: скролл при валидации и подсветка. */
@@ -19,8 +19,6 @@ interface IngredientsSectionProps {
   highlight: boolean;
   /** Текст подсказки валидации; null - подсказки нет. */
   hint: string | null;
-  /** Создание: разделитель ", ", правка: "-". */
-  mode: RecipeFormMode;
   ingredientValue: IngredientValue;
   visibleIngredients: IngredientOut[];
   knownUnits: readonly string[];
@@ -59,7 +57,6 @@ export function IngredientsSection({
   anchorRef,
   highlight,
   hint,
-  mode,
   ingredientValue,
   visibleIngredients,
   knownUnits,
@@ -112,6 +109,7 @@ export function IngredientsSection({
         <div className={styles.ingredientsAmountInputContainer}>
           <p className={styles.amountText}>в количестве </p>
           <Input
+            aria-label="Количество ингредиента"
             onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
               if (event.key === "Enter") {
                 event.preventDefault();
@@ -149,7 +147,7 @@ export function IngredientsSection({
               <Input
                 label={`Единица измерения для «${ingredientValue.name.trim()}»`}
                 inputClassName={styles.customIngredientUnitInput}
-                placeholder="г, мл, шт…"
+                placeholder="г, мл, шт..."
                 value={newIngredientUnit}
                 list="ingredient-units"
                 onChange={(event: ChangeEvent<HTMLInputElement>) => {
@@ -173,7 +171,7 @@ export function IngredientsSection({
                   onCreate();
                 }}
               >
-                {createIngredientPending ? "Создаём…" : "Создать и выбрать"}
+                {createIngredientPending ? "Создаём..." : "Создать и выбрать"}
               </div>
               <div
                 className={styles.customIngredientCancel}
@@ -224,7 +222,8 @@ export function IngredientsSection({
               <span className={styles.ingredientsAddedItemTitle}>
                 {ingredient.name}
               </span>{" "}
-              {mode === "create" ? <span>, </span> : <span>-</span>}{" "}
+              {/* Разделитель строки одинаков во всех режимах: как на странице рецепта */}
+              <span>-</span>{" "}
               <span>
                 {ingredient.amount}
                 {ingredient.measurement_unit}

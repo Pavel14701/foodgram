@@ -71,7 +71,7 @@ export function BlocksEditor({
     >
       <label className={styles.blocksLabel}>Контент рецепта</label>
       <p className={styles.blocksHint}>
-        Блоки: текст, фото, видео, галерея. Порядок — стрелками в меню блока.
+        Блоки: текст, фото, видео, галерея. Порядок - стрелками в меню блока.
       </p>
       <div className={styles.blocksList}>
         {blocks.map((block, index) => (

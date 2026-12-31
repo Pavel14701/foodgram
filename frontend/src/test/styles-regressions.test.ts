@@ -203,7 +203,7 @@ describe("Баг №13: у рядов кнопок есть зазор, кноп
         const separated =
           hasDeclaration(direct, "gap") ||
           hasDeclaration(direct, "justify-content", "space-between");
-        if (!separated) violations.push(`${modulePath} → ${rule.selector}`);
+        if (!separated) violations.push(`${modulePath} -> ${rule.selector}`);
       }
     }
     expect(violations).toEqual([]);
@@ -457,7 +457,7 @@ describe("Deslop: подсказка блочного редактора: одн
 
   it("текст подсказки дословный и встречается ровно один раз", () => {
     const hint =
-      /<p className=\{styles\.blocksHint\}>\s*Блоки:\s+текст,\s+фото,\s+видео,\s+галерея\.\s+Порядок\s+—\s+стрелками\s+в\s+меню\s+блока\.\s*<\/p>/g;
+      /<p className=\{styles\.blocksHint\}>\s*Блоки:\s+текст,\s+фото,\s+видео,\s+галерея\.\s+Порядок\s+-\s+стрелками\s+в\s+меню\s+блока\.\s*<\/p>/g;
     expect([...source.matchAll(hint)]).toHaveLength(1);
   });
 
