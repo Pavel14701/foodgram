@@ -5,14 +5,17 @@
 useDefault = true
 
 # Примеры токенов (подтверждение email / сброс пароля / отписка) в контракте
-# OpenAPI и его сгенерированных копиях (документация, Postman-коллекция,
-# типы фронтенда): это документация, не секреты. Коллекция генерируется
-# из контракта командой scripts.postman_collection, руками её не правят.
+# OpenAPI и его сгенерированных копиях (документация, OpenAPI JSON для
+# /api/docs/, golden генератора, Postman-коллекция, типы фронтенда): это
+# документация, не секреты. Копии собираются из контракта командами
+# scripts.codegen и scripts.postman_collection, руками их не правят.
 [allowlist]
 description = "example tokens in the OpenAPI contract and generated copies"
 paths = [
     '''postman/specs/.*''',
     '''postman/collections/.*''',
     '''docs/openapi\.yaml''',
+    '''backend/src/api/generated/openapi\.json''',
+    '''backend/tools/codegen/tests/goldens/real_spec/openapi\.json\.txt''',
     '''frontend/src/api/generated/types\.ts''',
 ]
