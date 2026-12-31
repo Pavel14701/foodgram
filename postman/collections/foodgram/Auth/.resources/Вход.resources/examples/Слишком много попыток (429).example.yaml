@@ -22,12 +22,9 @@ response:
       {
         "detail": [
           {
-            "msg": "size_bytes exceeds the per-purpose limit",
-            "type": "value_error",
-            "loc": [
-              "size_bytes"
-            ]
+            "msg": "too many failed login attempts, try again later",
+            "type": "user_msg"
           }
         ]
       }
-order: 5000
+order: 4000

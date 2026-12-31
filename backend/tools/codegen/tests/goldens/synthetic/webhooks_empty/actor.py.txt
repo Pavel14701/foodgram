@@ -1,4 +1,4 @@
-"""Автогенерируется codegen.py — не править руками."""
+"""Автогенерируется contract-codegen - не править руками."""
 
 from typing import final
 
@@ -10,7 +10,7 @@ class AnonActor(msgspec.Struct, frozen=True, gc=False):
     """Субъект публичной операции.
 
     Поля без дефолтов намеренно: если поле добавится в шаблон, mypy
-    упадёт в generated/runtime.py на вызове конструктора — пока
+    упадёт в generated/runtime.py на вызове конструктора - пока
     `_build_anon_actor` не будет обновлён.
     """
 
@@ -22,7 +22,7 @@ class AnonActor(msgspec.Struct, frozen=True, gc=False):
 class AuthActor(msgspec.Struct, frozen=True, gc=False):
     """Субъект авторизованной операции (user_id гарантирован).
 
-    Поля без дефолтов намеренно — см. AnonActor.
+    Поля без дефолтов намеренно - см. AnonActor.
     """
 
     user_id: int

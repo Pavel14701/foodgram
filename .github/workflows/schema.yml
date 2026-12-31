@@ -1,11 +1,12 @@
 name: schema
 
 # Контрактная проверка API (schemathesis) против живого сервера.
-# Схему отдаёт сам бэкенд: /api/docs/openapi.json/ (DMR).
+# Схему отдаёт сам бэкенд: /api/docs/openapi.json/ - сгенерированный
+# из спеки артефакт (backend/src/api/generated/openapi.json).
 
 on:
   push:
-    branches: [main]
+    branches: [main, praktikum-ci]
     paths:
       - "backend/**"
       - "postman/specs/openapi.yaml"

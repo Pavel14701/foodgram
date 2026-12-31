@@ -96,7 +96,8 @@ class RawHeader(str):
 
     def fold(self, policy: _FoldPolicy) -> str:
         """Одна сырая строка "Имя: значение" с linesep политики."""
-        return f"{self.name}: {str(self)}{policy.linesep}"
+        value = str(self)
+        return f"{self.name}: {value}{policy.linesep}"
 
 
 def raw_header_values(headers: Mapping[str, str]) -> dict[str, str]:

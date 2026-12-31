@@ -60,7 +60,7 @@ def configure_logging(*, debug: bool) -> None:
                 },
             },
             "root": {
-                "handlers": ["console"],
+                "handlers": ("console",),
                 "level": "DEBUG" if debug else "INFO",
             },
             "loggers": {

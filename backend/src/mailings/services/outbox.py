@@ -90,7 +90,7 @@ def process_outbox_once(
                 max_attempts=settings.MAIL_OUTBOX_MAX_ATTEMPTS,
                 now=moment,
             )
-            logger.warning(
+            logger.exception(
                 "outbox_send_failed",
                 letter_id=row.pk,
                 kind=row.kind,

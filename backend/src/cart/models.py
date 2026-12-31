@@ -16,17 +16,22 @@ class UserRecipeLink(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
+        verbose_name="пользователь",
     )
-    recipe = models.ForeignKey("recipes.Recipe", on_delete=models.CASCADE)
+    recipe = models.ForeignKey(
+        "recipes.Recipe",
+        on_delete=models.CASCADE,
+        verbose_name="рецепт",
+    )
 
     class Meta:
         abstract = True
-        constraints = [
+        constraints = (
             models.UniqueConstraint(
-                fields=["user", "recipe"],
+                fields=("user", "recipe"),
                 name="%(app_label)s_%(class)s_uq",
             ),
-        ]
+        )
 
 
 class Favorite(UserRecipeLink):
@@ -36,15 +41,21 @@ class Favorite(UserRecipeLink):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="favorites",
+        verbose_name="пользователь",
     )
     recipe = models.ForeignKey(
         "recipes.Recipe",
         on_delete=models.CASCADE,
         related_name="favorited_by",
+        verbose_name="рецепт",
     )
 
     class Meta(UserRecipeLink.Meta):
-        pass
+        verbose_name = "избранный рецепт"
+        verbose_name_plural = "избранные рецепты"
+
+    def __str__(self) -> str:
+        return f"Рецепт «{self.recipe}» в избранном у {self.user}"
 
 
 class ShoppingCart(UserRecipeLink):
@@ -54,12 +65,18 @@ class ShoppingCart(UserRecipeLink):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="cart",
+        verbose_name="пользователь",
     )
     recipe = models.ForeignKey(
         "recipes.Recipe",
         on_delete=models.CASCADE,
         related_name="in_carts",
+        verbose_name="рецепт",
     )
 
     class Meta(UserRecipeLink.Meta):
-        pass
+        verbose_name = "рецепт в списке покупок"
+        verbose_name_plural = "рецепты в списках покупок"
+
+    def __str__(self) -> str:
+        return f"Рецепт «{self.recipe}» в списке покупок у {self.user}"

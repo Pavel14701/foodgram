@@ -8,3 +8,4 @@ class MailingsConfig(AppConfig):
 
     name = "mailings"
     label = "mailings"
+    verbose_name = "Исходящая почта"

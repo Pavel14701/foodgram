@@ -2,10 +2,12 @@ name: mutation-nightly
 
 # Ночной mutation-прогон mutmut (см. [mutmut] в backend/setup.cfg -
 # mutmut 3.x читает конфиг только из pyproject.toml или setup.cfg,
-# а pyproject занят другими разделами). Мутируется доменная логика
-# (logic.py приложений: src/{foodgram,recipes,cart}) и codegen-wiring
-# (tools/codegen/src/dmr_codegen/dmr/{wiring,operations}.py,
-# universal/pymap.py); тест-раннер - pytest.
+# а pyproject занят другими разделами). Мутируются модули из
+# only_mutate: фасады logic.py приложений, модули слоёв
+# domain/repositories/services/presentation и связка кодогенератора
+# (tools/codegen/src/contract_codegen/drf/{wiring,operations}.py,
+# universal/pymap.py); полный список - в backend/setup.cfg.
+# Тест-раннер - pytest.
 #
 # Non-blocking: провал (выжившие мутанты) не падает джобой и ничего
 # не выгружает. Результаты смотрят вручную (workflow_dispatch) по
@@ -40,7 +42,7 @@ jobs:
           cache-dependency-glob: backend/uv.lock
       - run: uv sync --locked
       - name: Stage OpenAPI spec for the mutants copy
-        # dmr_codegen.foodgram.entry ищет корень backend маркером
+        # contract_codegen.foodgram.entry ищет корень backend маркером
         # src/foodgram вверх по дереву: в mutants-копии это mutants/,
         # поэтому REPO_ROOT = backend/ и боевой спеке нужен дубль по
         # пути backend/postman/specs/openapi.yaml (в реальном дереве

@@ -9,7 +9,7 @@ name: codegen
 
 on:
   push:
-    branches: [main]
+    branches: [main, praktikum-ci]
     paths:
       - "backend/tools/codegen/**"
       - "backend/src/api/generated/**"

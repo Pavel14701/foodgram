@@ -2,7 +2,7 @@
 
 from django.contrib import admin
 from django.urls import include, path
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 
 from api.docs import openapi_json
 from api.docs_access import staff_docs
@@ -16,6 +16,15 @@ urlpatterns = [
     # Документация: staff-only в проде, открыта при DEBUG
     # (см. api/docs_access). Схема - сгенерированная копия бандла
     # спеки (api/docs.py); UI - локальные шаблоны с CDN-скриптами.
+    # /api/docs/ без суффикса - это адрес из README, отдаём редирект
+    # на redoc, чтобы ссылка из документации не вела на 404.
+    path(
+        "api/docs/",
+        staff_docs(
+            RedirectView.as_view(pattern_name="redoc", permanent=False)
+        ),
+        name="docs",
+    ),
     path(
         "api/docs/openapi.json/",
         staff_docs(openapi_json),

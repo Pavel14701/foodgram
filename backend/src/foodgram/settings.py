@@ -91,7 +91,7 @@ def validate_secret_key(*, debug: bool, secret: str) -> None:
     raise ImproperlyConfigured(
         "DJANGO_SECRET_KEY не задан или равен известной заглушке, "
         "а DJANGO_DEBUG=0 (рабочий контур). Задайте длинную случайную "
-        "строку в окружении/`.env` — например: "
+        "строку в окружении/`.env` - например: "
         '`python -c "import secrets; print(secrets.token_urlsafe(64))"`.',
     )
 
@@ -372,6 +372,10 @@ PRESIGN_EXPIRES_IN = _env_int("PRESIGN_EXPIRES_IN", 300)
 BASE_URL = _env_str("BASE_URL", "http://localhost:5173").rstrip("/")
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Русский интерфейс админки и перевод ошибок фреймворка (валидация,
+# DRF-сообщения в телах API тоже становятся русскими - принято).
+LANGUAGE_CODE = "ru-RU"
 
 USE_TZ = True
 TIME_ZONE = "UTC"

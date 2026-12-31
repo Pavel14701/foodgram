@@ -7,8 +7,6 @@ import sys
 def main() -> None:
     """Точка входа management-команд Django."""
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "foodgram.settings")
-    # fail-fast: рабочие команды (в т.ч. migrate в compose) не стартуют
-    # с заглушкой SECRET_KEY при DJANGO_DEBUG=0
     from foodgram.settings import DEBUG, SECRET_KEY, validate_secret_key
 
     validate_secret_key(debug=DEBUG, secret=SECRET_KEY)

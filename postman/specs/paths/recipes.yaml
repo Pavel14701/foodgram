@@ -70,7 +70,7 @@
       - lunch
     responses:
       '200':
-        description: DMR-пагинированный список рецептов
+        description: Пагинированный список рецептов
         content:
           application/json:
             schema:
@@ -132,8 +132,6 @@
         $ref: ../responses.yaml#/BadRequest
       '401':
         $ref: ../responses.yaml#/Unauthorized
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
   post:
     tags:
     - Recipes
@@ -249,8 +247,6 @@
         $ref: ../responses.yaml#/Unauthorized
       '403':
         $ref: ../responses.yaml#/Forbidden
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
 /api/v1/recipes/download_shopping_cart/:
   get:
     tags:
@@ -362,8 +358,6 @@
         $ref: ../responses.yaml#/Unauthorized
       '404':
         $ref: ../responses.yaml#/NotFound
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
   patch:
     tags:
     - Recipes
@@ -463,8 +457,6 @@
         $ref: ../responses.yaml#/Forbidden
       '404':
         $ref: ../responses.yaml#/NotFound
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
   delete:
     tags:
     - Recipes
@@ -556,8 +548,6 @@
         $ref: ../responses.yaml#/Unauthorized
       '404':
         $ref: ../responses.yaml#/NotFound
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
   delete:
     tags:
     - Recipes
@@ -602,8 +592,6 @@
               link: http://localhost/recipes/7/
       '404':
         $ref: ../responses.yaml#/NotFound
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
 /api/v1/recipes/{recipe_id}/shopping_cart/:
   post:
     tags:
@@ -671,8 +659,6 @@
         $ref: ../responses.yaml#/Unauthorized
       '404':
         $ref: ../responses.yaml#/NotFound
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
   delete:
     tags:
     - Recipes

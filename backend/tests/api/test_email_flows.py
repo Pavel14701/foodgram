@@ -9,6 +9,7 @@ outbox (OutboxLetter) - тесты проверяют строки и выним
 import datetime as dt
 import json
 import re
+from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any
 
@@ -19,7 +20,7 @@ from api.errors import DomainError
 from api.generated.contracts import LoginCommand
 from foodgram.infra.di import resolve_mailer
 from foodgram.infra.mailer import Letter, MemoryMailer
-from foodgram.models import AuthToken, EmailToken, User
+from foodgram.models import AuthToken, EmailToken, User, hash_token
 from foodgram.repositories import email_tokens
 from foodgram.services import authentication
 from mailings.domain.unsubscribe import make_unsubscribe_token
@@ -34,7 +35,7 @@ PASSWORD = "secret-pass-1"
 NEW_PASSWORD = "New-pass-1234"
 
 
-def _post(client: Client, url: str, payload: dict[str, str]) -> Any:
+def _post(client: Client, url: str, payload: Mapping[str, str]) -> Any:
     """POST JSON без авторизации; ответ тестового клиента Django."""
     return client.post(
         url,
@@ -286,7 +287,10 @@ def test_reset_password_confirm_changes_password_and_revokes_sessions(
     token_for: str,
 ) -> None:
     """Сброс по ссылке: пароль сменён, все AuthToken отозваны."""
-    assert AuthToken.objects.filter(user=user).count() == 1
+    user_tokens = AuthToken.objects.filter(user=user)
+    assert user_tokens.count() == 1
+    # До сброса строка прежнего токена есть в БД (ключи хранятся хэшем)
+    assert AuthToken.objects.filter(key=hash_token(token_for)).exists()
     raw = email_tokens.issue(
         user=user,
         kind=EmailToken.KIND_RESET_PASSWORD,
@@ -299,8 +303,8 @@ def test_reset_password_confirm_changes_password_and_revokes_sessions(
     )
     assert response.status_code == HTTPStatus.NO_CONTENT
     # Сессии закрыты на всех устройствах: прежний токен удалён из БД
-    assert AuthToken.objects.filter(user=user).count() == 0
-    assert not AuthToken.objects.filter(key=token_for[:64]).exists()
+    assert user_tokens.count() == 0
+    assert not AuthToken.objects.filter(key=hash_token(token_for)).exists()
     user.refresh_from_db()
     assert user.check_password(NEW_PASSWORD)
 

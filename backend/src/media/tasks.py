@@ -38,6 +38,8 @@ def convert_to_avif(*, model: str, pk: int, key: str) -> str:
     Идемпотентна (guard'ы в converter.run_conversion); причина исхода
     возвращается строкой и логируется.
     """
+    # Импорт на месте: di тянет весь транспорт (api.generated и сервисы),
+    # задача обязана импортироваться до django.setup() при autodiscover
     from foodgram.infra.di import resolve_storage
 
     reason = converter.run_conversion(
@@ -70,6 +72,8 @@ def delete_media_object(key: str) -> None:
     Ссылка на ключ могла остаться в другой строке (клиент передал один
     ключ дважды) - тогда объект остаётся, пока жива любая ссылка.
     """
+    # Импорт на месте по той же причине, что в convert_to_avif:
+    # di тянет весь транспорт, и модуль импортируется до django.setup()
     from foodgram.infra.di import resolve_storage
     from media.services.registry import key_referenced_anywhere
 

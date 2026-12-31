@@ -13,7 +13,7 @@ class Command(BaseCommand):
     help = (  # noqa: VNE003
         "Создаёт/обновляет суперпользователя из DJANGO_SUPERUSER_EMAIL/"
         "DJANGO_SUPERUSER_PASSWORD (+ DJANGO_SUPERUSER_USERNAME); "
-        "без переменных — no-op"
+        "без переменных - no-op"
     )
 
     def handle(self, *args: object, **options: object) -> None:
@@ -45,12 +45,12 @@ class Command(BaseCommand):
         user.is_superuser = True
         user.is_active = True
         user.save(
-            update_fields=[
+            update_fields=(
                 "password",
                 "is_staff",
                 "is_superuser",
                 "is_active",
-            ],
+            ),
         )
         self.stdout.write(
             self.style.SUCCESS(

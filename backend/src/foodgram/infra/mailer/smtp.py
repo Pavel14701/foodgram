@@ -43,7 +43,7 @@ class DjangoMailer:
             subject=letter.subject,
             body=letter.text,
             from_email=self._from_email,
-            to=[letter.to],
+            to=(letter.to,),
             headers=(
                 raw_header_values(letter.headers) if letter.headers else None
             ),

@@ -120,7 +120,7 @@ def _validate_file_part(file_part: str, ref: str) -> None:
     parts = urlsplit(file_part)
     if parts.scheme or parts.netloc:
         msg = (
-            f"$ref {ref!r} — внешний URL/URI, запрещено: разрешены только"
+            f"$ref {ref!r} - внешний URL/URI, запрещено: разрешены только"
             " относительные пути к файлам внутри postman/specs/"
         )
         raise BundleSpecError(msg)
@@ -130,7 +130,7 @@ def _validate_file_part(file_part: str, ref: str) -> None:
         or Path(file_part).is_absolute()
     ):
         msg = (
-            f"$ref {ref!r} — абсолютный путь или обратные слэши,"
+            f"$ref {ref!r} - абсолютный путь или обратные слэши,"
             " запрещено: разрешены только относительные POSIX-пути"
             " внутри postman/specs/"
         )
@@ -141,7 +141,7 @@ def _pointer_segments(pointer: str, ref: str) -> tuple[str, ...]:
     """Разбирает указатель ``#/a/b`` на сегменты (с ~0/~1-раскодировкой)."""
     if not pointer.startswith(POINTER_SEPARATOR):
         msg = (
-            f"$ref {ref!r}: некорректный указатель {pointer!r} —"
+            f"$ref {ref!r}: некорректный указатель {pointer!r} -"
             " ожидается форма '#/имя/узла'"
         )
         raise BundleSpecError(msg)
@@ -281,7 +281,7 @@ class _Assembler:
         if PATHS_KEY in root:
             msg = (
                 f"{ROOT_SOURCE_NAME} не должен содержать секцию"
-                f" {PATHS_KEY} — она собирается из {PATHS_DIR}/*.yaml"
+                f" {PATHS_KEY} - она собирается из {PATHS_DIR}/*.yaml"
             )
             raise BundleSpecError(msg)
         components = self._merge_components(root)
@@ -601,7 +601,7 @@ def _diff_summary(committed: str, rebuilt: str) -> str:
         start=1,
     ):
         if old != new:
-            lines.append(f"  первое отличие — строка {number}:")
+            lines.append(f"  первое отличие - строка {number}:")
             lines.append(f"    закоммичено: {old[:DIFF_SNIPPET_LIMIT]}")
             lines.append(f"    пересобрано: {new[:DIFF_SNIPPET_LIMIT]}")
             break

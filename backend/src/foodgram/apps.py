@@ -14,3 +14,4 @@ class FoodgramConfig(AppConfig):
     """AppConfig foodgram."""
 
     name = "foodgram"
+    verbose_name = "Пользователи и авторизация"

@@ -46,8 +46,6 @@
               avatar: null
       '400':
         $ref: ../responses.yaml#/BadRequest
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
       '429':
         $ref: ../responses.yaml#/TooManyRequests
   get:
@@ -65,7 +63,7 @@
     - $ref: ../parameters.yaml#/Limit
     responses:
       '200':
-        description: DMR-пагинированный список пользователей
+        description: Пагинированный список пользователей
         content:
           application/json:
             schema:
@@ -93,8 +91,6 @@
         $ref: ../responses.yaml#/BadRequest
       '401':
         $ref: ../responses.yaml#/Unauthorized
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
 /api/v1/users/me/:
   get:
     tags:
@@ -125,8 +121,6 @@
               avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
       '401':
         $ref: ../responses.yaml#/Unauthorized
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
   patch:
     tags:
     - Users
@@ -162,8 +156,6 @@
         $ref: ../responses.yaml#/BadRequest
       '401':
         $ref: ../responses.yaml#/Unauthorized
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
 /api/v1/users/set_password/:
   post:
     tags:
@@ -240,8 +232,6 @@
         $ref: ../responses.yaml#/Unauthorized
       '403':
         $ref: ../responses.yaml#/Forbidden
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
   delete:
     tags:
     - Users
@@ -407,5 +397,3 @@
         $ref: ../responses.yaml#/Unauthorized
       '404':
         $ref: ../responses.yaml#/NotFound
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity

@@ -1,12 +1,12 @@
 openapi: 3.1.0
 info:
-  title: 'Голден-фикстура: DMR-конверт пагинации'
+  title: 'Голден-фикстура: конверт пагинации контракта'
   version: 1.0.0
   description: |
-    Минимальная спека для голден-теста кодогенератора: DMR-конверт
-    пагинации PaginatedX ({count, num_pages, per_page, page: {number,
-    object_list}}) — схема выводится из schemas.py (derive_skip_schemas)
-    и превращается в Paginated[Item] в contracts/controllers.
+    Минимальная спека для голден-теста кодогенератора: конверт
+    пагинации контракта PaginatedX ({count, num_pages, per_page, page: {number,
+    object_list}}) - схема выводится из schemas.py (derive_skip_schemas)
+    и превращается в Paginated[Item] в contracts.
     Форма конверта скопирована с PaginatedRecipeOut боевой спеки.
     Операция с optional-auth (security: [{}, {tokenAuth: []}]).
 paths:
@@ -62,7 +62,7 @@ components:
           maxLength: 100
     PaginatedWidgetOut:
       type: object
-      description: DMR-пагинированный список виджетов.
+      description: Пагинированный список виджетов (конверт контракта).
       additionalProperties: false
       required: [count, num_pages, per_page, page]
       properties:

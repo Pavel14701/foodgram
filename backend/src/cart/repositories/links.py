@@ -5,6 +5,8 @@
 ограничению БД), удаление отсутствующей связки - DomainError (400).
 """
 
+from http import HTTPStatus
+
 from django.db import IntegrityError, transaction
 
 from api.errors import AlreadyExists, DomainError, NotFound
@@ -39,4 +41,4 @@ def remove_link(user_id: int, recipe_id: int, model: LinkModel) -> None:
         recipe_id=recipe_id,
     ).delete()
     if deleted == 0:
-        raise DomainError("nothing to remove", status=400)
+        raise DomainError("nothing to remove", status=HTTPStatus.BAD_REQUEST)

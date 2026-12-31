@@ -26,7 +26,7 @@ def upsert_users(payload: dict[str, Any]) -> list[str]:
         if existing is not None:
             if existing.mailouts_enabled:
                 existing.mailouts_enabled = False
-                existing.save(update_fields=["mailouts_enabled"])
+                existing.save(update_fields=("mailouts_enabled",))
             continue
         user_model.objects.create_user(
             email=email,

@@ -47,7 +47,7 @@ def confirm_email(*, command: ConfirmEmailCommand) -> None:
     if user is None:
         raise DomainError(
             ERR_EMAIL_TOKEN_INVALID,
-            loc=["token"],
+            loc=("token",),
             status=HTTPStatus.BAD_REQUEST,
         )
     # Первый раз - момент подтверждения; повторно - сохраняем первый
@@ -55,7 +55,7 @@ def confirm_email(*, command: ConfirmEmailCommand) -> None:
     # Активация нужна только при AUTH_EMAIL_ACTIVATION_REQUIRED, но
     # idемпотентное True безопасно и для всегда-активных аккаунтов
     user.is_active = True
-    user.save(update_fields=["email_confirmed_at", "is_active"])
+    user.save(update_fields=("email_confirmed_at", "is_active"))
 
 
 def resend_email_confirm(

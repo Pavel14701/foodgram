@@ -14,6 +14,7 @@ import structlog
 from django.db import transaction
 
 from media.domain.avif import is_avif_key
+from media.services.registry import bindings, scannable_rows
 
 logger = structlog.get_logger(__name__)
 
@@ -34,8 +35,6 @@ def enqueue_existing_media() -> int:
     и ручной перезапуск): существующие оригиналы, загруженные до
     появления обработки, конвертируются теми же задачами.
     """
-    from media.services.registry import bindings, scannable_rows
-
     queued = 0
     for binding in bindings():
         for row_pk, key in scannable_rows(binding):

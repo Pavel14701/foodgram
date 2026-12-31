@@ -190,14 +190,9 @@ class ShoppingListPDF(FPDF):
             self.set_font(FONT_FAMILY, style="", size=FOOTER_SIZE)
             self.set_xy(MARGIN, -12.5)
             self.cell(62.0, 4.5, text=SITE_DOMAIN, align="L")
-            self.cell(
-                0,
-                4.5,
-                text=(
-                    f"{FOOTER_CREDIT} · страница {self.page_no()} из {{nb}}"
-                ),
-                align="R",
-            )
+            page_number = self.page_no()
+            credit = f"{FOOTER_CREDIT} · страница {page_number} из {{nb}}"
+            self.cell(0, 4.5, text=credit, align="R")
 
     # --- шапка ------------------------------------------------------------
 

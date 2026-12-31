@@ -10,6 +10,7 @@ recipes.domain.blocks.normalize_layout: одна реализация "чужо�
 строже - recipes.domain.blocks.resolve_layout).
 """
 
+from collections.abc import Mapping
 from typing import Any
 
 from foodgram.seeding.reporter import SeedReporter
@@ -24,7 +25,7 @@ from recipes.models import (
 
 def seed_blocks(
     recipe: Recipe,
-    recipe_data: dict[str, Any],
+    recipe_data: Mapping[str, Any],
     files_context: SeedFilesContext,
     reporter: SeedReporter,
 ) -> None:
@@ -88,14 +89,14 @@ def seed_explicit_blocks(
                 reporter=reporter,
             )
         else:
-            reporter.info(f"  неизвестный kind блока {kind!r} — пропущен")
+            reporter.info(f"  неизвестный kind блока {kind!r} - пропущен")
         if block_created:
             next_order += 1
 
 
 def seed_legacy_blocks(
     recipe: Recipe,
-    recipe_data: dict[str, Any],
+    recipe_data: Mapping[str, Any],
     files_context: SeedFilesContext,
     reporter: SeedReporter,
 ) -> None:
@@ -129,16 +130,23 @@ def seed_legacy_blocks(
     ):
         kind = attachment.get("kind")
         if kind == "link":
+            url = str(attachment.get("url") or "")
+            if not url:
+                reporter.info(
+                    f"  у вложения {files_context.recipe_index:03d}-{number}"
+                    " не указан url - пропущен",
+                )
+                continue
             RecipeBlock.objects.create(
                 recipe=recipe,
                 kind=RecipeBlock.KIND_VIDEO_LINK,
-                url=attachment["url"],
+                url=url,
                 order=next_order,
             )
             next_order += 1
             continue
         if kind != "image":
-            reporter.info(f"  неизвестный kind вложения {kind!r} — пропущен")
+            reporter.info(f"  неизвестный kind вложения {kind!r} - пропущен")
             continue
         object_key = upload_seed_file(
             files_context,
@@ -164,10 +172,13 @@ def _seed_block_text(
     order: int,
     reporter: SeedReporter,
 ) -> bool:
-    """text-блок из явных "blocks"; пустой text - пропуск. Создан?"""
+    """Создаёт text-блок из явных "blocks"; пустой text пропускается.
+
+    Возвращает True, если блок создан.
+    """
     text = str(block_data.get("text") or "")
     if not text:
-        reporter.info(f"  text-блок (order {order}) без текста — пропущен")
+        reporter.info(f"  text-блок (order {order}) без текста - пропущен")
         return False
     RecipeBlock.objects.create(
         recipe=recipe,
@@ -187,10 +198,10 @@ def _seed_block_image(
     *,
     reporter: SeedReporter,
 ) -> bool:
-    """image-блок: файл из data-dir + layout (только у image).
+    """Создаёт image-блок: файл из data-dir + layout (только у image).
 
     Неизвестный layout молча становится "normal"; файла нет -
-    предупреждение, блок пропущен. Создан?
+    предупреждение, блок пропущен. Возвращает True, если блок создан.
     """
     object_key = upload_seed_file(
         files_context,
@@ -220,10 +231,13 @@ def _seed_block_video_link(
     order: int,
     reporter: SeedReporter,
 ) -> bool:
-    """video_link-блок из явных "blocks"; без url - пропуск. Создан?"""
+    """Создаёт video_link-блок из явных "blocks"; без url пропускается.
+
+    Возвращает True, если блок создан.
+    """
     url = str(block_data.get("url") or "")
     if not url:
-        reporter.info(f"  video_link-блок (order {order}) без url — пропущен")
+        reporter.info(f"  video_link-блок (order {order}) без url - пропущен")
         return False
     RecipeBlock.objects.create(
         recipe=recipe,
@@ -243,12 +257,12 @@ def _seed_block_gallery(
     *,
     reporter: SeedReporter,
 ) -> bool:
-    """gallery-блок: строки RecipeGalleryItem из файлов "items" + layout.
+    """Создаёт gallery-блок: строки RecipeGalleryItem из "items" + layout.
 
     Файлы загружаются в порядке массива (order строк - с 0); ни одного
     файла нет - блок пропускается. Layout (вариант показа: normal/
     strip/carousel/collage) чужое/неизвестное значение молча становится
-    "normal". Создан?
+    "normal". Возвращает True, если блок создан.
     """
     item_keys: list[str] = []
     for item_number, raw_file in enumerate(
@@ -265,7 +279,7 @@ def _seed_block_gallery(
         if item_key is not None:
             item_keys.append(item_key)
     if not item_keys:
-        reporter.info(f"  gallery-блок (order {order}) без файлов — пропущен")
+        reporter.info(f"  gallery-блок (order {order}) без файлов - пропущен")
         return False
     gallery_block = RecipeBlock.objects.create(
         recipe=recipe,

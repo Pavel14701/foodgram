@@ -17,13 +17,13 @@ from recipes.repositories.cache import (
 )
 
 
-@receiver([post_save, post_delete], sender=Tag)
+@receiver((post_save, post_delete), sender=Tag)
 def invalidate_tags_cache(**_kwargs: Any) -> None:
     """Любое изменение тегов сбрасывает кэш справочника."""
     cache.delete(TAGS_CACHE_KEY)
 
 
-@receiver([post_save, post_delete], sender=Ingredient)
+@receiver((post_save, post_delete), sender=Ingredient)
 def invalidate_ingredients(**_kwargs: Any) -> None:
     """Любое изменение ингредиентов сбрасывает кэш поиска."""
     invalidate_ingredients_cache()

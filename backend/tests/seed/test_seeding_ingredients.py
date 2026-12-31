@@ -84,7 +84,7 @@ def test_upsert_ingredients_updates_existing_piece_unit(
     eggs.refresh_from_db()
     assert eggs.measurement_unit == PIECE_UNIT
     assert (
-        f"ингредиент: яйца куриные — юнит обновлён на {PIECE_UNIT}"
+        f"ингредиент: яйца куриные - юнит обновлён на {PIECE_UNIT}"
         in reporter.messages
     )
     flour = Ingredient.objects.get(name="мука")

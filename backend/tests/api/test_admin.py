@@ -126,8 +126,7 @@ def test_recipe_presigned_image_url(
     """На странице рецепта - presigned GET из storage-порта."""
     page = staff_client.get(f"/admin/recipes/recipe/{recipe.pk}/change/")
     assert page.status_code == HTTPStatus.OK
-    # InMemoryStorage (тестовый DI) подписывает как "memory://{key}":
-    # админка получает short-lived presigned GET на каждый запрос.
+    # InMemoryStorage (тестовый DI) подписывает как "memory://{key}"
     body = page.content.decode("utf-8")
     assert f"memory://{recipe.image_key}" in body
 

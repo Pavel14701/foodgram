@@ -207,12 +207,12 @@ def _success_status(op: dict[str, Any], op_id: str) -> str:
         str(code) for code in op["responses"] if str(code).startswith("2")
     ]
     if not successes:
-        msg = f"{op_id}: в спеке нет 2xx-ответа — не поддерживается"
+        msg = f"{op_id}: в спеке нет 2xx-ответа - не поддерживается"
         raise ValueError(msg)
     if len(successes) > 1:
         msg = (
             f"{op_id}: несколько 2xx-ответов {sorted(successes)}"
-            " — не поддерживается"
+            " - не поддерживается"
         )
         raise ValueError(msg)
     return successes[0]

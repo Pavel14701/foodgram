@@ -65,7 +65,7 @@ def test_list_recipes_unknown_author_empty(
     """Несуществующий author -> 200 с пустым object_list."""
     response = anon_client.get("/api/v1/recipes/?author=9999")
     assert response.status_code == HTTPStatus.OK
-    assert response.json()["page"]["object_list"] == []
+    assert not response.json()["page"]["object_list"]
 
 
 def test_list_recipes_favorited_anon_empty(
@@ -75,7 +75,7 @@ def test_list_recipes_favorited_anon_empty(
     """is_favorited=1 без токена -> 200 пустой page (не "все")."""
     response = anon_client.get("/api/v1/recipes/?is_favorited=1")
     assert response.status_code == HTTPStatus.OK
-    assert response.json()["page"]["object_list"] == []
+    assert not response.json()["page"]["object_list"]
 
 
 def test_pagination_limit(anon_client: Client, user: User) -> None:

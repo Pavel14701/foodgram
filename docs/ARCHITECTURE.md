@@ -59,8 +59,8 @@ Postman-коллекция из него производятся, а не пи�
 | Технология | Почему выбрана | Какие альтернативы рассматривались |
 |---|---|---|
 | Django 6.1 | зрелый ORM с миграциями и ограничениями на уровне БД, готовая админка для операторов, экосистема; требования дипломного задания формулируются в терминах Django | самописный ASGI-сервис (пришлось бы писать миграции/админку/ORM вручную) |
-| django-modern-rest (dmr) | REST поверх Django с типизированными msgspec-контрактами и генерацией OpenAPI из кода; контроллеры не зависят от форматов | Django REST Framework: сериализаторы слабо типизированы, схема OpenAPI требует ручного согласования с кодом |
-| msgspec | валидирующий разбор с ограничениями (`Meta`) прямо на границе HTTP; скорость и строгие типы | pydantic (медленнее на горячем пути), ручной разбор JSON (нет декларативных ограничений) |
+| Django REST Framework | зрелый транспорт поверх Django: ViewSet'ы, сериализаторы с декларативной валидацией, аутентификация, пагинация, рендереры; транспорт генерируется из контракта своим кодогенератором, ограничения спеки проверяются сериализаторами на границе HTTP | django-modern-rest: транспорт без сериализаторов, но меньше материалов и стабильности; самописный ASGI-сервис (пришлось бы писать аутентификацию и разбор query вручную) |
+| msgspec | типизированные доменные Out-структуры: сервисы возвращают структуры msgspec, транспорт сериализует их в JSON | pydantic (медленнее на горячем пути), ручная сборка dict (нет типов) |
 | PostgreSQL 16 | реляционная модель с внешними ключами, ограничениями уникальности и транзакциями; предметная область «пользователи, рецепты, связки» реляционная по природе | SQLite (только разработка: нет клиент-серверной конкурентности), document-БД (связки many-to-many выражены хуже) |
 | Redis 7 | простой кэш каталога тегов/ингредиентов с версионированием ключей, плюс брокер Celery | memcached (нет структур данных), кэш в памяти процесса (теряется при рестарте, не делится между воркерами) |
 | Garage (S3) | самостоятельное S3-совместимое хранилище в одном бинарнике: presign-загрузка напрямую от клиента, не занимает Django | S3-облако (внешняя зависимость и расход), MinIO (тяжелее для дипломного стенда), файлы на диске Django (нет presign-модели) |
@@ -87,19 +87,29 @@ foodgram/
 |   |   |-- paths/*.yaml        #   7 тематических файлов путей (23 пути /api/v1/**)
 |   |   |-- schemas/*.yaml      #   6 файлов схем DTO
 |   |   |-- parameters.yaml     #   Page, Limit, UserId, RecipeId
-|   |   |-- responses.yaml      #   типовые ответы ошибок (400/401/403/404/422)
+|   |   |-- responses.yaml      #   типовые ответы ошибок (400/401/403/404/429)
 |   |   `-- openapi.yaml        #   бандл - артефакт bundle_spec.py, коммитится
 |   |-- collections/foodgram/   # Postman-коллекция (генерируется из спеки)
 |   `-- clear_db.sh             # удаление тестовых пользователей
 |-- backend/
 |   |-- src/
 |   |   |-- api/                # апп "api": транспортный слой контракта (без моделей)
-|   |   |   |-- generated/      #   10 файлов из кодогенератора - не изменять вручную
-|   |   |   |-- errors.py       #   типы DomainError и глобальный обработчик ошибок
-|   |   |   |-- token_auth.py   #   HeaderTokenAuth с политикой required/optional
+|   |   |   |-- generated/      #   вывод кодогенератора - не изменять вручную:
+|   |   |   |                   #   viewsets/ и serializers/ (по тегам спеки),
+|   |   |   |                   #   urls.py, schemas.py, contracts.py, actor.py,
+|   |   |   |                   #   auth.py, middleware.py, runtime.py,
+|   |   |   |                   #   binary_protocol.py, webhooks.py, openapi.json
+|   |   |   |-- views.py        #   ContractViewSet: auth-набор на операцию
+|   |   |   |-- serialization.py#   StrictSerializer (строгий ввод), QuerySerializer,
+|   |   |   |                   #   OutStructSerializer (UNSET не попадает в JSON)
+|   |   |   |-- error_handler.py#   DRF-обработчик исключений -> ErrorModel
+|   |   |   |-- errors.py       #   типы DomainError и конструкторы тела ошибок
+|   |   |   |-- token_auth.py   #   TokenAuth (BaseAuthentication) required/optional
+|   |   |   |-- pagination.py   #   Page/Paginated: конверт пагинации контракта
+|   |   |   |-- docs.py         #   отдача сгенерированного openapi.json
 |   |   |   |-- docs_access.py  #   staff-доступ к redoc/swagger/openapi.json в проде
-|   |   |   |-- pagination.py   #   пагинация DMR
 |   |   |   |-- renderers.py    #   text/plain (raw-ответы) и заголовки PDF
+|   |   |   |-- templates/api/  #   redoc.html и swagger.html (CDN)
 |   |   |   `-- request.py      #   помощники акторов (required_user и т.п.)
 |   |   |-- foodgram/           # корневой апп: настройки проекта и домен пользователей
 |   |   |   |-- settings.py     #   INSTALLED_APPS, middleware, кэш, S3, БД, почта
@@ -149,8 +159,8 @@ foodgram/
 |   |       |-- tasks.py        #   Celery-задачи (воркер celery-worker)
 |   |       |-- domain/         #   avif.py: чистые правила (ключи, размеры)
 |   |       |-- services/       #   converter.py, registry.py, enqueue.py
-|   |-- tools/codegen/          # uv-workspace пакет dmr-codegen (см. §5)
-|   |-- tests/                  # 535 тестов по слоям: unit/ api/ db/ contract/
+|   |-- tools/codegen/          # uv-workspace пакет contract-codegen (см. §5)
+|   |-- tests/                  # 593 теста по слоям: unit/ api/ db/ contract/
 |   |                           #   infra/ seed/ (+ support/ - помощники)
 |   |-- scripts/                # codegen.py (запуск), bundle_spec.py, schema_check.py
 |   |-- docker/garage/          # garage.toml, bootstrap.sh, Dockerfile.bootstrap
@@ -162,7 +172,7 @@ foodgram/
 |       |   `-- generated/types.ts  # из openapi-typescript - не изменять вручную
 |       |-- di/                 # ports.ts, provider.tsx, QueryProvider, query-cache
 |       |-- pages/ components/  # интерфейс
-|       `-- test/               # обвязка vitest (384 теста)
+|       `-- test/               # обвязка vitest (418 тестов)
 |-- infra/
 |   |-- docker-compose.yml      # прод-стек: nginx + SPA + gunicorn + pg + redis +
 |   |                           #   garage + storage-proxy + celery-worker + mail-worker
@@ -195,15 +205,15 @@ flowchart TD
     PARAMS --> BUNDLER
     BUNDLER --> BUNDLE
 
-    BUNDLE --> CODEGEN["dmr-codegen<br/>(tools/codegen)"]
+    BUNDLE --> CODEGEN["contract-codegen<br/>(tools/codegen)"]
     BUNDLE --> FETYPE["openapi-typescript<br/>frontend: npm run gen:api"]
-    BUNDLE --> VACUUM["vacuum lint<br/>.vacuum.yaml, порог 100/100"]
+    BUNDLE --> VACUUM["vacuum lint<br/>.vacuum.yaml: ошибки блокируют"]
     BUNDLE --> POSTMAN["scripts.postman_collection<br/>postman/collections/foodgram"]
 
     INTROSPECT["интроспекция AST<br/>src/*/logic.py: классы с kw-only методами,<br/>имя метода = snake_case(operationId)"]
     INTROSPECT --> CODEGEN
 
-    CODEGEN --> GEN["api/generated/ - 10 файлов:<br/>urls, controllers, contracts (DTO и 4 порта),<br/>schemas (msgspec), auth, actor, middleware,<br/>runtime, binary_protocol, webhooks"]
+    CODEGEN --> GEN["api/generated/ - 26 python-файлов:<br/>urls (DRF SimpleRouter), viewsets/ и<br/>serializers/ (по тегам спеки), contracts<br/>(Command/Out-структуры и 4 порта), schemas<br/>(msgspec), actor, auth, middleware, runtime,<br/>binary_protocol, webhooks, openapi.json"]
     FETYPE --> TYPES["frontend/src/api/generated/types.ts<br/>(gen:api добавляет prettier)"]
 
     GEN -.->|"повторная генерация без диффа"| CHECK1["CI backend.yml и codegen.yml:<br/>git diff --exit-code"]
@@ -223,7 +233,7 @@ flowchart TD
   байт-в-байт: изменение эмиттера без обновления снапшот-фикстур ломает тест.
   Фикстуры обновляются отдельно от правок кода, с пояснением причины.
 
-## 5. Генератор (tools/codegen, пакет dmr-codegen)
+## 5. Генератор (tools/codegen, пакет contract-codegen)
 
 Отдельный uv-workspace пакет; три слоя, переносимые на другие проекты:
 
@@ -239,10 +249,10 @@ flowchart LR
         INTRO["introspect.py<br/>AST сервисов"]
     end
 
-    subgraph dmr["dmr/ - специфика django-modern-rest"]
+    subgraph drf["drf/ - специфика Django REST Framework"]
         OPS["operations.py"]
         WIRING["wiring.py<br/>аргументы вызова по конвенции"]
-        EMIT["emit_{schemas,contracts,<br/>controllers,urls,auth,<br/>binary,webhooks}.py"]
+        EMIT["emit_{contracts,serializers,<br/>viewsets,urls,auth,binary,<br/>docs,templates,webhooks}.py"]
         ENGINE["engine.py<br/>build_artifacts/generate"]
         CLI["cli.py"]
     end
@@ -263,16 +273,17 @@ flowchart LR
 Связывание операции с кодом выполняется по конвенции (таблиц привязки нет):
 в аппе должен существовать класс с методом `snake_case(operationId)` с
 kw-only параметрами; имена параметров определяют источники значений:
-`payload` - тело запроса, `viewer`/`current_token` - необязательная
-аутентификация, `user` - обязательная, остальные - query/path. Неразрешённый
-параметр - ошибка генерации с пояснением. **Порты сервисов генерируются**
-из интроспекции (сейчас четыре: AuthUsers, Catalog, Recipes, Cart):
-протокол не расходится с логикой по построению. Собственные протоколы аппов
-допускаются везде, кроме `api/generated/`.
+`command` - все поля тела, query и path операции сразу, `payload` - только
+тело запроса, `actor` - субъект по auth-режиму операции,
+`user`/`viewer`/`current_token` - явные акторы, остальные - query/path.
+Неразрешённый параметр - ошибка генерации с пояснением. **Порты сервисов
+генерируются** из интроспекции (сейчас четыре: AuthUsers, Catalog,
+Recipes, Cart): протокол не расходится с логикой по построению.
+Собственные протоколы аппов допускаются везде, кроме `api/generated/`.
 
-Запуск: `uv run python -m scripts.codegen` (переходник) или консольные
-команды `foodgram-codegen` / `dmr-codegen`. Признак согласованности:
-повторный запуск не создаёт изменений в git.
+Запуск: `uv run python -m scripts.codegen` (переходник) или консольная
+команда `contract-codegen`. Признак согласованности: повторный запуск
+не создаёт изменений в git.
 
 ## 6. Слои бэкенда и границы
 
@@ -323,8 +334,8 @@ domain -> только api.errors (общий контракт ошибок)
   (`recipes`), `CartService` (`cart`), `AuthUsersService` (`foodgram`);
   публичные сигнатуры и конструкторы фиксированы (AST-скан
   `src/*/logic.py`, см. §4-5), классы только DI + делегирование слоям;
-- **`api/` - каркас** транспорта: контроллеры/ошибки/throttle без
-  доменной логики;
+- **`api/` - каркас** транспорта: viewsets/сериализаторы/ошибки/throttle
+  без доменной логики;
 - **`foodgram/infra` и `foodgram/seeding` - инфраструктура**: dishka-DI,
   storage/PDF/mailer-адаптеры (с портами), сидирование - вне слоёв домена;
   каркас проекта (`settings.py`, `urls.py`, `wsgi.py`) на корне
@@ -337,9 +348,10 @@ domain -> только api.errors (общий контракт ошибок)
 ```mermaid
 flowchart TD
     subgraph api_app["апп api - транспорт (изолирован от БД и логики)"]
-        CONTROLLERS["generated/controllers.py<br/>DMR-контроллеры"]
-        CONTRACTS["generated/contracts.py<br/>DTO (msgspec) и порты"]
-        GLUE["errors, token_auth,<br/>renderers, pagination"]
+        VIEWSETS["generated/viewsets/*.py<br/>DRF ViewSet'ы по тегам спеки"]
+        SERIALIZERS["generated/serializers/*.py<br/>ввод (StrictSerializer -> to_struct)<br/>и вывод Out-структур"]
+        CONTRACTS["generated/contracts.py<br/>Command/Out-структуры (msgspec) и порты"]
+        GLUE["views.ContractViewSet, error_handler,<br/>token_auth, renderers, pagination"]
     end
 
     subgraph facades["фасады кодогена - logic.py каждого аппа"]
@@ -358,8 +370,9 @@ flowchart TD
     MODELS["models.py + migrations/<br/>каждого аппа"]
     INFRA["foodgram/infra/: di.py (dishka),<br/>storage/, pdf/, mailer/, ports.py"]
 
-    CONTROLLERS -->|"только resolve(порт)"| CONTRACTS
-    CONTROLLERS -->|resolve| INFRA
+    VIEWSETS -->|"сериализаторы: is_valid -> to_struct"| SERIALIZERS
+    VIEWSETS -->|"только resolve(порт)"| CONTRACTS
+    VIEWSETS -->|resolve| INFRA
     LOGIC_F --> SERV
     LOGIC_R --> SERV
     LOGIC_R --> PRES
@@ -379,12 +392,12 @@ flowchart TD
 | Правило | Что проверяет |
 |---|---|
 | `api/generated` не импортирует `*.models`, `*.logic`, `django.db` | `tools/codegen/tests/test_generated_isolation.py` (анализ импортов) |
-| Контроллеры получают сервисы только через порты | та же проверка |
+| ViewSet'ы получают сервисы только через порты | та же проверка |
 | Кросс-апп импорты **сервисов** запрещены (модели разрешены) | ревью и конвенция |
 | Методы `logic.py` kw-only, сигнатуры согласованы со спекой | интроспекция генератора: несоответствие - ошибка генерации |
-| Единственная точка api -> models: `AuthToken` в `runtime.py` | перечислена явно в проверке изоляции |
+| Единственная точка api -> models: `AuthToken` в `token_auth.py` | перечислена явно в проверке изоляции |
 | Маркер теста = каталог слоя (`tests/unit` -> `pytest.mark.unit` и т.д.) | `pytest_collection_modifyitems` в `tests/conftest.py` |
-| Модули слоёв под строгим pyright и мутационным прогоном | одинаковые списки в `pyproject.toml [tool.pyright]` и `setup.cfg [mutmut]` |
+| Модули слоёв под строгим pyright и мутационным прогоном | перечни в `pyproject.toml [tool.pyright]` и `setup.cfg [mutmut]`; перечень mutmut шире: плюс wiring/operations/pymap генератора |
 
 ## 7. Жизненный цикл запроса
 
@@ -393,7 +406,7 @@ sequenceDiagram
     participant C as Клиент (SPA/curl)
     participant N as nginx (прод)
     participant MW as цепочка middleware
-    participant G as DMR-контроллер (generated)
+    participant G as DRF ViewSet (generated)
     participant DI as dishka (infra/di)
     participant L as logic.py (сервис)
     participant DB as PostgreSQL
@@ -404,12 +417,13 @@ sequenceDiagram
     MW->>MW: find_user_by_token:<br/>SHA-256(raw) -> запись AuthToken,<br/>истёк или неактивен -> (None, None)
     MW->>G: request.auth_token и request.user
     G->>G: TokenAuth (required/optional):<br/>нет токена при required -> 401,<br/>предъявлен недействительный -> 401 (даже на optional)
-    G->>G: разбор тела/query в DTO через msgspec<br/>(ограничения Meta из спеки, неверно -> 400/422)
+    G->>G: разбор query/tела сериализатором контракта<br/>(сгенерированный ListRecipesQuerySerializer,<br/>неверное значение -> 400)
+    G->>G: to_struct() -> ListRecipesCommand (msgspec)
     G->>DI: RUNTIME.resolve(RecipesServicePort)
     DI->>L: RecipesService (scope APP)
     L->>DB: ORM: select_related/prefetch,<br/>Exists для is_favorited/is_in_shopping_cart
     DB-->>L: строки
-    L-->>G: Paginated[RecipeOut] / DTO
+    L-->>G: Paginated[RecipeListOut] / Out-структура
     G-->>C: JSON (или raw: text/plain / PDF с Content-Disposition)
 ```
 
@@ -417,7 +431,7 @@ sequenceDiagram
 `loc`) возвращает ErrorModel; `OverflowError` (целое вне диапазона int64 в
 query/path) и `DataError` (недопустимые байты в тексте) переводятся в
 **400** - оба случая найдены прогонами schemathesis и обработаны
-централизованно в `api/errors.py`.
+централизованно в `api/error_handler.py`.
 
 ## 8. Аутентификация
 
@@ -450,8 +464,8 @@ sequenceDiagram
 - **Срок жизни фиксированный от момента выдачи** (не скользящий),
   `AUTH_TOKEN_TTL_DAYS` (переменная окружения, по умолчанию 14). Бессрочных
   токенов нет: `issue()` с явным `expires_at=None` завершается ошибкой.
-- Истечение проверяется через `is_active` (паттерн эталонной модели dmr):
-  `user.is_active and not is_expired`.
+- Истечение проверяется через `is_active` (классический паттерн
+  эталонной token-модели): `user.is_active and not is_expired`.
 
 ## 9. Внедрение зависимостей (dishka)
 
@@ -478,8 +492,8 @@ flowchart TD
     RECIPES --> P3
     CART --> P4
 
-    CONTROLLERS["generated/controllers.py<br/>resolve(порт)"] --> P1 & P2 & P3 & P4
-    TESTS["tests/di.py: замена на InMemoryStorage<br/>и InMemoryRedis (conftest)"] --> S3
+    VIEWSETS["generated/viewsets/*.py<br/>resolve(порт)"] --> P1 & P2 & P3 & P4
+    TESTS["tests/support/di.py: замена на InMemoryStorage<br/>и InMemoryRedis (conftest)"] --> S3
 ```
 
 Класс и порт разрешаются в один и тот же экземпляр (фабрика-перенаправление).

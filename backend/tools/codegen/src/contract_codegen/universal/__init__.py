@@ -1,4 +1,4 @@
-"""Универсальный слой кодогенератора: без Django и без DMR.
+"""Универсальный слой кодогенератора: без Django и без DRF.
 
 Копируется в другой проект как есть: naming, spec (чтение OpenAPI),
 pymap (JSON Schema -> Python-типы), structs (эмиттер msgspec.Struct),

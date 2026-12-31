@@ -15,6 +15,7 @@ import yaml
 
 from foodgram.logic import AuthUsersService
 from foodgram.models import EmailToken
+from mailings.models import OutboxLetter
 
 pytestmark = pytest.mark.contract
 
@@ -90,8 +91,6 @@ def test_mail_link_routes_are_documented_in_bundle() -> None:
 
 def test_email_token_kinds_match_outbox_kinds() -> None:
     """Строковые значения kind токенов и outbox не разошлись."""
-    from mailings.models import OutboxLetter
-
     assert OutboxLetter.Kind.CONFIRM_EMAIL.value == (
         EmailToken.KIND_CONFIRM_EMAIL
     )

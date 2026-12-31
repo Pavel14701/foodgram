@@ -1,4 +1,4 @@
-"""Автогенерируется codegen.py — не править руками."""
+"""Автогенерируется contract-codegen - не править руками."""
 
 from typing import Any
 
@@ -42,7 +42,7 @@ def _build_anon_actor(request: Any) -> AnonActor:
 
 
 class _Runtime:
-    """Рукописный runtime-слой контроллеров. Поля — статические."""
+    """Рукописный runtime-слой контроллеров. Поля - статические."""
 
     resolve = staticmethod(resolve)
     build_auth_actor = staticmethod(_build_auth_actor)

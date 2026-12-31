@@ -27,7 +27,9 @@ src/
 |   `-- query-cache.ts       # queryKeys, STALE-времена, обновление кэша после мутаций
 |-- configs/                 # tags.ts (дефолтные теги и их порядок), errors.ts,
 |                            # colors.ts, navigation.tsx
-|-- pages/<page>/            # маршруты; бочка src/pages/index.ts
+|-- pages/<page>/            # маршруты; бочка src/pages/index.ts;
+|                            #   стили страницы рецепта - партиалы
+|                            #   pages/recipe/_*.scss (@use в recipe.module.scss)
 |-- components/<name>/       # index.tsx + *.module.scss (+ сгенерированный *.scss.d.ts)
 |-- styles/                  # tokens, mixins, global
 |-- fonts/ images/
@@ -86,14 +88,20 @@ src/
   проверяет регрессионный тест `src/configs/tags.test.ts`. Ряд фильтров
   каталога строится по этому порядку; на карточке рецепта теги
   показываются дефолтными первыми, до трёх штук плюс счётчик «+N».
-- Цветовая конвенция стилей проверяется статическим тестом
+- Конвенции вёрстки и цвета проверяет статический тест
   `src/test/styles-regressions.test.ts`: акцентный синий
-  (`t.$color-accent`) разрешён только селекторам из allowlist; проверку
-  реализует `findAccentViolations` в `src/test/scss-rules.ts`.
+  (`t.$color-accent`) разрешён только селекторам из allowlist
+  (`findAccentViolations` в `src/test/scss-rules.ts`), плюс правила
+  раскладки карточки и страницы рецепта, которые в jsdom не проверить.
+  Стили страницы рецепта собраны из частей: `pages/recipe.module.scss`
+  подключает партиалы `pages/recipe/_*.scss` через `@use`, тест читает
+  их конкатенацию; исходники редактора рецепта
+  (`components/recipe-form`) он проверяет так же - конкатенацией
+  `index.tsx` и его секций.
 
 ## 6. Тесты
 
-384 теста в 38 файлах: адаптеры всех доменов (`auth`, `recipes`,
+418 тестов в 47 файлах: адаптеры всех доменов (`auth`, `recipes`,
 `mailings` и другие), конфигурация ошибок и тегов, `di/query-cache`,
 утилиты (`ingredients`, `recipe-blocks`, `video-links`, `page-param`),
 компоненты (recipe-form с предпросмотром, recipe-blocks с вариантами
@@ -101,8 +109,12 @@ src/
 email-settings, pagination, checkbox-group, protected-route, button,
 input), страницы (signin, signup, single-card, cart, subscriptions,
 user, email-confirm, forgot-password, reset-password-confirm,
-unsubscribe, not-found) и статические тесты стилей. Обёртка QueryClient:
-`src/test/query-test.tsx`; изоляция сети - моки адаптеров.
+unsubscribe, not-found) и статические тесты стилей. Тесты
+`recipe-form` лежат в `components/recipe-form/__tests__/`
+(создание: блоки, ингредиенты, теги, отправка и предпросмотр; режим
+правки) и собирают компонент из тех же частей, что и страница.
+Обёртка QueryClient: `src/test/query-test.tsx`; изоляция сети -
+моки адаптеров.
 
 Запуск: `npm run test:run` либо полный контур `npm run check`.
 

@@ -4,17 +4,16 @@
 tests/di.py), конкретные реализации подключаются в точке сборки.
 """
 
+from dataclasses import dataclass
 from typing import Protocol
 
 
+@dataclass(slots=True)
 class ObjectMeta:
     """Размер и Content-Type объекта."""
 
-    __slots__ = ("content_type", "size")
-
-    def __init__(self, size: int, content_type: str | None) -> None:
-        self.size = size
-        self.content_type = content_type
+    size: int
+    content_type: str | None
 
 
 class ObjectStoragePort(Protocol):

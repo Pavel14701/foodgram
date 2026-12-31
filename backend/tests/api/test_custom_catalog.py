@@ -244,7 +244,7 @@ def test_create_tag_too_long_name_400(auth_client: Client) -> None:
     """Name длиннее 64 символов -> 400."""
     response = auth_client.post(
         "/api/v1/tags/",
-        data=json.dumps({"name": "т" * LONG_NAME_LIMIT + "х"}),
+        data=json.dumps({"name": f"{'т' * LONG_NAME_LIMIT}х"}),
         content_type="application/json",
     )
     assert response.status_code == HTTPStatus.BAD_REQUEST

@@ -22,6 +22,7 @@ recipes.domain.blocks).
 взаимозаменяемых строк RecipeIngredient.group).
 """
 
+from collections.abc import Mapping
 from typing import TYPE_CHECKING, Literal, cast
 
 import msgspec
@@ -200,10 +201,11 @@ def block_out(
                 for gallery_item in block.items.all()
             ],
         )
-    if kind == RecipeBlock.KIND_VIDEO_LINK:
-        payload_url = block.url or ""
-    else:
-        payload_url = keys.public_url(storage, block.object_key or "")
+    payload_url = (
+        (block.url or "")
+        if kind == RecipeBlock.KIND_VIDEO_LINK
+        else keys.public_url(storage, block.object_key or "")
+    )
     return RecipeBlockOut(
         id=block.pk,
         kind=kind,
@@ -340,7 +342,7 @@ def _created_ingredient_out(
     ingredient: Ingredient,
     amount: int,
     group: uuid.UUID | None,
-    rows_by_group: dict[uuid.UUID, list[tuple[Ingredient, int]]],
+    rows_by_group: Mapping[uuid.UUID, list[tuple[Ingredient, int]]],
 ) -> RecipeIngredientOut:
     """Строка состава созданного рецепта с alternatives своей группы."""
     alternatives = [

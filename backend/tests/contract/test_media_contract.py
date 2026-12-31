@@ -6,6 +6,7 @@
 """
 
 import re
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -61,7 +62,7 @@ def _property_pattern(bundle: Any, schema: str, prop: str) -> Any:
 
 @pytest.mark.parametrize("schema,prop", _KEY_PATTERN_PATHS)
 def test_key_pattern_accepts_jpeg_and_avif(
-    bundle: dict[str, Any],
+    bundle: Mapping[str, Any],
     schema: str,
     prop: str,
 ) -> None:
@@ -73,7 +74,7 @@ def test_key_pattern_accepts_jpeg_and_avif(
 
 
 def test_gallery_items_pattern_accepts_avif(
-    bundle: dict[str, Any],
+    bundle: Mapping[str, Any],
 ) -> None:
     """Элементы галереи (RecipeBlockInput.items) допускают .avif."""
     items = _schema(bundle, "RecipeBlockInput")["properties"]["items"]
@@ -83,7 +84,7 @@ def test_gallery_items_pattern_accepts_avif(
 
 
 def test_cover_pattern_still_rejects_foreign_extensions(
-    bundle: dict[str, Any],
+    bundle: Mapping[str, Any],
 ) -> None:
     """Паттерн обложки по-прежнему отсекает посторонние расширения."""
     pattern = re.compile(
@@ -93,7 +94,9 @@ def test_cover_pattern_still_rejects_foreign_extensions(
     assert not pattern.match(f"{_COVER_KEY}.exe")
 
 
-def test_spec_describes_backend_conversion(bundle: dict[str, Any]) -> None:
+def test_spec_describes_backend_conversion(
+    bundle: Mapping[str, Any],
+) -> None:
     """В спеке описана конвертация на бэкенде, а не на клиенте."""
     description = bundle["info"]["description"]
     assert "бэкенд асинхронно конвертирует в AVIF" in description

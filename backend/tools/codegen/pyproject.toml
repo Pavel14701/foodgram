@@ -1,7 +1,7 @@
 [project]
 name = "contract-codegen"
 version = "0.1.0"
-description = "Кодогенератор OpenAPI → django-modern-rest (standalone-пакет)"
+description = "Кодогенератор OpenAPI -> DRF-транспорт Foodgram (standalone-пакет)"
 authors = [
     { name = "Pavel14701", email = "pavelkutia@gmail.com" }
 ]
@@ -47,7 +47,7 @@ force_grid_wrap = 0
 split_on_trailing_comma = true
 src_paths = ["src", "."]
 # foodgram и api обязательны: сгенерированные кодом файлы импортируют
-# api.* и foodgram.* как first-party — иначе isort в golden-тестах
+# api.* и foodgram.* как first-party - иначе isort в golden-тестах
 # переставит импорты и фикстуры разойдутся. Конфиг зеркалит
 # backend/pyproject.toml.
 known_first_party = ["api", "contract_codegen", "foodgram", "scripts", "tests"]
@@ -98,7 +98,7 @@ ignore = [
     "D106",  # nested Meta в моделях
     "D107",  # докстринги не требуются для __init__
     "N818",  # имена доменных ошибок
-    "PLR0913", # сигнатуры сервисов из §10 (list_recipes — 8 параметров)
+    "PLR0913", # сигнатуры сервисов из §10 (list_recipes - 8 параметров)
     "UP040",  # type-алиас без PEP 695: PEP8-проверка платформы гоняет flake8 на Python 3.9, там такой синтаксис не парсится
     "UP046",  # generic-класс без PEP 695: та же причина (flake8 на 3.9)
     "UP047",  # generic-функция без PEP 695: та же причина (flake8 на 3.9)
@@ -121,14 +121,14 @@ files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
 # conftest импортирует Django (для test_codegen_conventions), но
-# django-stubs живёт только в dev-группе backend — здесь стабов нет.
+# django-stubs живёт только в dev-группе backend - здесь стабов нет.
 module = ["django", "django.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # foodgram и api проверяются mypy backend (со своим плагином
 # django-stubs) и не публикуют py.typed; здесь импорты
-# test_codegen_conventions остаются Any — поведенческие тесты
+# test_codegen_conventions остаются Any - поведенческие тесты
 # не зависят от их типов.
 module = ["api", "api.*", "foodgram", "foodgram.*"]
 ignore_missing_imports = true

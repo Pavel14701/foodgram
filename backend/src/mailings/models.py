@@ -36,44 +36,50 @@ class OutboxLetter(models.Model):
         SENT = "sent", "Отправлено"
         FAILED = "failed", "Не отправлено (исчерпаны попытки)"
 
-    to_email = models.EmailField(max_length=254)
-    kind = models.CharField(max_length=32, choices=Kind.choices)
-    subject = models.CharField(max_length=255)
-    body_text = models.TextField()
-    body_html = models.TextField(blank=True, default="")
+    to_email = models.EmailField("адрес получателя", max_length=254)
+    kind = models.CharField("тип письма", max_length=32, choices=Kind.choices)
+    subject = models.CharField("тема", max_length=255)
+    body_text = models.TextField("текст письма")
+    body_html = models.TextField("html письма", blank=True, default="")
     # Персональный подписанный токен отписки: только у массовых kinds
     # (new_recipe/newsletter/digest), у транзакционных пусто. Хранится
     # в открытом виде - то же значение уходит в ссылку футера письма,
     # в логи не попадает (логируется только факт отправки).
     unsubscribe_token = models.CharField(
+        "токен отписки",
         max_length=255,
         blank=True,
         default="",
     )
     status = models.CharField(
+        "статус",
         max_length=16,
         choices=Status.choices,
         default=Status.PENDING,
     )
-    attempts = models.PositiveIntegerField(default=0)
+    attempts = models.PositiveIntegerField("число попыток", default=0)
     # Последняя ошибка SMTP/шаблона; пусто, если отправок ещё не было
-    last_error = models.TextField(blank=True, default="")
-    created_at = models.DateTimeField(auto_now_add=True)
+    last_error = models.TextField("последняя ошибка", blank=True, default="")
+    created_at = models.DateTimeField("дата создания", auto_now_add=True)
     # Ранняя из (created_at, now + next_attempt_delay(attempts))
-    next_attempt_at = models.DateTimeField(default=timezone.now)
-    sent_at = models.DateTimeField(null=True, blank=True)
+    next_attempt_at = models.DateTimeField(
+        "время следующей попытки", default=timezone.now
+    )
+    sent_at = models.DateTimeField("время отправки", null=True, blank=True)
 
     class Meta:
-        indexes = [
+        verbose_name = "исходящее письмо"
+        verbose_name_plural = "исходящие письма"
+        indexes = (
             # Селектор воркера: pending, отсортированные по сроку попытки
             models.Index(
-                fields=["status", "next_attempt_at"],
+                fields=("status", "next_attempt_at"),
                 name="mailings_due_idx",
             ),
-        ]
+        )
 
     def __str__(self) -> str:
-        return f"{self.kind} → {self.to_email} ({self.status})"
+        return f"{self.kind} -> {self.to_email} ({self.status})"
 
 
 class Newsletter(models.Model):
@@ -86,12 +92,18 @@ class Newsletter(models.Model):
     абзацы (разделённые пустой строкой) в фирменном html-шаблоне.
     """
 
-    subject = models.CharField(max_length=255)
-    body_text = models.TextField()
-    created_at = models.DateTimeField(auto_now_add=True)
+    subject = models.CharField("тема", max_length=255)
+    body_text = models.TextField("текст")
+    created_at = models.DateTimeField("дата создания", auto_now_add=True)
     # null - рассылка ещё не разослана
-    sent_at = models.DateTimeField(null=True, blank=True)
-    recipients_count = models.PositiveIntegerField(default=0)
+    sent_at = models.DateTimeField("время отправки", null=True, blank=True)
+    recipients_count = models.PositiveIntegerField(
+        "число получателей", default=0
+    )
+
+    class Meta:
+        verbose_name = "рассылка"
+        verbose_name_plural = "рассылки"
 
     def __str__(self) -> str:
         return f"{self.subject} ({self.created_at:%Y-%m-%d})"
@@ -108,9 +120,15 @@ class DigestRun(models.Model):
     период на каждом проходе).
     """
 
-    period_key = models.CharField(max_length=10, unique=True)
-    enqueued = models.PositiveIntegerField(default=0)
-    created_at = models.DateTimeField(auto_now_add=True)
+    period_key = models.CharField("ключ периода", max_length=10, unique=True)
+    enqueued = models.PositiveIntegerField(
+        "число поставленных писем", default=0
+    )
+    created_at = models.DateTimeField("дата создания", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "запуск дайджеста"
+        verbose_name_plural = "запуски дайджеста"
 
     def __str__(self) -> str:
         return f"digest {self.period_key}: {self.enqueued}"

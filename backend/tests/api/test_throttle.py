@@ -11,6 +11,10 @@ from foodgram.models import User
 
 pytestmark = pytest.mark.api
 
+#: Лимит и окно throttle неуспешных логинов для override_settings
+LOGIN_FAILED_LIMIT = 2
+LOGIN_FAILED_WINDOW = 900
+
 
 def _clear_throttle_keys() -> None:
     """Очищает известные throttle-ключи locmem-кэша между проверками."""
@@ -46,7 +50,8 @@ def _login(
 
 @pytest.mark.django_db
 @override_settings(
-    AUTH_THROTTLE_LOGIN_FAILED_LIMIT=2, AUTH_THROTTLE_LOGIN_FAILED_WINDOW=900
+    AUTH_THROTTLE_LOGIN_FAILED_LIMIT=LOGIN_FAILED_LIMIT,
+    AUTH_THROTTLE_LOGIN_FAILED_WINDOW=LOGIN_FAILED_WINDOW,
 )
 def test_login_failed_attempts_trigger_429(user: User) -> None:
     """После лимита неуспешных попыток - 429 даже с верным паролем."""
@@ -61,7 +66,8 @@ def test_login_failed_attempts_trigger_429(user: User) -> None:
 
 @pytest.mark.django_db
 @override_settings(
-    AUTH_THROTTLE_LOGIN_FAILED_LIMIT=2, AUTH_THROTTLE_LOGIN_FAILED_WINDOW=900
+    AUTH_THROTTLE_LOGIN_FAILED_LIMIT=LOGIN_FAILED_LIMIT,
+    AUTH_THROTTLE_LOGIN_FAILED_WINDOW=LOGIN_FAILED_WINDOW,
 )
 def test_login_success_resets_failed_counter(user: User) -> None:
     """Успешный вход сбрасывает счётчик неуспешных."""
@@ -93,7 +99,14 @@ def test_register_throttled_per_email() -> None:
         ).status_code
         for _ in range(3)
     ]
-    assert codes[:2] == [201, 400] or codes[0] == HTTPStatus.CREATED
+    assert (
+        codes[:2]
+        == [
+            HTTPStatus.CREATED,
+            HTTPStatus.BAD_REQUEST,
+        ]
+        or codes[0] == HTTPStatus.CREATED
+    )
     assert codes[-1] == HTTPStatus.TOO_MANY_REQUESTS
 
 

@@ -81,8 +81,7 @@ def feed(
     if command.is_in_shopping_cart:
         queryset = queryset.filter(**{"cart": True})
     queryset = queryset.order_by("-created_at", "-id")
-    paginator = Paginator(queryset, command.limit)
-    return paginator.get_page(command.page)
+    return Paginator(queryset, command.limit).get_page(command.page)
 
 
 def recipe_ingredient_links(

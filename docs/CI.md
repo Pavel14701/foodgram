@@ -8,18 +8,29 @@ GitHub Actions: какие проверки выполняются, когда �
 
 | Файл | Название | Запуск | Что делает |
 |---|---|---|---|
-| `backend.yml` | backend | push/PR в `main`, пути `backend/**` | isort/ruff/flake8 + flake8 на CPython 3.9 (платформенная проверка PEP8) + mypy strict + pytest (535) на живых PostgreSQL 16 и Redis; после тестов - регенерация `api/generated` и `git diff --exit-code` |
-| `frontend.yml` | frontend | пути `frontend/**` | `npm run check`: typecheck + ESLint (`--max-warnings 0`) + Prettier + vitest (384) |
-| `codegen.yml` | codegen | пути `backend/tools/codegen/**`, `backend/src/api/generated/**`, спека | тесты пакета dmr-codegen (41, включая снапшот-тесты) + регенерация и `git diff --exit-code` |
-| `speclint.yml` | spec-lint | пути `postman/specs/**`, `.vacuum.yaml` | vacuum lint (порог 100/100) и job bundle-check: бандл `postman/specs/openapi.yaml` совпадает с пересборкой из модульных исходников, Postman-коллекция совпадает с бандлом (`scripts.postman_collection --check`); актуальность `api/generated` здесь не проверяется - её проверяют `backend.yml` и `codegen.yml` |
-| `schema.yml` | schema | пути `backend/**`, спека | поднимает PostgreSQL + Redis + runserver и запускает schemathesis (`scripts/schema_check.py`) |
-| `security.yml` | security | push/PR в `main` | pip-audit (зависимости), bandit (SAST, medium+), gitleaks (секреты по всей истории), trivy (файловая система, CRITICAL/HIGH) |
-| `mutation-nightly.yml` | mutation | cron nightly + вручную | mutmut по логике аппов и генератору; не блокирует сборки |
-| `docker.yaml` | docker | пути `backend/**` (кроме `backend/tests/**`), `frontend/**`, `infra/**` | `docker compose config`, hadolint обоих Dockerfile, сборка и публикация образов в `ghcr.io/pavel14701/foodgram-{backend,frontend}`; правки только `backend/tests/**` образ не пересобирают и прод не обновляют (рантайм тесты не использует) |
-| `codeql.yml` | codeql | push/PR в `main` | статический анализ безопасности GitHub (Python и JavaScript/TypeScript) |
+| `backend.yml` | backend | push в `main` и `praktikum-ci`, PR; пути `backend/**` | isort/ruff check/ruff format/flake8 + flake8 на CPython 3.9 (платформенная проверка PEP8) + mypy strict + `makemigrations --check --dry-run` + pytest (593, включая гард размера файлов) на живых PostgreSQL 16 и Redis; после тестов - регенерация `api/generated` и `git diff --exit-code` |
+| `frontend.yml` | frontend | push в `main` и `praktikum-ci`, PR; пути `frontend/**` | `npm run check`: typecheck + ESLint (`--max-warnings 0`) + Prettier + vitest (418) + `deps:check` + build |
+| `codegen.yml` | codegen | push в `main` и `praktikum-ci`, PR; пути `backend/tools/codegen/**`, `backend/src/api/generated/**`, спека | тесты пакета contract-codegen (41, включая снапшот-тесты), его isort/ruff/ruff format/mypy/pyright + регенерация `api/generated` и `git diff --exit-code` |
+| `speclint.yml` | spec-lint | push в `main` и `praktikum-ci`, PR; пути `postman/specs/**`, `.vacuum.yaml` | vacuum lint по `.vacuum.yaml` (блокируют только ошибки; предупреждения вида example-несоответствий остаются в логе) и job bundle-check: бандл `postman/specs/openapi.yaml` совпадает с пересборкой из модульных исходников, Postman-коллекция совпадает с бандлом (`scripts.postman_collection --check`); актуальность `api/generated` здесь не проверяется - её проверяют `backend.yml` и `codegen.yml` |
+| `schema.yml` | schema | push в `main` и `praktikum-ci`, PR; пути `backend/**`, спека | поднимает PostgreSQL + Redis + runserver и запускает schemathesis (`scripts/schema_check.py`) |
+| `security.yml` | security | push в `main` и `praktikum-ci`, PR | pip-audit (зависимости), bandit (SAST, medium+), gitleaks (секреты по всей истории), trivy (файловая система, CRITICAL/HIGH) |
+| `mutation-nightly.yml` | mutation | cron nightly + вручную | mutmut по логике аппов, слоям и связке генератора (`only_mutate` в `setup.cfg`); не блокирует сборки |
+| `docker.yaml` | docker | push/PR в `main`; пути `backend/**` (кроме `backend/tests/**`), `frontend/**`, `infra/**` | `docker compose config` для `infra/docker-compose.yml` и корневого `docker-compose.yml`, hadolint обоих Dockerfile, сборка и публикация образов в `ghcr.io/pavel14701/foodgram-{backend,frontend}`; правки только `backend/tests/**` образ не пересобирают и прод не обновляют (рантайм тесты не использует) |
+| `codeql.yml` | codeql | push в `main` и `praktikum-ci`, PR + cron | статический анализ безопасности GitHub (Python и JavaScript/TypeScript) |
+
+Ветки `main` и `praktikum-ci` (ветка, которую проверяет CI Практикума)
+получают один и тот же набор проверок; деплой образов из `docker.yaml`
+выполняется только при push в `main`.
 
 Все workflow используют `permissions: contents: read` (кроме docker -
 `packages: write` для публикации образов) и кэш uv/node по lock-файлам.
+
+Гард размера исходников - `backend/tests/unit/test_file_size_limit.py`,
+бежит в составе pytest (`backend.yml`, pre-commit-хук pytest): ни один
+отслеживаемый исходный файл не длиннее 1000 строк; сгенерированные
+артефакты, lock-файлы, данные, шрифты и картинки исключены через
+самопроверяемый allowlist (каждая запись обязана совпадать хотя бы с
+одним файлом git).
 
 Синтаксис бэкенда обязан парситься CPython 3.9: проверка PEP8 на
 платформе Practicum гоняет flake8 именно там по всем `*.py` репозитория
@@ -32,13 +43,15 @@ GitHub Actions: какие проверки выполняются, когда �
 Помимо workflow, в настройках репозитория включены Dependabot alerts
 (уязвимости в зависимостях); в CI их дублирует pip-audit по lock-файлу.
 
-Публикуемая документация: `docs/redoc.html` - собранный Redoc-рендер
-контракта, обновляется вместе с бандлом `docs/openapi.yaml`.
+Публикуемая документация: `docs/redoc.html` - статичная страница
+Redoc, читающая `docs/openapi.yaml` рядом; обновляется вместе с бандлом.
 
 Postman-коллекция (`postman/collections/foodgram`) генерируется из того же
 бандла командой `uv run --locked python -m scripts.postman_collection`;
-в ней 34 запроса и 124 примера, `postman collection lint` проходит без
-замечаний (0 ошибок, 0 предупреждений). Актуальность проверяет
+в ней 34 запроса и 103 примера. Актуальность проверяет
+`--check`: job `bundle-check` в `speclint.yml` сверяет коллекцию с бандлом
+после проверки самого бандла; расхождение значит, что контракт меняли без
+перегенерации коллекции. Актуальность проверяет
 `--check`: job `bundle-check` в `speclint.yml` сверяет коллекцию с бандлом
 после проверки самого бандла; расхождение значит, что контракт меняли без
 перегенерации коллекции.
@@ -52,17 +65,22 @@ Postman-коллекция (`postman/collections/foodgram`) генерирует
 cd backend
 uv sync --locked
 uv run isort --check src tests scripts && uv run ruff check src tests scripts && uv run flake8 src tests scripts
+uv run ruff format --check src tests scripts
 # платформенная проверка PEP8 (в CI шаг идёт из корня репозитория)
 git ls-files -z "*.py" | xargs -0 uvx --python 3.9 --from flake8 flake8 --select=E,F --extend-ignore=E501
 uv run mypy
-uv run pytest -q
+uv run pytest -q                 # включает гард размера исходников
 uv run python -m scripts.codegen && git diff --exit-code src/api/generated
 
 # frontend.yml
 cd ../frontend && npm ci && npm run check
 
 # codegen.yml
-cd ../backend/tools/codegen && uv run --locked pytest -q
+cd ../backend/tools/codegen
+uv run --locked isort --check . && uv run --locked ruff check .
+uv run --locked ruff format --check .
+uv run --locked mypy && uv run --locked pyright
+uv run --locked pytest -q
 cd ../.. && uv run python -m scripts.codegen && git diff --exit-code
 
 # speclint.yml
@@ -88,9 +106,12 @@ uv run bandit -r src/api src/foodgram scripts -ll
 - trivy работает в режиме отчёта (CRITICAL/HIGH в логах); переключение в
   блокирующий режим - `exit-code: '1'` в `security.yml`.
 - pre-commit (`.pre-commit-config.yaml`) дублирует основные проверки
-  локально; один хук (vacuum) может не скачиваться через локальное
-  registry-зеркало - при ошибке 403 используйте `--no-verify` либо
-  обновите пин тега до `v0.44.0` (как в CI).
+  локально: isort/ruff/flake8/mypy/pytest бэкенда, те же проверки для
+  пакета кодогенератора (суффикс `-codegen`), vacuum по бандлу спеки и
+  полный `frontend-check`. Все хуки локальные (`repo: local`) и зовут
+  те же команды, что и CI; vacuum требует docker: образ
+  `dshanley/vacuum:v0.44.0` может не скачиваться через локальное
+  registry-зеркало - при ошибке 403 обновите пин тега (как в CI).
 
 ## 4. Публикация и запуск
 
@@ -99,17 +120,23 @@ uv run bandit -r src/api src/foodgram scripts -ll
 #   ghcr.io/pavel14701/foodgram-backend:latest
 #   ghcr.io/pavel14701/foodgram-frontend:latest
 
-# Прод-стек на сервере:
+# Локальный стек из infra (сборка из исходников):
 cd infra
-cp .env.example .env
-docker compose up -d            # образы тянутся из ghcr.io, ключи S3 выдаются автоматически
-docker compose --profile seed run --rm seed   # демо-данные, по желанию
+docker compose up -d --build   # демо-данные грузятся сами при старте backend
 ```
 
+Демо-данные (теги, ингредиенты, пользователи, рецепты) загружаются сами:
+`command` сервиса `backend` в compose выполняет миграции,
+`collectstatic`, `bootstrap_admin`, `seed_demo` и `seed_recipes`;
+команды сидов идемпотентны, повторный старт досеивает только
+недостающее. Отдельного seed-сервиса в `infra/docker-compose.yml` нет;
+ключи S3 выписывает `garage-bootstrap` в общий volume `creds-share`,
+сервисы бэкенда читают их при старте.
+
 Обновление работающего стенда - `infra/deploy_vm.sh` (вызывается вручную
-по ssh): распаковывает новый код, тянет образы, перезапускает стек;
-миграции и `collectstatic` выполняются в command сервиса `backend` при
-старте, после сидов деплой-скрипт вызывает
+по ssh и автоматически из `docker.yaml` при push в `main`): тянет образы
+`docker-compose.production.yml`, перезапускает стек, затем выполняет
+`migrate`, `collectstatic`, `seed_demo`, `seed_recipes` и
 `manage.py enqueue_media_conversions` (AVIF-конвертация уже загруженных
 картинок, идемпотентно).
 

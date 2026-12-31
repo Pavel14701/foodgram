@@ -10,8 +10,8 @@ from mailings.infra.outbox import (
     TransactionalOutbox,
 )
 
-__all__ = [
+__all__ = (
     "CONFIRM_EMAIL_KIND",
     "RESET_PASSWORD_KIND",
     "TransactionalOutbox",
-]
+)

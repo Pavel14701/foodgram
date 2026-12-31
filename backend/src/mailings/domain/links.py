@@ -25,4 +25,5 @@ def build_link(*, base_url: str, kind: str, token: str) -> str:
     except KeyError as err:
         msg = f"Для письма kind={kind!r} не задан фронтовый маршрут"
         raise ValueError(msg) from err
-    return f"{base_url.rstrip('/')}/{route}?token={token}"
+    base = base_url.rstrip("/")
+    return f"{base}/{route}?token={token}"

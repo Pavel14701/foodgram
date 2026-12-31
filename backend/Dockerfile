@@ -37,6 +37,10 @@ WORKDIR /app
 
 EXPOSE 8000
 
+# Каталог статики админки (collectstatic в docker-compose пишет сюда;
+# volume на этом пути должен принадлежать пользователю app)
+RUN mkdir -p /app/staticfiles && chown app:app /app/staticfiles
+
 # Продакшен-сервер (WSGI): manage.py runserver в образе не используется.
 # --no-control-socket: gunicorn 27 по умолчанию держит unix-сокет управления
 # в /app/.gunicorn - каталог принадлежит root, у пользователя app там нет

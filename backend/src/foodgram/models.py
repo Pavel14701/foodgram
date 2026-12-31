@@ -32,6 +32,7 @@ import datetime as dt
 from typing import ClassVar
 
 from django.contrib.auth.models import AbstractUser, BaseUserManager
+from django.contrib.auth.validators import UnicodeUsernameValidator
 from django.db import models
 from django.utils import timezone
 
@@ -89,26 +90,95 @@ class UserManager(BaseUserManager["User"]):
 class User(AbstractUser):
     """Пользователь с email-логином и аватаром в object storage.
 
-    username/first_name/last_name/is_active/is_staff/date_joined
-    наследуются от AbstractUser (username уже с UnicodeUsernameValidator -
-    тот же паттерн, что в контракте).
+    Наследуемые поля AbstractUser (username, имена, флаги)
+    переобъявлены с русскими verbose_name - параметры (тип, лимиты,
+    default, unique) скопированы с исходных один в один, меняются
+    только имена и help_text. Исключение - M2M-поля прав
+    (groups/user_permissions): их не трогаем, в админке их подписывает
+    перевод самого Django. username уже с UnicodeUsernameValidator -
+    тот же паттерн, что в контракте.
     """
 
-    email = models.EmailField(unique=True, max_length=254)
-    avatar_key = models.CharField(max_length=100, null=True, blank=True)
+    username = models.CharField(
+        "имя пользователя",
+        max_length=150,
+        unique=True,
+        help_text=(
+            "Обязательное поле. Не более 150 символов. "
+            "Только буквы, цифры и символы @/./+/-/_."
+        ),
+        validators=(UnicodeUsernameValidator(),),
+        error_messages={
+            "unique": "Пользователь с таким именем уже существует.",
+        },
+    )
+    first_name = models.CharField("имя", max_length=150, blank=True)
+    last_name = models.CharField("фамилия", max_length=150, blank=True)
+    password = models.CharField("пароль", max_length=128)
+    last_login = models.DateTimeField(
+        "последний вход",
+        blank=True,
+        null=True,
+    )
+    is_staff = models.BooleanField(
+        "сотрудник",
+        default=False,
+        help_text="Определяет, может ли пользователь входить в админку.",
+    )
+    is_active = models.BooleanField(
+        "активен",
+        default=True,
+        help_text=(
+            "Определяет, считается ли пользователь активным. "
+            "Снимите флаг вместо удаления учётной записи."
+        ),
+    )
+    is_superuser = models.BooleanField(
+        "статус суперпользователя",
+        default=False,
+        help_text=(
+            "Определяет, что пользователь получает все права "
+            "без явного назначения."
+        ),
+    )
+    date_joined = models.DateTimeField(
+        "дата регистрации", default=timezone.now
+    )
+    email = models.EmailField(
+        "адрес электронной почты", unique=True, max_length=254
+    )
+    avatar_key = models.CharField(
+        "ключ аватара в хранилище",
+        max_length=100,
+        null=True,
+        blank=True,
+    )
     # Подтверждение email: None - ещё не подтверждён (ссылка из письма
     # не пройдена). По умолчанию активация не обязательна
     # (AUTH_EMAIL_ACTIVATION_REQUIRED=false): аккаунт активен сразу,
     # письмо - уведомление; при true is_active=False до подтверждения.
-    email_confirmed_at = models.DateTimeField(null=True, blank=True)
+    email_confirmed_at = models.DateTimeField(
+        "email подтверждён",
+        null=True,
+        blank=True,
+    )
     # Согласие на рассылки (new_recipe/newsletter/digest - следующий
     # этап); транзакционные письма (подтверждение/сброс) идут всегда.
-    mailouts_enabled = models.BooleanField(default=True)
+    mailouts_enabled = models.BooleanField(
+        "согласие на рассылки", default=True
+    )
 
     objects: ClassVar[UserManager] = UserManager()
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username", "first_name", "last_name"]
+
+    class Meta(AbstractUser.Meta):
+        verbose_name = "пользователь"
+        verbose_name_plural = "пользователи"
+
+    def __str__(self) -> str:
+        return self.get_username()
 
 
 class AuthToken(models.Model):
@@ -120,14 +190,19 @@ class AuthToken(models.Model):
     делегирован в tokens.py.
     """
 
-    key = models.CharField(primary_key=True, max_length=64)
+    key = models.CharField("ключ", primary_key=True, max_length=64)
     user = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
         related_name="tokens",
+        verbose_name="пользователь",
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField("дата создания", auto_now_add=True)
+    expires_at = models.DateTimeField("срок действия")
+
+    class Meta:
+        verbose_name = "токен авторизации"
+        verbose_name_plural = "токены авторизации"
 
     def __str__(self) -> str:
         return self.key
@@ -193,25 +268,32 @@ class Subscription(models.Model):
         User,
         on_delete=models.CASCADE,
         related_name="subscriptions_from",
+        verbose_name="подписчик",
     )
     author = models.ForeignKey(
         User,
         on_delete=models.CASCADE,
         related_name="subscriptions_to",
+        verbose_name="автор",
     )
-    created_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField("дата создания", auto_now_add=True)
 
     class Meta:
-        constraints = [
+        verbose_name = "подписка"
+        verbose_name_plural = "подписки"
+        constraints = (
             models.UniqueConstraint(
-                fields=["user", "author"],
+                fields=("user", "author"),
                 name="subscription_uq",
             ),
             models.CheckConstraint(
                 condition=~models.Q(user=models.F("author")),
                 name="subscription_not_self",
             ),
-        ]
+        )
+
+    def __str__(self) -> str:
+        return f"{self.user} подписан на {self.author}"
 
 
 class EmailToken(models.Model):
@@ -236,11 +318,18 @@ class EmailToken(models.Model):
         User,
         on_delete=models.CASCADE,
         related_name="email_tokens",
+        verbose_name="пользователь",
     )
-    kind = models.CharField(max_length=32, choices=KIND_CHOICES)
-    key_hash = models.CharField(max_length=64, unique=True)
-    expires_at = models.DateTimeField()
-    used_at = models.DateTimeField(null=True, blank=True)
+    kind = models.CharField("тип письма", max_length=32, choices=KIND_CHOICES)
+    key_hash = models.CharField("хэш ключа", max_length=64, unique=True)
+    expires_at = models.DateTimeField("срок действия")
+    used_at = models.DateTimeField(
+        "время использования", null=True, blank=True
+    )
+
+    class Meta:
+        verbose_name = "токен письма"
+        verbose_name_plural = "токены писем"
 
     def __str__(self) -> str:
         return f"{self.kind}:{self.key_hash[:8]}"

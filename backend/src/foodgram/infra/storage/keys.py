@@ -51,7 +51,9 @@ def require_owned_key(key: str, owner_prefix: str) -> None:
     вложений, "avatars/{uid}" для аватаров.
     """
     if not key.startswith(f"{owner_prefix}/"):
-        raise ImageKeyForbidden()
+        raise ImageKeyForbidden(
+            f"ключ {key!r} вне префикса владельца {owner_prefix!r}",
+        )
 
 
 def safe_delete(storage: ObjectStoragePort, key: str) -> None:

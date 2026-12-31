@@ -2,7 +2,7 @@
 
 Класс AuthUsersService - контракт кодогена: генератор сканирует AST
 файлов ``src/*/logic.py`` (топ-левел классы -> публичные методы ->
-kw-only параметры, см. tools/codegen/src/dmr_codegen/universal/
+kw-only параметры, см. tools/codegen/src/contract_codegen/universal/
 introspect.py) и связывает операции спеки с методами по именам,
 поэтому сигнатуры методов прибиты. Реализация разложена по
 ответственности:

@@ -330,3 +330,109 @@ def test_seed_recipes_is_idempotent(tmp_path: Path) -> None:
     assert Recipe.objects.count() == 1
     assert RecipeBlock.objects.count() == ENRICHED_BLOCKS
     assert RecipeIngredient.objects.count() == ENRICHED_ROWS
+
+
+def test_seed_recipes_skips_broken_ingredient_rows(tmp_path: Path) -> None:
+    """Строка состава без name или amount пропускается, сид не падает."""
+    _write_data_dir(tmp_path, enriched=False)
+    (tmp_path / "ingredients.csv").write_text(
+        "название,единица измерения\nмука,г\nсметана,г\nсахар,г\nсироп,мл\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "recipes.json").write_text(
+        json.dumps(
+            {
+                "users": [
+                    {
+                        "email": "seed@example.com",
+                        "username": "seed",
+                        "first_name": "Сид",
+                        "last_name": "Сидов",
+                        "password": "secret-pass-1",
+                    },
+                ],
+                "recipes": [
+                    {
+                        "name": "Блинчики с битыми строками",
+                        "author_email": "seed@example.com",
+                        "text": "Жарить",
+                        "cooking_time": 20,
+                        "tags": ["breakfast"],
+                        "ingredients": [
+                            {"amount": 100},  # нет name
+                            {"name": "мука"},  # нет amount
+                            {"name": "сметана", "amount": 100},
+                            {
+                                "name": "сахар",
+                                "amount": 50,
+                                "alternatives": [
+                                    {"name": "мёд"},  # нет amount
+                                    {"name": "сироп", "amount": 30},
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ),
+        encoding="utf-8",
+    )
+    with patch.object(Command, "_storage", lambda self: InMemoryStorage()):
+        call_command("seed_recipes", f"--data-dir={tmp_path}")
+    recipe = Recipe.objects.get(name="Блинчики с битыми строками")
+    rows = list(
+        RecipeIngredient.objects.filter(recipe=recipe).order_by("pk"),
+    )
+    # валидные строки созданы, битые (и основная, и альтернатива) - нет
+    assert [row.ingredient.name for row in rows] == [
+        "сметана",
+        "сахар",
+        "сироп",
+    ]
+
+
+def test_seed_recipes_skips_legacy_link_without_url(tmp_path: Path) -> None:
+    """Легаси-вложение link без url пропускается, сид не падает."""
+    _write_data_dir(tmp_path, enriched=False)
+    (tmp_path / "recipes.json").write_text(
+        json.dumps(
+            {
+                "users": [
+                    {
+                        "email": "seed@example.com",
+                        "username": "seed",
+                        "first_name": "Сид",
+                        "last_name": "Сидов",
+                        "password": "secret-pass-1",
+                    },
+                ],
+                "recipes": [
+                    {
+                        "name": "Блинчики с пустой ссылкой",
+                        "author_email": "seed@example.com",
+                        "text": "Жарить",
+                        "cooking_time": 20,
+                        "tags": ["breakfast"],
+                        "ingredients": [{"name": "мука", "amount": 300}],
+                        "attachments": [
+                            {"kind": "link"},
+                            {
+                                "kind": "link",
+                                "url": "https://www.youtube.com/watch?v=x",
+                            },
+                        ],
+                    },
+                ],
+            },
+        ),
+        encoding="utf-8",
+    )
+    with patch.object(Command, "_storage", lambda self: InMemoryStorage()):
+        call_command("seed_recipes", f"--data-dir={tmp_path}")
+    recipe = Recipe.objects.get(name="Блинчики с пустой ссылкой")
+    blocks = list(
+        RecipeBlock.objects.filter(recipe=recipe).order_by("order"),
+    )
+    # text-блок и валидный video_link; пустая ссылка пропущена без падения
+    assert [block.kind for block in blocks] == ["text", "video_link"]
+    assert [block.order for block in blocks] == [0, 1]

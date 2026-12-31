@@ -6,6 +6,7 @@
 """
 
 import uuid
+from http import HTTPStatus
 
 from api.errors import DomainError
 from api.generated.schemas import RecipeIngredientInput
@@ -18,7 +19,9 @@ def resolve_tags(slugs: list[str]) -> list[Tag]:
     """Резолв slug -> Tag; несуществующий -> 400 loc=["tags"]."""
     tags = list(Tag.objects.filter(slug__in=slugs))
     if len(tags) != len(set(slugs)):
-        raise DomainError("unknown tag slug", loc=["tags"], status=400)
+        raise DomainError(
+            "unknown tag slug", loc=("tags",), status=HTTPStatus.BAD_REQUEST
+        )
     return tags
 
 
@@ -37,8 +40,8 @@ def resolve_ingredients(
         if item.id in seen:
             raise DomainError(
                 "duplicate ingredient id",
-                loc=["ingredients"],
-                status=400,
+                loc=("ingredients",),
+                status=HTTPStatus.BAD_REQUEST,
             )
         seen.add(item.id)
         group = _parse_group_uuid(item)
@@ -51,8 +54,8 @@ def resolve_ingredients(
     if undersized:
         raise DomainError(
             "ingredient group needs at least 2 ingredients",
-            loc=["ingredients"],
-            status=400,
+            loc=("ingredients",),
+            status=HTTPStatus.BAD_REQUEST,
         )
     found: dict[int, Ingredient] = {
         ingredient.pk: ingredient
@@ -61,8 +64,8 @@ def resolve_ingredients(
     if len(found) != len(seen):
         raise DomainError(
             "unknown ingredient id",
-            loc=["ingredients"],
-            status=400,
+            loc=("ingredients",),
+            status=HTTPStatus.BAD_REQUEST,
         )
     return [
         (found[item.id], item.amount, group)
@@ -78,7 +81,7 @@ def _parse_group_uuid(item: RecipeIngredientInput) -> uuid.UUID | None:
     if UUID_RE.fullmatch(raw_group) is None:
         raise DomainError(
             "invalid ingredient group uuid",
-            loc=["ingredients"],
-            status=400,
+            loc=("ingredients",),
+            status=HTTPStatus.BAD_REQUEST,
         )
     return uuid.UUID(raw_group)

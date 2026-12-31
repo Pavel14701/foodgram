@@ -1,11 +1,12 @@
 """Тесты access-политики OpenAPI-документации (api/docs_access)."""
 
+import json
 from http import HTTPStatus
 
 import pytest
 from django.test import Client, override_settings
 
-from foodgram.models import User
+from foodgram.models import AuthToken, User
 
 pytestmark = pytest.mark.api
 
@@ -14,6 +15,7 @@ def test_docs_anon_404_in_prod_mode(db: None) -> None:  # noqa: ARG001
     """Анониму документация недоступна (тесты = не-DEBUG): 404, не редирект."""
     client = Client()
     for url in (
+        "/api/docs/",
         "/api/docs/redoc/",
         "/api/docs/swagger/",
         "/api/docs/openapi.json/",
@@ -32,13 +34,15 @@ def test_docs_staff_session_200(db: None) -> None:  # noqa: ARG001
     )
     client = Client()
     client.force_login(User.objects.get(email="staff@example.com"))
+    # Короткий адрес из README отдаёт редирект на redoc.
+    shortcut = client.get("/api/docs/")
+    assert shortcut.status_code == HTTPStatus.FOUND
+    assert shortcut["Location"] == "/api/docs/redoc/"
     assert client.get("/api/docs/redoc/").status_code == HTTPStatus.OK
     assert client.get("/api/docs/swagger/").status_code == HTTPStatus.OK
     response = client.get("/api/docs/openapi.json/")
     assert response.status_code == HTTPStatus.OK
     assert b"/api/v1/" in response.content
-    import json
-
     info = json.loads(response.content)["info"]
     assert info["version"] == "1.0.0"  # api/version.SPEC_VERSION
     assert info["title"] == "Foodgram API (DRF)"
@@ -46,8 +50,6 @@ def test_docs_staff_session_200(db: None) -> None:  # noqa: ARG001
 
 def test_docs_staff_token_200(db: None) -> None:  # noqa: ARG001
     """Staff через Authorization: Token тоже проходит."""
-    from foodgram.models import AuthToken
-
     staff = User.objects.create_user(
         email="tokstaff@example.com",
         password="secret-pass-1",

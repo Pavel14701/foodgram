@@ -113,15 +113,18 @@ def test_expired_token_optional_auth_401(
 
 
 def test_issue_honors_explicit_expiry(user: User) -> None:
-    """Issue сохраняет явный expires_at; без него - дефолт протокола dmr."""
-    explicit = timezone.now() + dt.timedelta(days=1)
+    """Issue сохраняет явный expires_at; без него - TOKEN_DEFAULT_EXPIRY."""
+    now = timezone.now()
+    explicit = now + dt.timedelta(days=1)
     token, _ = AuthToken.issue(user=user, name="ttl", expires_at=explicit)
     assert abs(token.expires_at - explicit) < dt.timedelta(seconds=1)
 
     default_token, _ = AuthToken.issue(user=user, name="ttl-default")
-    assert abs(
-        default_token.expires_at - (timezone.now() + dt.timedelta(days=30)),
-    ) < dt.timedelta(seconds=5)  # TOKEN_DEFAULT_EXPIRY dmr - 30 дней
+    # Дефолт TOKEN_DEFAULT_EXPIRY - 30 дней (foodgram.domain.tokens)
+    default_expiry = now + dt.timedelta(days=30)
+    assert abs(default_token.expires_at - default_expiry) < dt.timedelta(
+        seconds=5,
+    )
 
 
 def test_login_sets_ttl(user: User) -> None:
@@ -152,6 +155,8 @@ def test_login_purges_expired_tokens(
     """Логин удаляет истёкшие токены пользователя, живые не трогает."""
     _, live_raw = AuthToken.issue(user=user, name="live")
     _expire(token_for)
+    # До логина строка токена есть в БД (ключи хранятся хэшем)
+    assert AuthToken.objects.filter(key=hash_token(token_for)).exists()
 
     response = anon_client.post(
         "/api/v1/auth/token/login/",
@@ -161,5 +166,5 @@ def test_login_purges_expired_tokens(
         content_type="application/json",
     )
     assert response.status_code == HTTPStatus.OK
-    assert not AuthToken.objects.filter(key=token_for).exists()
+    assert not AuthToken.objects.filter(key=hash_token(token_for)).exists()
     assert AuthToken.objects.filter(key=hash_token(live_raw)).exists()

@@ -11,3 +11,4 @@ class CartConfig(AppConfig):
     """AppConfig cart."""
 
     name = "cart"
+    verbose_name = "Избранное и список покупок"

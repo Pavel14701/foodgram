@@ -10,7 +10,7 @@ django-страницу моделей: маппинг её строк в Out-с
 viewer_id/storage и живёт в recipes.dto (recipe_list_page).
 
 Типы Page и Paginated - собственные (раньше они приходили из
-dmr.pagination): это часть контракта API (поля count/num_pages/
+пагинации прежнего транспорта): это часть контракта API (поля count/num_pages/
 per_page/page.number/object_list), поэтому живут рядом с его
 строителем, а не во фреймворке.
 """

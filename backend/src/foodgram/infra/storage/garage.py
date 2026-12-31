@@ -22,24 +22,6 @@ from foodgram.infra.storage.port import ObjectMeta
 class GarageS3Storage:
     """S3-клиент поверх Garage (path-style, SigV4)."""
 
-    @classmethod
-    def from_settings(cls) -> Self:
-        """Garage-клиент из публичных настроек Django.
-
-        Единая фабрика для di.py и management-команд сидов: набор
-        настроек (STORAGE_*) описан здесь один раз, свежий клиент на
-        каждый вызов.
-        """
-        return cls(
-            internal_endpoint=settings.STORAGE_INTERNAL_ENDPOINT,
-            bucket=settings.STORAGE_BUCKET,
-            access_key=settings.STORAGE_ACCESS_KEY,
-            secret_key=settings.STORAGE_SECRET_KEY,
-            region=settings.STORAGE_REGION,
-            public_host=settings.STORAGE_PUBLIC_HOST,
-            public_endpoint=settings.STORAGE_PUBLIC_ENDPOINT or None,
-        )
-
     def __init__(
         self,
         *,
@@ -79,6 +61,24 @@ class GarageS3Storage:
                 signature_version="s3v4",
                 s3={"addressing_style": "path"},
             ),
+        )
+
+    @classmethod
+    def from_settings(cls) -> Self:
+        """Garage-клиент из публичных настроек Django.
+
+        Единая фабрика для di.py и management-команд сидов: набор
+        настроек (STORAGE_*) описан здесь один раз, свежий клиент на
+        каждый вызов.
+        """
+        return cls(
+            internal_endpoint=settings.STORAGE_INTERNAL_ENDPOINT,
+            bucket=settings.STORAGE_BUCKET,
+            access_key=settings.STORAGE_ACCESS_KEY,
+            secret_key=settings.STORAGE_SECRET_KEY,
+            region=settings.STORAGE_REGION,
+            public_host=settings.STORAGE_PUBLIC_HOST,
+            public_endpoint=settings.STORAGE_PUBLIC_ENDPOINT or None,
         )
 
     def presign_put(
@@ -133,7 +133,7 @@ class GarageS3Storage:
             resp = self._client.head_object(Bucket=self._bucket, Key=key)
         except ClientError as err:
             code = err.response.get("Error", {}).get("Code")
-            if code in ("404", "NoSuchKey"):
+            if code in {"404", "NoSuchKey"}:
                 return None
             raise
         return ObjectMeta(
@@ -145,4 +145,5 @@ class GarageS3Storage:
         self._client.delete_object(Bucket=self._bucket, Key=key)
 
     def build_public_url(self, *, key: str) -> str:
-        return f"{self._public_host}/{key.lstrip('/')}"
+        clean_key = key.lstrip("/")
+        return f"{self._public_host}/{clean_key}"

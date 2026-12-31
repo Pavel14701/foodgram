@@ -7,7 +7,8 @@
   presign-загрузки.
 
 Это контрактный слой: кодоген сканирует публичные методы этих классов
-(tools/codegen/src/dmr_codegen/universal/introspect.py), поэтому имена
+(tools/codegen/src/contract_codegen/universal/introspect.py),
+поэтому имена
 классов/методов/параметров фиксированы, а методы только склеивают
 актёра и команду и делегируют модулям домена:
 

@@ -4,7 +4,7 @@ name: security
 # без path-фильтров, чтобы ни один push с секретом/уязвимостью не проскочил.
 on:
   push:
-    branches: [main]
+    branches: [main, praktikum-ci]
   pull_request:
     branches: [main]
 

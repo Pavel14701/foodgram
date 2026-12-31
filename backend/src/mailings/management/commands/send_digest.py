@@ -23,7 +23,7 @@ class Command(BaseCommand):
 
     help = (  # noqa: VNE003
         "Собирает новые рецепты за 7 дней и ставит письмо digest "
-        "всем пользователям по политике. --force — игнорировать "
+        "всем пользователям по политике. --force - игнорировать "
         "расписание (идемпотентность периода сохраняется)."
     )
 
@@ -38,11 +38,9 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         """Ставит дайджест или объясняет, почему ничего не поставлено."""
         moment = timezone.now()
-        if not options["force"] and (
-            digest.schedule_is_due(now=moment) is False
-        ):
+        if not options["force"] and not digest.schedule_is_due(now=moment):
             self.stdout.write(
-                "send_digest: расписание не наступило — ничего не "
+                "send_digest: расписание не наступило - ничего не "
                 "поставлено (для ручного запуска есть --force).",
             )
             return

@@ -1,6 +1,7 @@
 """Тесты обогащения рецептов: группы альтернатив и блоки контента."""
 
 import json
+from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any, Final
 from unittest.mock import patch
@@ -29,7 +30,6 @@ ATTACHMENT_KEY_HEX: Final[str] = "99998888-1234-1234-1234-123456789abc"
 GROUP_A_UUID: Final[str] = "5f0d8f6e-1c2b-4a3d-9e8f-0a1b2c3d4e5f"
 GROUP_B_UUID: Final[str] = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
 VIDEO_URL: Final[str] = "https://www.youtube.com/watch?v=gKQHCU-8Hgw"
-RECIPE_ROWS_WITH_GROUP: Final[int] = 3
 RECIPE_ROWS_TOTAL: Final[int] = 3
 ENRICHED_ATTACHMENTS: Final[int] = 2
 
@@ -66,7 +66,7 @@ def _recipe_payload(
 def _post_recipe(
     client: Client,
     storage: InMemoryStorage,
-    payload: dict[str, object],
+    payload: Mapping[str, object],
     # _MonkeyPatchedWSGIResponse из заглушек не импортируется (type_check_only)
 ) -> Any:
     """PUT картинки в storage + POST рецепта."""
@@ -115,12 +115,12 @@ def test_create_with_group_returns_alternatives(
     )
     assert response.status_code == HTTPStatus.CREATED
     rows = response.json()["ingredients"]
-    rows_total = 2  # мука и primary группы (молоко)
-    # кефир - только в alternatives молока, отдельной строкой не отдаётся
-    # в alternatives молока, отдельной строкой не отдаётся
+    # мука и primary группы (молоко); кефир - только в alternatives молока,
+    # отдельной строкой он не отдаётся
+    rows_total = 2
     assert len(rows) == rows_total
     assert rows[0]["id"] == flour.pk
-    assert rows[0]["alternatives"] == []
+    assert not rows[0]["alternatives"]
     assert rows[1]["id"] == milk.pk
     assert rows[1]["alternatives"] == [
         {
@@ -283,16 +283,9 @@ def test_patch_replaces_groups(
     rows = patched.json()["ingredients"]
     flour_row = next(row for row in rows if row["id"] == flour.pk)
     assert flour_row["alternatives"] == []
-    assert (
-        RecipeIngredient.objects.filter(recipe_id=recipe_id).count()
-        == RECIPE_ROWS_TOTAL
-    )
-    groups = {
-        str(row["group"])
-        for row in RecipeIngredient.objects.filter(
-            recipe_id=recipe_id,
-        ).values("group")
-    }
+    recipe_ingredients = RecipeIngredient.objects.filter(recipe_id=recipe_id)
+    assert recipe_ingredients.count() == RECIPE_ROWS_TOTAL
+    groups = {str(row["group"]) for row in recipe_ingredients.values("group")}
     assert groups == {GROUP_B_UUID, "None"}
 
 
@@ -376,8 +369,9 @@ def test_patch_without_blocks_keeps_them(
         content_type="application/json",
     )
     assert patched.status_code == HTTPStatus.OK
-    assert len(patched.json()["blocks"]) == ENRICHED_ATTACHMENTS
-    assert patched.json()["text"] == "Готовить"
+    patched_body = patched.json()
+    assert len(patched_body["blocks"]) == ENRICHED_ATTACHMENTS
+    assert patched_body["text"] == "Готовить"
 
 
 def test_patch_replaces_blocks(

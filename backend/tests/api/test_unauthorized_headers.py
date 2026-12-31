@@ -1,17 +1,12 @@
 """401-ответы: WWW-Authenticate на месте и описан в контракте.
 
 TokenAuth (www_authenticate=True) добавляет на каждый 401 заголовок
-WWW-Authenticate (RFC 9110 требует challenge). Раньше заголовка не было
-в спеке: при включённой валидации ответов (DMR_SETTINGS
-``validate_responses = DEBUG``, дев-стенд) ЛЮБОЙ неаутентифицированный
-запрос превращался в 422 "Response has extra real undescribed
-{'www-authenticate'} headers" вместо 401. Теперь заголовок описан в
-Unauthorized (responses.yaml), кодоген переносит его в ResponseSpec,
-и валидатор считает его "своим".
+WWW-Authenticate (RFC 9110 требует challenge): DRF берёт его из
+authenticate_header (api/token_auth.py). Заголовок описан в OpenAPI
+(схема авторизации tokenAuth), поэтому клиенты видят challenge
+не только в ответе, но и в документации.
 
-Прогон всего набора с DJANGO_DEBUG=1 (см. docs/TESTING.md) гоняет
-валидацию ответов на реальных эндпоинтах; эти тесты дополнительно
-проверяют сам заголовок при любом значении DJANGO_DEBUG.
+Эти тесты проверяют сам заголовок при любом значении DJANGO_DEBUG.
 """
 
 import datetime as dt
@@ -39,12 +34,12 @@ def _expire(raw_key: str) -> None:
 
 
 def _assert_401_with_challenge(response: Any) -> None:  # noqa: ANN401
-    """401 + WWW-Authenticate: Token (не 422 валидатора ответов)."""
+    """401 + WWW-Authenticate: challenge из authenticate_header."""
     assert response.status_code == HTTPStatus.UNAUTHORIZED
     challenge = response.headers.get("WWW-Authenticate")
     assert challenge is not None, (
-        "401 без WWW-Authenticate: контракт описывает challenge — "
-        "валидация ответов (DEBUG) отдаст 422 вместо 401"
+        "401 без WWW-Authenticate: DRF обязан добавить challenge "
+        "из authenticate_header"
     )
     assert EXPECTED_CHALLENGE in challenge
 

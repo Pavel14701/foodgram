@@ -8,6 +8,7 @@ DomainError из api/errors.py превращается в ErrorModel с его 
 ErrorModel {detail: [{msg, type, loc?}]}.
 """
 
+from http import HTTPStatus
 from typing import cast
 
 from django.db.utils import DataError
@@ -62,7 +63,7 @@ def _plain_bad_request(msg: str) -> Response:
     """400 ErrorModel без loc (нерепрезентабельный ввод)."""
     return Response(
         error_body(error_detail(msg, error_type="user_msg")),
-        status=400,
+        status=HTTPStatus.BAD_REQUEST,
     )
 
 

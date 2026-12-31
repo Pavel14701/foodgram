@@ -34,12 +34,13 @@ from foodgram.presentation import dto
 
 def is_subscribed(*, viewer_id: int | None, author_id: int) -> bool:
     """Подписан ли зритель на автора (аноним - нет)."""
-    if viewer_id is None:
-        return False
-    return Subscription.objects.filter(
-        user_id=viewer_id,
-        author_id=author_id,
-    ).exists()
+    return (
+        viewer_id is not None
+        and Subscription.objects.filter(
+            user_id=viewer_id,
+            author_id=author_id,
+        ).exists()
+    )
 
 
 def viewer_subscribes_annotation(viewer_id: int) -> Exists:
@@ -97,14 +98,13 @@ def subscribe(
                 user_id=subscriber_id,
                 author_id=command.user_id,
             )
-            out = dto.subscription_out(
-                author,
-                recipes_limit=command.recipes_limit,
-                storage=storage,
-            )
     except IntegrityError as err:
         raise AlreadyExists(ERR_ALREADY_SUBSCRIBED) from err
-    return out
+    return dto.subscription_out(
+        author,
+        recipes_limit=command.recipes_limit,
+        storage=storage,
+    )
 
 
 def unsubscribe(*, subscriber_id: int, command: UnsubscribeCommand) -> None:

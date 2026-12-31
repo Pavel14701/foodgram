@@ -4,12 +4,13 @@
 api/rate_limit.py. Закрывает спрей аккаунтов с одного IP, когда
 per-email лимитер обходится сменой адреса. GET не считается.
 
-Middleware стоит ВЫШЕ обработчика ошибок dmr, поэтому не бросает
+Middleware стоит ВЫШЕ обработчика ошибок DRF, поэтому не бросает
 DomainError, а сам возвращает 429-ответ в формате ErrorModel.
 """
 
 import json
 from collections.abc import Callable
+from http import HTTPStatus
 
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse
@@ -61,7 +62,7 @@ def _too_many_response(request: HttpRequest) -> HttpResponse:
     }
     response = HttpResponse(
         json.dumps(payload),
-        status=429,
+        status=HTTPStatus.TOO_MANY_REQUESTS,
         content_type="application/json",
     )
     if request_id:

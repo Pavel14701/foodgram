@@ -47,7 +47,7 @@ CONFIG: CodegenConfig = CodegenConfig(
     out_dir=BACKEND_ROOT / "src" / "api" / "generated",
     render=RenderConfig(
         file_header=(
-            '"""Автогенерируется codegen.py — не править руками."""\n\n'
+            '"""Автогенерируется contract-codegen - не править руками."""\n\n'
         ),
         token_prefix="Token",
         auth_token_attr="auth_token",

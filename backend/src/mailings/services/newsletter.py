@@ -42,7 +42,7 @@ def distribute(
         )
         locked.sent_at = moment
         locked.recipients_count = enqueued
-        locked.save(update_fields=["sent_at", "recipients_count"])
+        locked.save(update_fields=("sent_at", "recipients_count"))
     newsletter.sent_at = locked.sent_at
     newsletter.recipients_count = locked.recipients_count
     return enqueued

@@ -36,8 +36,6 @@
         $ref: ../responses.yaml#/BadRequest
       '401':
         $ref: ../responses.yaml#/Unauthorized
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
       '429':
         $ref: ../responses.yaml#/TooManyRequests
 /api/v1/auth/token/logout/:

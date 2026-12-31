@@ -31,7 +31,8 @@ class Letter:
         маршрут ``{BASE_URL}/unsubscribe?token=...`` - тот же токен
         (подписанное значение), что и в теле рассылки.
         """
-        url = f"{base_url.rstrip('/')}/unsubscribe?token={token}"
+        base = base_url.rstrip("/")
+        url = f"{base}/unsubscribe?token={token}"
         return replace(
             self,
             headers={

@@ -1,0 +1,283 @@
+# Локальный демонстрационный стек Foodgram: поднимается одной командой
+# из корня репозитория без ручных шагов:
+#
+#   docker compose up -d --build
+#
+# Все значения по умолчанию (в том числе секретный ключ Django, пароль
+# PostgreSQL и реквизиты суперпользователя админки) - для локальной
+# демонстрации, не для сервера. Прод живёт в
+# infra/docker-compose.production.yml с собственным .env: секреты
+# развёртывания в репозиторий не попадают.
+#
+# При старте backend выполняет миграции, создаёт суперпользователя
+# (bootstrap_admin) и загружает демо-данные (seed_demo, seed_recipes;
+# идемпотентно - повторный запуск ничего не дублирует), затем поднимает
+# gunicorn. Ключи S3 выдаются автоматически: garage-bootstrap кладёт их
+# в общий volume (creds-share), сервисы бэкенда читают файл при старте
+# и стартуют после завершения bootstrap - ручных шагов нет.
+#
+# Фронтенд: http://localhost (порт - переменная FRONTEND_PORT; если 80
+# занят: FRONTEND_PORT=8088 docker compose up -d --build). Хранилище
+# медиа: http://localhost:3902 (порт - STORAGE_PROXY_PORT).
+
+name: foodgram
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# Общее окружение сервисов бэкенда (backend и воркеры). Значения по
+# умолчанию - локальный демонстрационный стенд; свою переменную можно
+# задать при запуске: DJANGO_DEBUG=1 docker compose up -d --build.
+x-backend-environment: &backend-environment
+  # Демонстрационный ключ (на сервере - длинная случайная строка в .env)
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-demo-key-foodgram}
+  DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+  DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,web,backend}
+  # http://localhost - для админки на порту по умолчанию; последний
+  # элемент - для нестандартного FRONTEND_PORT
+  DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-http://localhost:8000,http://localhost,http://localhost:${FRONTEND_PORT:-80}}
+  DJANGO_DB_ENGINE: postgresql
+  POSTGRES_DB: ${POSTGRES_DB:-foodgram}
+  POSTGRES_USER: ${POSTGRES_USER:-foodgram}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-foodgram}
+  POSTGRES_HOST: db
+  POSTGRES_PORT: "5432"
+  # Redis db /0 - кэш Django, db /1 - брокер Celery
+  REDIS_URL: redis://redis:6379/0
+  CELERY_BROKER_URL: redis://redis:6379/1
+  STORAGE_INTERNAL_ENDPOINT: http://garage:3900
+  STORAGE_PUBLIC_ENDPOINT: http://localhost:${STORAGE_PROXY_PORT:-3902}
+  # Без пути: публичное чтение идёт через vhost storage-proxy
+  # (Host: foodgram.web.garage); путь /foodgram/<key> - для presigned PUT
+  STORAGE_PUBLIC_HOST: http://localhost:${STORAGE_PROXY_PORT:-3902}
+  STORAGE_BUCKET: foodgram
+  STORAGE_REGION: garage
+  PRESIGN_EXPIRES_IN: "300"
+  BASE_URL: http://localhost:${FRONTEND_PORT:-80}
+  FRONTEND_ORIGIN: http://localhost:${FRONTEND_PORT:-80}
+  # Суперпользователь админки (bootstrap_admin при старте backend);
+  # реквизиты демо-стенда - как в README
+  DJANGO_SUPERUSER_EMAIL: ${DJANGO_SUPERUSER_EMAIL:-admin@pavel-foodgram.duckdns.org}
+  DJANGO_SUPERUSER_PASSWORD: ${DJANGO_SUPERUSER_PASSWORD:-Fg-Adm1n-2026}
+  # Почта: пустой EMAIL_HOST - письма печатаются в лог mail-worker
+  # (console-бэкенд); для реальной отправки задайте EMAIL_* как в
+  # infra/.env.example
+  EMAIL_HOST: ${EMAIL_HOST:-}
+  EMAIL_PORT: ${EMAIL_PORT:-587}
+  EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+  EMAIL_USE_SSL: ${EMAIL_USE_SSL:-false}
+  EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+  EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+  EMAIL_FROM_ADDRESS: ${EMAIL_FROM_ADDRESS:-noreply@pavel-foodgram.duckdns.org}
+  EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Foodgram}
+
+services:
+  # Шлюз: собранная SPA + прокси /api/, /admin/ и статики на бэкенд
+  frontend:
+    logging: *logging
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-80}:8080"
+    volumes:
+      # collectstatic бэкенда: css/js админки (location /static/)
+      - djstatic:/djstatic:ro
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:8080/ || exit 1"]
+      interval: 15s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  # API: миграции, суперпользователь, демо-данные, статики админки,
+  # затем gunicorn (WSGI). --no-control-socket - сокет управления
+  # gunicorn не пишется в недоступный пользователю app каталог
+  backend:
+    logging: *logging
+    build: ./backend
+    restart: unless-stopped
+    environment: *backend-environment
+    expose:
+      - "8000"
+    # alias web: nginx-конфиг фронтенда проксирует /api/ и /admin/
+    # на http://web:8000
+    networks:
+      default:
+        aliases:
+          - web
+    volumes:
+      - ./data:/data:ro
+      - djstatic:/app/staticfiles
+      # ключи S3 выписывает garage-bootstrap в общий volume (env_file
+      # compose читает при создании контейнера, раньше, чем bootstrap
+      # успевает записать файл - поэтому источник переменных здесь)
+      - creds-share:/creds:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      garage:
+        condition: service_healthy
+      garage-bootstrap:
+        condition: service_completed_successfully
+    command: >
+      sh -c "set -a;
+             [ -f /creds/garage-credentials.env ] && . /creds/garage-credentials.env;
+             set +a;
+             python manage.py migrate --no-input &&
+             python manage.py bootstrap_admin &&
+             python manage.py seed_demo &&
+             python manage.py seed_recipes &&
+             python manage.py collectstatic --noinput &&
+             exec gunicorn foodgram.wsgi:application --bind 0.0.0.0:8000
+             --workers ${GUNICORN_WORKERS:-2} --timeout 60
+             --access-logfile - --no-control-socket"
+    healthcheck:
+      # Большое окно: при первом старте backend ещё сеет демо-данные
+      # (35 рецептов с фотографиями), gunicorn поднимается после сида
+      test: ["CMD-SHELL", "python -c \"import socket; socket.create_connection(('127.0.0.1', 8000), 2).close()\""]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  # Воркер AVIF-конвертации (Celery): тот же образ и окружение, что у
+  # backend; брокер - Redis db /1. Скромные настройки локального стенда:
+  # один процесс
+  celery-worker:
+    logging: *logging
+    build: ./backend
+    restart: unless-stopped
+    environment: *backend-environment
+    volumes:
+      - creds-share:/creds:ro
+    depends_on:
+      # backend healthy = миграции выполнены и сид завершён: воркер не
+      # стартует раньше таблиц и не спорит с сидом за очередь задач
+      backend:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      garage:
+        condition: service_healthy
+    command: >
+      sh -c "set -a;
+             [ -f /creds/garage-credentials.env ] && . /creds/garage-credentials.env;
+             set +a;
+             exec celery -A foodgram worker --loglevel=info --concurrency=1"
+
+  # Воркер исходящей почты (transactional outbox): без EMAIL_HOST письма
+  # печатаются в лог этого контейнера (docker compose logs mail-worker)
+  mail-worker:
+    logging: *logging
+    build: ./backend
+    restart: unless-stopped
+    environment: *backend-environment
+    depends_on:
+      backend:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command:
+      ["python", "manage.py", "send_outbox", "--loop", "--interval", "30"]
+
+  db:
+    logging: *logging
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-foodgram}
+      POSTGRES_USER: ${POSTGRES_USER:-foodgram}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-foodgram}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-foodgram} -d $${POSTGRES_DB:-foodgram}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    logging: *logging
+    image: redis:7-alpine
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # S3-совместимое хранилище медиа (бакет foodgram, пресайн-загрузка)
+  garage:
+    logging: *logging
+    image: dxflrs/garage:v1.0.1
+    restart: unless-stopped
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-dev-only-admin-token}
+    volumes:
+      - ./backend/docker/garage/garage.toml:/etc/garage.toml:ro
+      - garage-data:/var/lib/garage
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Разовая инициализация Garage: layout, ключ local-key, бакет foodgram
+  garage-bootstrap:
+    logging: *logging
+    # dxflrs/garage не содержит шелла - берём бинарь garage в alpine+bash
+    # (см. docker/garage/Dockerfile.bootstrap)
+    build:
+      context: ./backend/docker/garage
+      dockerfile: Dockerfile.bootstrap
+    restart: "no"
+    depends_on:
+      - garage
+    volumes:
+      - ./backend/docker/garage/garage.toml:/etc/garage.toml:ro
+      - ./backend/docker/garage/bootstrap.sh:/bootstrap.sh:ro
+      - garage-data:/var/lib/garage:ro
+      # каталог compose: bootstrap сам создаёт на хосте файл ключей
+      # garage-credentials.env (удобно для infra/README и ручных запусков)
+      - .:/host:rw
+      # копия ключей для сервисов стека: файл в volume с правами 644 -
+      # пользователь app контейнера backend читает его при старте
+      # (env_file compose разрешил бы раньше времени - см. backend)
+      - creds-share:/share
+    environment:
+      CREDS_FILE: /host/garage-credentials.env
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:-dev-only-admin-token}
+    entrypoint: ["bash", "-c", "/bootstrap.sh && cp /host/garage-credentials.env /share/garage-credentials.env && chmod 644 /share/garage-credentials.env"]
+
+  # Публичный доступ к медиа: :3902 -> garage s3_web (Host: foodgram.web.garage)
+  storage-proxy:
+    logging: *logging
+    image: nginx:1.29-alpine
+    restart: unless-stopped
+    ports:
+      - "${STORAGE_PROXY_PORT:-3902}:3902"
+    depends_on:
+      - garage
+    volumes:
+      - ./backend/docker/storage-proxy/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  pgdata:
+  garage-data:
+  djstatic:
+  creds-share:

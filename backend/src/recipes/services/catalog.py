@@ -53,7 +53,7 @@ def create_tag(name: str) -> TagOut:
         # Гонка создания: имя мог занять параллельный запрос
         re_fetched = _find_name_insensitive(Tag.objects.all(), name)
         if re_fetched is None:
-            raise AlreadyExists("tag already exists", loc=["name"]) from err
+            raise AlreadyExists("tag already exists", loc=("name",)) from err
         return dto.tag_out(re_fetched)
     return dto.tag_out(tag)
 
@@ -148,14 +148,12 @@ def _find_name_insensitive(
     на PostgreSQL поведение то же самое.
     """
     folded = name.casefold()
-    matched_name = next(
-        (
-            str(existing)
-            for existing in queryset.values_list("name", flat=True)
-            if str(existing).casefold() == folded
-        ),
-        None,
-    )
+    matched_name = None
+    for existing in queryset.values_list("name", flat=True):
+        candidate = str(existing)
+        if candidate.casefold() == folded:
+            matched_name = candidate
+            break
     if matched_name is None:
         return None
     return queryset.filter(name=matched_name).first()

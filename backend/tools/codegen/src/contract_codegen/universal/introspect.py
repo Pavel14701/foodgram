@@ -56,7 +56,7 @@ def collect_service_methods(
             other = methods[item.name].service
             msg = (
                 f"Метод {item.name} определён в {other}"
-                f" и {service} — автосвязка неоднозначна"
+                f" и {service} - автосвязка неоднозначна"
             )
             raise ValueError(msg)
         methods[item.name] = _method_info(module, service, item)

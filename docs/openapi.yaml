@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
-  title: Foodgram API (DMR)
+  title: Foodgram API (DRF)
   version: 1.0.0
   description: |
     Foodgram: сайт с рецептами. Пользователи публикуют рецепты с блоками
     контента, подписываются на авторов, ведут избранное и список покупок,
     выгружают список покупок в PDF. Это контракт API проекта; бэкенд
-    работает на django-modern-rest (DMR), не на DRF.
+    работает на Django REST Framework: DRF-сериализаторы валидируют
+    вход, ViewSet'ы обрабатывают запросы.
 
     Что даёт API:
     - Регистрация по email и вход: POST /api/v1/users/ и
@@ -44,8 +45,8 @@ info:
 
     Ошибки: единый формат ErrorModel {detail: ErrorDetail[]}, где
     ErrorDetail = {msg, type, loc?} (loc - массив строк и чисел).
-    Относится к 400, 401, 403, 404 и 422. DRF-формата
-    «поле: массив строк» и non_field_errors нет.
+    Относится к 400, 401, 403 и 404. Формата «поле: массив строк»
+    (non_field_errors) нет.
 
     Авторизация: POST /api/v1/auth/token/login/ возвращает auth_token;
     заголовок `Authorization: Token <auth_token>`. Токен живёт
@@ -75,9 +76,8 @@ info:
       ошибка приходит как ErrorModel с 400.
     - Path-параметры целочисленные: Django `<int:...>` не матчит
       нецелочисленные значения и значения <= 0, это 404.
-    - 422 возможен только на dev/test: так DMR отвечает, когда ответ
-      контроллера не совпал с ResponseSpec. В проде validate_responses=False
-      и 422 не возвращается.
+    - Статусы 422 и 5xx транспортом не возвращаются; соответствие
+      контракту проверяет schemathesis на dev-стенде и в CI.
     - Повторные действия дают 400: повторная подписка, повторное добавление
       в избранное или корзину, отказ при отсутствии подписки/избранного/
       корзины, подписка на себя. Список в конце описания операций.
@@ -145,8 +145,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/auth/token/logout/:
@@ -215,8 +213,6 @@ paths:
                 avatar: null
         '400':
           $ref: '#/components/responses/BadRequest'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
         '429':
           $ref: '#/components/responses/TooManyRequests'
     get:
@@ -234,7 +230,7 @@ paths:
         - $ref: '#/components/parameters/Limit'
       responses:
         '200':
-          description: DMR-пагинированный список пользователей
+          description: Пагинированный список пользователей
           content:
             application/json:
               schema:
@@ -262,8 +258,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
   /api/v1/users/me/:
     get:
       tags:
@@ -294,8 +288,6 @@ paths:
                 avatar: https://storage.example.com/avatars/42/0a1b2c3d-4e5f-4a6b-8c9d-1e2f3a4b5c6d.png
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
     patch:
       tags:
         - Users
@@ -331,8 +323,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
   /api/v1/users/set_password/:
     post:
       tags:
@@ -409,8 +399,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
     delete:
       tags:
         - Users
@@ -576,8 +564,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
   /api/v1/users/subscriptions/:
     get:
       tags:
@@ -606,7 +592,7 @@ paths:
           example: 5
       responses:
         '200':
-          description: DMR-пагинированный список подписок
+          description: Пагинированный список подписок
           content:
             application/json:
               schema:
@@ -642,8 +628,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
   /api/v1/users/{user_id}/subscribe/:
     post:
       tags:
@@ -703,8 +687,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
     delete:
       tags:
         - Subscriptions
@@ -830,8 +812,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
   /api/v1/recipes/:
     get:
       tags:
@@ -904,7 +884,7 @@ paths:
             - lunch
       responses:
         '200':
-          description: DMR-пагинированный список рецептов
+          description: Пагинированный список рецептов
           content:
             application/json:
               schema:
@@ -967,8 +947,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
     post:
       tags:
         - Recipes
@@ -1087,8 +1065,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
   /api/v1/recipes/download_shopping_cart/:
     get:
       tags:
@@ -1202,8 +1178,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
     patch:
       tags:
         - Recipes
@@ -1305,8 +1279,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
     delete:
       tags:
         - Recipes
@@ -1400,8 +1372,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
     delete:
       tags:
         - Recipes
@@ -1446,8 +1416,6 @@ paths:
                 link: http://localhost/recipes/7/
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
   /api/v1/recipes/{recipe_id}/shopping_cart/:
     post:
       tags:
@@ -1517,8 +1485,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
     delete:
       tags:
         - Recipes
@@ -1563,7 +1529,7 @@ paths:
           example: капуста
       responses:
         '200':
-          description: DMR-пагинированный список ингредиентов
+          description: Пагинированный список ингредиентов
           content:
             application/json:
               schema:
@@ -1583,8 +1549,6 @@ paths:
                       measurement_unit: шт
         '400':
           $ref: '#/components/responses/BadRequest'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
     post:
       tags:
         - Ingredients
@@ -1625,8 +1589,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
   /api/v1/tags/:
     get:
       tags:
@@ -1656,8 +1618,6 @@ paths:
                 - id: 3
                   name: Ужин
                   slug: dinner
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
     post:
       tags:
         - Tags
@@ -1701,8 +1661,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '422':
-          $ref: '#/components/responses/UnprocessableEntity'
 components:
   securitySchemes:
     tokenAuth:
@@ -1759,12 +1717,40 @@ components:
           schema:
             $ref: '#/components/schemas/ErrorModel'
           examples:
+            required-field-missing:
+              summary: Нет обязательного поля в теле запроса
+              value:
+                detail:
+                  - msg: Обязательное поле.
+                    type: value_error
+                    loc:
+                      - email
+                  - msg: Обязательное поле.
+                    type: value_error
+                    loc:
+                      - password
+            unknown-field:
+              summary: Лишнее поле в теле запроса
+              value:
+                detail:
+                  - msg: unknown field
+                    type: value_error
+                    loc:
+                      - extra
+            wrong-enum-value:
+              summary: Неверное значение enum (purpose у presign)
+              value:
+                detail:
+                  - msg: Значения bogus-purpose нет среди допустимых вариантов.
+                    type: value_error
+                    loc:
+                      - purpose
             size-limit-exceeded:
               summary: Лимит размера файла (presign)
               value:
                 detail:
                   - msg: size_bytes exceeds the per-purpose limit
-                    type: value_error
+                    type: user_msg
                     loc:
                       - size_bytes
             object-missing-in-storage:
@@ -1772,7 +1758,7 @@ components:
               value:
                 detail:
                   - msg: image not found in storage
-                    type: value_error
+                    type: user_msg
                     loc:
                       - avatar_key
             duplicate-ingredient:
@@ -1780,21 +1766,9 @@ components:
               value:
                 detail:
                   - msg: duplicate ingredient id
-                    type: value_error
+                    type: user_msg
                     loc:
                       - ingredients
-            required-field-missing:
-              summary: Нет обязательного поля в теле запроса
-              value:
-                detail:
-                  - msg: Object missing required field `email` - at `$.parsed_body`
-                    type: value_error
-            unknown-field:
-              summary: Лишнее поле в теле запроса
-              value:
-                detail:
-                  - msg: Object contains unknown field `extra` - at `$.parsed_body`
-                    type: value_error
     Unauthorized:
       description: Не авторизован (ErrorModel)
       headers:
@@ -1829,10 +1803,9 @@ components:
               summary: Ключ принадлежит другому пользователю
               value:
                 detail:
-                  - msg: image key belongs to another user
-                    type: permission_denied
-                    loc:
-                      - avatar_key
+                  - msg: ключ 'recipes/424242/12345678-1234-1234-1234-123456789abc.png' вне префикса владельца
+                      'recipes/61'
+                    type: user_msg
     NotFound:
       description: Не найдено (ErrorModel)
       content:
@@ -1846,30 +1819,19 @@ components:
                 detail:
                   - msg: recipe not found
                     type: user_msg
-    UnprocessableEntity:
-      description: |
-        Ответ контроллера не совпал с ResponseSpec (ErrorModel). Возникает
-        только на dev/test; в проде validate_responses=False и 422 не
-        возвращается.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ErrorModel'
-          examples:
-            response-spec-mismatch:
-              summary: Ответ не совпал с ResponseSpec (dev/test)
-              value:
-                detail:
-                  - msg: Ответ контроллера не совпал со схемой ResponseSpec.
-                    type: response_validation_error
-                    loc:
-                      - is_favorited
     TooManyRequests:
       description: Слишком много попыток (rate limit), повторите позже
       content:
         application/json:
           schema:
             $ref: '#/components/schemas/ErrorModel'
+          examples:
+            login-throttled:
+              summary: Слишком много неуспешных попыток входа
+              value:
+                detail:
+                  - msg: too many failed login attempts, try again later
+                    type: user_msg
   schemas:
     ErrorDetail:
       type: object
@@ -1901,8 +1863,8 @@ components:
     ErrorModel:
       type: object
       description: |
-        Единая обёртка ошибки DMR для 400, 401, 403, 404 и 422. DRF-формата
-        «поле: массив строк» и non_field_errors нет.
+        Единая обёртка ошибки для 400, 401, 403 и 404. Формата
+        «поле: массив строк» (non_field_errors) нет.
       additionalProperties: false
       required:
         - detail
@@ -1924,7 +1886,7 @@ components:
                 - size_bytes
     PaginatedIngredientOut:
       type: object
-      description: DMR-пагинированный список ингредиентов.
+      description: Пагинированный список ингредиентов.
       additionalProperties: false
       required:
         - count
@@ -1990,7 +1952,7 @@ components:
                 measurement_unit: шт
     PaginatedRecipeOut:
       type: object
-      description: DMR-пагинированный список рецептов.
+      description: Пагинированный список рецептов.
       additionalProperties: false
       required:
         - count
@@ -2143,7 +2105,7 @@ components:
                 is_in_shopping_cart: false
     PaginatedUserPublicOut:
       type: object
-      description: DMR-пагинированный список пользователей.
+      description: Пагинированный список пользователей.
       additionalProperties: false
       required:
         - count
@@ -2227,7 +2189,7 @@ components:
                 avatar: null
     PaginatedUserWithRecipesPublicOut:
       type: object
-      description: DMR-пагинированный список подписок с рецептами авторов.
+      description: Пагинированный список подписок с рецептами авторов.
       additionalProperties: false
       required:
         - count

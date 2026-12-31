@@ -1,4 +1,4 @@
-"""Автогенерируется codegen.py — не править руками."""
+"""Автогенерируется contract-codegen - не править руками."""
 
 from http import HTTPStatus
 from typing import ClassVar, Final, final

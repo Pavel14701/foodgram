@@ -79,7 +79,7 @@ def mark_sent(
     letter.status = policy.STATUS_SENT
     letter.sent_at = moment
     letter.last_error = ""
-    letter.save(update_fields=["status", "sent_at", "last_error"])
+    letter.save(update_fields=("status", "sent_at", "last_error"))
 
 
 def mark_failed(
@@ -105,10 +105,5 @@ def mark_failed(
         letter.attempts,
     )
     letter.save(
-        update_fields=[
-            "attempts",
-            "last_error",
-            "status",
-            "next_attempt_at",
-        ],
+        update_fields=("attempts", "last_error", "status", "next_attempt_at"),
     )

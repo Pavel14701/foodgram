@@ -11,7 +11,7 @@ T = TypeVar("T")
 
 
 def current_user(request: HttpRequest) -> User | None:
-    """Пользователь, установленный auth-цепочкой DMR; None для анонима."""
+    """Пользователь, установленный auth-цепочкой DRF; None для анонима."""
     user = getattr(request, "user", None)
     if user is None or not getattr(user, "is_authenticated", True):
         return None
@@ -25,7 +25,7 @@ def required_user(request: HttpRequest) -> User:
     # исчез бы и анонимный запрос прошёл бы как аутентифицированный.
     if user is None or not getattr(user, "is_authenticated", True):
         raise RuntimeError(
-            "required_user() на анонимном запросе — цепочка auth не сработала",
+            "required_user() на анонимном запросе - цепочка auth не сработала",
         )
     return user  # type: ignore[no-any-return]
 

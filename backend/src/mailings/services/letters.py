@@ -7,6 +7,8 @@ body.html}`` (контекст: name, link, ttl_hours); ссылка - фрон�
 появляется только при успешном commit доменного изменения.
 """
 
+from collections.abc import Mapping
+
 from django.conf import settings
 from django.template.loader import render_to_string
 
@@ -25,7 +27,7 @@ _KIND_TTL_SETTINGS: dict[str, str] = {
 def render_email(
     *,
     kind: str,
-    context: dict[str, object],
+    context: Mapping[str, object],
 ) -> tuple[str, str, str]:
     """(subject, text, html) из шаблонов письма данного kind."""
     prefix = f"mailings/email/{kind}"

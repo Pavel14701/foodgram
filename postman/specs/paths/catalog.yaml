@@ -21,7 +21,7 @@
       example: капуста
     responses:
       '200':
-        description: DMR-пагинированный список ингредиентов
+        description: Пагинированный список ингредиентов
         content:
           application/json:
             schema:
@@ -41,8 +41,6 @@
                   measurement_unit: шт
       '400':
         $ref: ../responses.yaml#/BadRequest
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
   post:
     tags:
     - Ingredients
@@ -83,8 +81,6 @@
         $ref: ../responses.yaml#/BadRequest
       '401':
         $ref: ../responses.yaml#/Unauthorized
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
 /api/v1/tags/:
   get:
     tags:
@@ -114,8 +110,6 @@
             - id: 3
               name: Ужин
               slug: dinner
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
   post:
     tags:
     - Tags
@@ -159,5 +153,3 @@
         $ref: ../responses.yaml#/BadRequest
       '401':
         $ref: ../responses.yaml#/Unauthorized
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity

@@ -6,24 +6,29 @@
 два домена (рецепты и аватары пользователя).
 """
 
+from collections.abc import Sequence
 from http import HTTPStatus
 
 
 class DomainError(Exception):
-    """Базовая доменная ошибка с HTTP-статусом и loc для ErrorDetail."""
+    """Базовая доменная ошибка с HTTP-статусом и loc для ErrorDetail.
+
+    Бросают с кортежем loc (литерал без мутаций); хранится списком -
+    контракт ErrorDetail сериализует loc JSON-массивом.
+    """
 
     status: int = HTTPStatus.BAD_REQUEST
-    loc: list[str | int] | None = None
+    loc: Sequence[str | int] | None = None
 
     def __init__(
         self,
         message: str,
         *,
-        loc: list[str | int] | None = None,
+        loc: Sequence[str | int] | None = None,
         status: int | None = None,
     ) -> None:
         super().__init__(message)
-        self.loc = loc
+        self.loc = list(loc) if loc is not None else None
         if status is not None:
             self.status = status
 
@@ -34,7 +39,7 @@ class ImageKeyNotFound(DomainError):
     status = HTTPStatus.BAD_REQUEST
 
     def __init__(self, loc_field: str) -> None:
-        super().__init__("image not found in storage", loc=[loc_field])
+        super().__init__("image not found in storage", loc=(loc_field,))
 
 
 class ImageKeyForbidden(DomainError):
@@ -42,8 +47,8 @@ class ImageKeyForbidden(DomainError):
 
     status = HTTPStatus.FORBIDDEN
 
-    def __init__(self) -> None:
-        super().__init__("image key belongs to another user")
+    def __init__(self, message: str | None = None) -> None:
+        super().__init__(message or "image key belongs to another user")
 
 
 class AlreadyExists(DomainError):
@@ -68,7 +73,7 @@ def error_detail(
     msg: str,
     *,
     error_type: str,
-    loc: list[str | int] | None = None,
+    loc: Sequence[str | int] | None = None,
 ) -> dict[str, object]:
     """Элемент ErrorDetail контракта {msg, type, loc?}.
 

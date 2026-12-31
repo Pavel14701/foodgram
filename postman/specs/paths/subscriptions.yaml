@@ -26,7 +26,7 @@
       example: 5
     responses:
       '200':
-        description: DMR-пагинированный список подписок
+        description: Пагинированный список подписок
         content:
           application/json:
             schema:
@@ -62,8 +62,6 @@
         $ref: ../responses.yaml#/BadRequest
       '401':
         $ref: ../responses.yaml#/Unauthorized
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
 /api/v1/users/{user_id}/subscribe/:
   post:
     tags:
@@ -123,8 +121,6 @@
         $ref: ../responses.yaml#/Unauthorized
       '404':
         $ref: ../responses.yaml#/NotFound
-      '422':
-        $ref: ../responses.yaml#/UnprocessableEntity
   delete:
     tags:
     - Subscriptions

@@ -97,7 +97,7 @@ extend-exclude = [
     "venv",
     "env",
     # Standalone-пакет кодогенератора: у tools/codegen свой pyproject
-    # (ruff/mypy/pyright) — владелец проверок один, здесь не дублируем.
+    # (ruff/mypy/pyright) - владелец проверок один, здесь не дублируем.
     "tools",
 ]
 
@@ -123,7 +123,7 @@ ignore = [
     "D106",  # nested Meta в моделях
     "D107",  # докстринги не требуются для __init__
     "N818",  # имена доменных ошибок
-    "PLR0913", # сигнатуры сервисов из §10 (list_recipes — 8 параметров)
+    "PLR0913", # сигнатуры сервисов из §10 (list_recipes - 8 параметров)
     "UP040",  # type-алиас без PEP 695: PEP8-проверка платформы гоняет flake8 на Python 3.9, там такой синтаксис не парсится
     "UP046",  # generic-класс без PEP 695: та же причина (flake8 на 3.9)
     "UP047",  # generic-функция без PEP 695: та же причина (flake8 на 3.9)
@@ -167,13 +167,13 @@ disable_error_code = ["type-abstract", "attr-defined"]
 
 [[tool.mypy.overrides]]
 # Декоратор @app.task типизирован на стороне celery, которая для mypy
-# без заглушек: тела задач проверяются, декоратор — нет.
+# без заглушек: тела задач проверяются, декоратор - нет.
 module = ["media.tasks"]
 disallow_untyped_decorators = false
 
 [[tool.mypy.overrides]]
 # Standalone-пакет кодогенератора: строгие проверки живут в его
-# собственном pyproject (tools/codegen) — здесь используем его типы,
+# собственном pyproject (tools/codegen) - здесь используем его типы,
 # но ошибки не дублируем.
 module = ["contract_codegen", "contract_codegen.*"]
 follow_imports = "silent"
@@ -181,9 +181,9 @@ follow_imports = "silent"
 [tool.pyright]
 # Прежний include "scripts/gen" переехал в tools/codegen (строгий
 # pyright в его собственном pyproject); scripts/ (шим + schema_check)
-# pyright не проверял и раньше. Доменная логика — logic.py каждого
+# pyright не проверял и раньше. Доменная логика - logic.py каждого
 # приложения + модули слоёв domain/repositories/services (фаза
-# god-object → SRP и общие хелперы) — тот же список, что [mutmut]
+# god-object -> SRP и общие хелперы) - тот же список, что [mutmut]
 # only_mutate в setup.cfg (migrations/ и админка не входят).
 include = [
     "src/foodgram/logic.py",
@@ -249,7 +249,7 @@ django_settings_module = "foodgram.settings"
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "foodgram.settings"
 python_files = ["test_*.py"]
-# tools/codegen/src — чтобы импорт contract_codegen шёл из рабочего дерева
+# tools/codegen/src - чтобы импорт contract_codegen шёл из рабочего дерева
 # (и из mutants-копии mutmut, куда pyproject.toml копируется целиком).
 pythonpath = ["src", "tools/codegen/src"]
 testpaths = ["tests"]
@@ -257,10 +257,10 @@ addopts = "-ra --strict-markers"
 # Маркер = каталог слоя (tests/unit, tests/api, ...); соответствие
 # проверяет pytest_collection_modifyitems в tests/conftest.py.
 markers = [
-    "unit: чистая логика — без БД, сети и файловой системы",
-    "api: через контроллеры/HTTP (DMR запрос-ответ)",
+    "unit: чистая логика - без БД, сети и файловой системы",
+    "api: через контроллеры/HTTP (DRF запрос-ответ)",
     "db: сервисы/репозитории с базой (in-memory sqlite)",
     "contract: спека, бандл, кодоген и покрытие контракта",
-    "infra: инфраструктура — storage, pdf, конфиги стенда",
+    "infra: инфраструктура - storage, pdf, конфиги стенда",
     "seed: сидирование демо-данных",
 ]

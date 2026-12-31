@@ -35,9 +35,9 @@ class FpdfShoppingListRenderer:
             return
         regular = find_font(REGULAR_CANDIDATES)
         if regular is None:
+            checked = ", ".join(str(path) for path in REGULAR_CANDIDATES)
             msg = (
-                "Не найден шрифт для генерации PDF. "
-                f"Проверены пути: {[str(p) for p in REGULAR_CANDIDATES]}"
+                f"Не найден шрифт для генерации PDF. Проверены пути: {checked}"
             )
             raise FileNotFoundError(msg)
         self._regular_path = str(regular)

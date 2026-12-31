@@ -33,9 +33,10 @@ def test_presign_200(auth_client: Client, user: User) -> None:
     )
     assert response.status_code == HTTPStatus.OK
     body = response.json()
-    assert body["object_key"].startswith(f"recipes/{user.pk}/")
-    assert body["object_key"].endswith(".png")
-    assert body["object_key"] in body["public_url"]
+    object_key = body["object_key"]
+    assert object_key.startswith(f"recipes/{user.pk}/")
+    assert object_key.endswith(".png")
+    assert object_key in body["public_url"]
     assert body["expires_in"] == PRESIGN_EXPIRES_SECONDS
 
 

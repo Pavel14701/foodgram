@@ -10,6 +10,9 @@ foodgram.infra.storage.keys (принадлежность/объект - общ�
 аватарами).
 """
 
+from dataclasses import dataclass
+from http import HTTPStatus
+
 from api.errors import DomainError
 from api.generated.schemas import RecipeBlockInput
 from api.request import unset_to_none
@@ -21,6 +24,7 @@ from recipes.models import Recipe, RecipeBlock, RecipeGalleryItem
 from recipes.services import uploads
 
 
+@dataclass(slots=True)
 class PreparedBlock:
     """Несохранённый блок контента (+ строки галереи для kind=gallery).
 
@@ -28,15 +32,8 @@ class PreparedBlock:
     (сначала блок - чтобы получить pk, затем строки галереи).
     """
 
-    __slots__ = ("block", "gallery_items")
-
-    def __init__(
-        self,
-        block: RecipeBlock,
-        gallery_items: list[RecipeGalleryItem],
-    ) -> None:
-        self.block = block
-        self.gallery_items = gallery_items
+    block: RecipeBlock
+    gallery_items: list[RecipeGalleryItem]
 
 
 def resolve_blocks(
@@ -83,7 +80,7 @@ def save_blocks(recipe: Recipe, prepared_blocks: list[PreparedBlock]) -> None:
     for prepared in prepared_blocks:
         prepared.block.recipe = recipe
     RecipeBlock.objects.bulk_create(
-        [prepared.block for prepared in prepared_blocks]
+        prepared.block for prepared in prepared_blocks
     )
     for prepared in prepared_blocks:
         for gallery_item in prepared.gallery_items:
@@ -122,8 +119,8 @@ def _text_block(block_input: RecipeBlockInput, index: int) -> PreparedBlock:
     if not text:
         raise DomainError(
             "text block requires text",
-            loc=["blocks"],
-            status=400,
+            loc=("blocks",),
+            status=HTTPStatus.BAD_REQUEST,
         )
     return PreparedBlock(
         RecipeBlock(kind=RecipeBlock.KIND_TEXT, text=text, order=index),
@@ -140,8 +137,8 @@ def _video_link_block(
     if url is None or not url.startswith("https://"):
         raise DomainError(
             "video_link block requires an https url",
-            loc=["blocks"],
-            status=400,
+            loc=("blocks",),
+            status=HTTPStatus.BAD_REQUEST,
         )
     return PreparedBlock(
         RecipeBlock(kind=RecipeBlock.KIND_VIDEO_LINK, url=url, order=index),
@@ -160,8 +157,8 @@ def _gallery_block(
     if not upload_keys:
         raise DomainError(
             "gallery block requires items",
-            loc=["blocks"],
-            status=400,
+            loc=("blocks",),
+            status=HTTPStatus.BAD_REQUEST,
         )
     for upload_key in upload_keys:
         uploads.check_block_key(user, upload_key)
@@ -201,8 +198,8 @@ def _file_block(
     if block_key is None:
         raise DomainError(
             f"{kind} block requires upload_key",
-            loc=["blocks"],
-            status=400,
+            loc=("blocks",),
+            status=HTTPStatus.BAD_REQUEST,
         )
     uploads.check_block_key(user, block_key)
     keys.require_object(storage, key=block_key, loc="blocks")

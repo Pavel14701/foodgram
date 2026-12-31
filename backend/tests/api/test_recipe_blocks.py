@@ -10,6 +10,7 @@ url) и отсутствие blocks в списке.
 """
 
 import json
+from collections.abc import Mapping
 from http import HTTPStatus
 from typing import Any, Final
 
@@ -71,7 +72,7 @@ def _recipe_payload(
 def _post_recipe(
     auth_client: Client,
     storage: InMemoryStorage,
-    payload: dict[str, object],
+    payload: Mapping[str, object],
 ) -> Any:
     """PUT картинки в storage + POST рецепта."""
     storage.put(
@@ -116,14 +117,15 @@ def test_block_round_trip_all_kinds(
         ),
     )
     assert response.status_code == HTTPStatus.CREATED
-    created_blocks = response.json()["blocks"]
+    created_body = response.json()
+    created_blocks = created_body["blocks"]
     assert len(created_blocks) == TOTAL_BLOCKS
     assert [block["kind"] for block in created_blocks] == [
-        "text",
-        "image",
-        "video",
-        "video_link",
-        "gallery",
+        RecipeBlock.KIND_TEXT,
+        RecipeBlock.KIND_IMAGE,
+        RecipeBlock.KIND_VIDEO,
+        RecipeBlock.KIND_VIDEO_LINK,
+        RecipeBlock.KIND_GALLERY,
     ]
     assert [block["order"] for block in created_blocks] == [0, 1, 2, 3, 4]
     assert created_blocks[0]["text"] == "Шаг 1"
@@ -138,7 +140,7 @@ def test_block_round_trip_all_kinds(
     assert RecipeBlock.objects.count() == TOTAL_BLOCKS
     assert RecipeGalleryItem.objects.count() == GALLERY_ITEMS
 
-    recipe_id = response.json()["id"]
+    recipe_id = created_body["id"]
     detail = auth_client.get(f"/api/v1/recipes/{recipe_id}/").json()
     assert detail["blocks"] == created_blocks
     assert "text" in detail  # превью
@@ -286,11 +288,12 @@ def test_gallery_block_layout_round_trip(
     assert created_blocks[0]["layout"] == "carousel"
     assert created_blocks[1]["layout"] == "normal"  # дефолт без layout
 
-    detail = auth_client.get(f"/api/v1/recipes/{created['id']}/").json()
+    recipe_id = created["id"]
+    detail = auth_client.get(f"/api/v1/recipes/{recipe_id}/").json()
     assert detail["blocks"] == created_blocks
 
     patched = auth_client.patch(
-        f"/api/v1/recipes/{created['id']}/",
+        f"/api/v1/recipes/{recipe_id}/",
         data=json.dumps(
             {
                 "blocks": [
@@ -314,7 +317,7 @@ def test_gallery_block_layout_round_trip(
     assert patched_blocks[0]["layout"] == "strip"
     assert patched_blocks[1]["layout"] == "collage"
     stored = RecipeBlock.objects.filter(
-        recipe_id=created["id"],
+        recipe_id=recipe_id,
         kind=RecipeBlock.KIND_GALLERY,
     ).order_by("order")
     assert [gallery_block.layout for gallery_block in stored] == [

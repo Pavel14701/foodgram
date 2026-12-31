@@ -62,7 +62,7 @@ def resolve_service_files(config: CodegenConfig) -> list[Path]:
     if not matched:
         msg = (
             f"Glob сервисов {config.services_glob!r} от cwd={config.cwd}"
-            " не нашёл ни одного файла — опечатка в CodegenConfig или"
+            " не нашёл ни одного файла - опечатка в CodegenConfig или"
             " сервисы ещё не разложены"
         )
         raise SystemExit(msg)

@@ -1,4 +1,4 @@
-"""Автогенерируется codegen.py — не править руками."""
+"""Автогенерируется contract-codegen - не править руками."""
 
 from typing import Any, Protocol, TypeVar, final
 

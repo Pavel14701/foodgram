@@ -8,6 +8,7 @@ join_preview (API-путь preview_text работает по prepared-блок�
 """
 
 import uuid
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -36,7 +37,7 @@ from recipes.models import (
 def seed_recipes(
     *,
     data_dir: Path,
-    payload: dict[str, Any],
+    payload: Mapping[str, Any],
     storage: SeedStorage,
     reporter: SeedReporter,
 ) -> int:
@@ -148,9 +149,16 @@ def _seed_recipe_ingredients(
 
     Ингредиента нет в справочнике - строка пропускается с
     предупреждением (у альтернативы - с пометкой, как и раньше).
+    Строка без name или amount пропускается с предупреждением: сид
+    не должен падать из-за одной битой строки.
     """
     for ing in recipe_data.get("ingredients", []):
-        ingredient = _resolve_ingredient(ing["name"], reporter)
+        name = str(ing.get("name") or "")
+        amount = ing.get("amount")
+        if not name or amount is None:
+            reporter.info("  строка состава без name/amount - пропущена")
+            continue
+        ingredient = _resolve_ingredient(name, reporter)
         if ingredient is None:
             continue
         # Аннотация: без неё pyright выводит для or-фолбэка Unknown.
@@ -159,26 +167,35 @@ def _seed_recipe_ingredients(
         RecipeIngredient.objects.create(
             recipe=recipe,
             ingredient=ingredient,
-            amount=ing["amount"],
+            amount=amount,
             group=group,
         )
         for alternative in alternatives:
-            alternative_ingredient = _resolve_ingredient(
-                alternative["name"],
-                reporter,
-            )
-            if alternative_ingredient is None:
-                reporter.info(
-                    f"  нет ингредиента {alternative['name']!r}"
-                    " (alternative) — пропущен"
-                )
-                continue
-            RecipeIngredient.objects.create(
-                recipe=recipe,
-                ingredient=alternative_ingredient,
-                amount=alternative["amount"],
-                group=group,
-            )
+            _seed_alternative(recipe, alternative, group, reporter)
+
+
+def _seed_alternative(
+    recipe: Recipe,
+    alternative: dict[str, Any],
+    group: uuid.UUID | None,
+    reporter: SeedReporter,
+) -> None:
+    """Строка-альтернатива группы состава; бита строка - пропуск."""
+    name = str(alternative.get("name") or "")
+    amount = alternative.get("amount")
+    if not name or amount is None:
+        reporter.info("  альтернатива без name/amount - пропущена")
+        return
+    alternative_ingredient = _resolve_ingredient(name, reporter)
+    if alternative_ingredient is None:
+        reporter.info(f"  нет ингредиента {name!r} (alternative) - пропущен")
+        return
+    RecipeIngredient.objects.create(
+        recipe=recipe,
+        ingredient=alternative_ingredient,
+        amount=amount,
+        group=group,
+    )
 
 
 def _resolve_ingredient(
@@ -188,5 +205,5 @@ def _resolve_ingredient(
     """Ингредиент по имени; None - с предупреждением в консоль."""
     ingredient = find_by_name(name)
     if ingredient is None:
-        reporter.info(f"  нет ингредиента {name!r} — пропущен")
+        reporter.info(f"  нет ингредиента {name!r} - пропущен")
     return ingredient

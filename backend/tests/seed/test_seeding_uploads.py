@@ -57,7 +57,7 @@ def test_upload_cover_photo_missing_file_returns_empty(
     assert image_key == ""
     assert reporter.messages == [
         f"  нет фото {tmp_path / 'photos' / '007.jpg'}"
-        " — рецепт без изображения"
+        " - рецепт без изображения"
     ]
 
 
@@ -100,7 +100,7 @@ def test_upload_seed_file_missing_file_returns_none(tmp_path: Path) -> None:
         reporter=reporter,
     )
     assert object_key is None
-    assert reporter.messages == [f"  нет файла вложения {absent} — пропущен"]
+    assert reporter.messages == [f"  нет файла вложения {absent} - пропущен"]
 
 
 def test_upload_seed_file_blank_path_returns_none(tmp_path: Path) -> None:
@@ -119,4 +119,4 @@ def test_upload_seed_file_blank_path_returns_none(tmp_path: Path) -> None:
         reporter=reporter,
     )
     assert object_key is None
-    assert reporter.messages == ["  у блока 003-4 не указан file — пропущен"]
+    assert reporter.messages == ["  у блока 003-4 не указан file - пропущен"]

@@ -33,6 +33,9 @@ jobs:
         run: |
           cp infra/.env.example infra/.env
           docker compose --project-directory infra config --quiet
+      - name: Валидация корневого docker-compose.yml
+        run: |
+          docker compose --project-directory . config --quiet
 
   backend-image:
     name: build backend image

@@ -4,7 +4,6 @@
 createRecipe -> download.
 """
 
-import http.client
 import json
 import logging
 import os
@@ -17,8 +16,6 @@ from typing import Any
 
 #: Адрес API: по умолчанию дев-стенд, переопределяется окружением.
 BASE = os.environ.get("E2E_BASE_URL", "http://localhost:8000")
-GARAGE_HOST = "localhost"
-GARAGE_PORT = 3900
 SAMPLE_IMAGE_BYTES = 64
 RECIPE_COOKING_TIME = 30
 SAMPLE_INGREDIENT_ID = 1
@@ -70,7 +67,7 @@ status, body = call(
     },
 )
 if status == HTTPStatus.BAD_REQUEST and b"already exists" in body:
-    logger.info("1 register: пользователь уже есть — ок")
+    logger.info("1 register: пользователь уже есть - ок")
 else:
     assert status == HTTPStatus.CREATED, body
     logger.info("1 register: %s", status)
@@ -102,21 +99,17 @@ presign = json.loads(body)
 object_key = presign["object_key"]
 logger.info("3 presign: %s %s", status, object_key[:40])
 
-# PUT по presigned URL: подпись включает Host garage:3900,
-# поэтому соединяемся на localhost:3900 (проброшенный порт),
-# но сохраняем заголовок Host подписанного URL.
-connection = http.client.HTTPConnection(GARAGE_HOST, GARAGE_PORT)
-connection.request(
-    "PUT",
+# PUT строго по адресу из ответа API: presigned URL подписан для
+# публичного endpoint'а storage-proxy (подпись покрывает Host),
+# соединение на другой хост/порт подпись ломает.
+put_request = urllib.request.Request(
     presign["upload_url"],
-    body=b"PNGDATA",
-    headers={
-        "Content-Type": "image/png",
-        "Host": f"garage:{GARAGE_PORT}",
-    },
+    data=b"PNGDATA",
+    headers={"Content-Type": "image/png"},
+    method="PUT",
 )
-with connection.getresponse() as put_response:
-    logger.info("4 PUT to garage: %s", put_response.status)
+with urllib.request.urlopen(put_request) as put_response:
+    logger.info("4 PUT to storage proxy: %s", put_response.status)
     assert put_response.status == HTTPStatus.OK
 
 status, body = call(

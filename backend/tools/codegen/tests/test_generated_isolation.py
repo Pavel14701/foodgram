@@ -1,23 +1,28 @@
 """Тест-регрессия изоляции сгенерированного слоя (контракт и домен).
 
-Сгенерированный слой - только HTTP-контракт (DTO, контроллеры, urls,
-auth-синглтоны). Он должен быть строго изолирован от БД (моделей) и
-доменной логики (logic.py приложений): единственный разрешённый способ
-взаимодействия с доменом - Port-протоколы через RUNTIME.resolve.
+Сгенерированный слой - только HTTP-контракт: сериализаторы и ViewSet'ы
+(serializers/*, viewsets/*), реестры контрактов, схем, роутинга и auth
+(contracts.py, schemas.py, urls.py, auth.py). Он должен быть строго
+изолирован от БД (моделей) и доменной логики (logic.py приложений):
+единственный разрешённый способ взаимодействия с доменом - Port-протоколы
+через RUNTIME.resolve.
 
 Правила:
 
-- строгие файлы (controllers/contracts/schemas/urls/auth и прочие без
-  специальных оправданий) импортируют только: сгенерированных соседей
-  (api.generated.*), dmr*, msgspec/typing/stdlib-примитивы, а
-  urls.py - ещё и django.urls (роутинг). Любой другой импорт - ошибка;
-- швы (runtime/actor/middleware) - документированные точки стыковки:
-  runtime.py собирает контейнер DI, token-auth и рендереры; ему
-  разрешён ровно один импорт моделей - ``from foodgram.models import
-  AuthToken`` (резолюция токена - авторизационная часть, не
-  бизнес-логика); он явно внесён в белый список, второй импорт моделей
-  ломает тест;
-- контроллеры резолвят сервисы только под Port-протоколами
+- строгие файлы (STRICT_FILES) импортируют только: сгенерированных
+  соседей (api.generated.*), каркас DRF (rest_framework), рукописный
+  клей (api.pagination/renderers/serialization/views), msgspec, typing,
+  http, django.http. Любой другой импорт - ошибка;
+- швы (actor.py, middleware.py, runtime.py) - документированные точки
+  стыковки, у каждого свой белый список (SEAM_ALLOWED_ROOTS):
+  actor.py - чистые msgspec-структуры, middleware.py - http-объекты
+  Django и сгенерированные соседи, runtime.py - DI-контейнер и
+  token-auth;
+- сгенерированный слой не импортирует модели вовсе (белый список
+  ALLOWED_MODEL_IMPORTS пуст): пользователя и токен ищет рукописный
+  api/token_auth.py через foodgram.infra.auth. Любой *.models-импорт в
+  сгенерированном коде - регрессия изоляции;
+- ViewSet'ы резолвят сервисы только под Port-протоколами
   (``RUNTIME.resolve(*ServicePort)``): concrete-классы и модули logic
   им не видны.
 
@@ -133,13 +138,13 @@ def _category_hint(module: str) -> str:
     """Подсказка, какая именно граница нарушена (для сообщения)."""
     tail = module.rsplit(".", 1)[-1]
     if tail == "models":
-        return " (импорт моделей домена — запрещён)"
+        return " (импорт моделей домена - запрещён)"
     if tail == "logic":
-        return " (импорт доменной логики — запрещён)"
+        return " (импорт доменной логики - запрещён)"
     if module == "django.db" or module.startswith("django.db."):
-        return " (django.db — слой БД — запрещён)"
+        return " (django.db - слой БД - запрещён)"
     if module.startswith(("recipes", "cart")):
-        return " (внутренности доменного приложения — запрещены)"
+        return " (внутренности доменного приложения - запрещены)"
     return ""
 
 
@@ -172,11 +177,11 @@ def _assert_whitelist(
 
 
 def _assert_runtime_model_imports() -> None:
-    """runtime.py: ровно один импорт моделей - из белого списка.
+    """runtime.py: ни одного импорта моделей (белый список пуст).
 
-    Модули *.models встречаются только в разрешённой паре
-    (foodgram.models -> AuthToken); имена сверх пары или другой модуль
-    моделей - регрессия изоляции.
+    Новый runtime.py токен-модель не видит: пользователя и токен ищет
+    рукописный api/token_auth.py. Появление *.models в runtime.py или
+    другом сгенерированном файле - регрессия изоляции.
     """
     tree = ast.parse(
         (GENERATED_DIR / "runtime.py").read_text(encoding="utf-8"),
@@ -192,10 +197,10 @@ def _assert_runtime_model_imports() -> None:
                 alias.name for alias in node.names
             )
     assert seen == ALLOWED_MODEL_IMPORTS, (
-        "runtime.py: импорт моделей отклонился от whitelisted "
-        f"{ALLOWED_MODEL_IMPORTS}: найдено {seen} — авторизационный шов "
-        "имеет право видеть только AuthToken, доменные модели ему "
-        "не видны"
+        "runtime.py: импорт моделей не разрешён, белый список пуст "
+        f"{ALLOWED_MODEL_IMPORTS}: найдено {seen} - токен ищет "
+        "рукописный api/token_auth.py, доменные модели сгенерированному "
+        "слою не видны"
     )
 
 
@@ -224,7 +229,7 @@ def _assert_viewsets_resolve_ports_only() -> None:
             port_name = node.args[0].id
             assert port_name.endswith("Port"), (
                 f"{file_path.name}, строка {node.lineno}: сервис резолвится "
-                f"вне Port-протокола: {port_name} — доменные классы и "
+                f"вне Port-протокола: {port_name} - доменные классы и "
                 "logic-модулы ViewSet'ам не видны"
             )
 

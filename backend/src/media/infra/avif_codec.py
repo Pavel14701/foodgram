@@ -60,12 +60,11 @@ def _normalize_mode(image: Image.Image) -> Image.Image:  # noqa: PLR0911
     """Режим, допустимый для AVIF-кодировщика (альфа не теряется)."""
     if image.mode in _KEEP_MODES:
         return image
-    if image.mode in ("LA", "PA"):
+    if image.mode in {"LA", "PA"}:
         return image.convert("RGBA")
     if image.mode == "P":
-        if "transparency" in image.info:
-            return image.convert("RGBA")
-        return image.convert("RGB")
+        target = "RGBA" if "transparency" in image.info else "RGB"
+        return image.convert(target)
     if image.mode == "CMYK":
         return image.convert("RGB")
     if image.mode == "1":

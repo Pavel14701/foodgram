@@ -1,9 +1,29 @@
 # infra
 
-Прод-стек docker compose: nginx (SPA + прокси `/api/`), gunicorn backend,
-PostgreSQL, Redis, Garage (S3) + storage-proxy, celery-worker
-(AVIF-конвертация картинок), mail-worker (исходящая почта). Запуск -
-см. корневой README.
+docker compose: nginx (SPA + прокси `/api/`, `/admin/` и статики на
+backend), gunicorn backend, PostgreSQL, Redis, Garage (S3) +
+storage-proxy, celery-worker (AVIF-конвертация картинок), mail-worker
+(исходящая почта).
+
+Два файла стека:
+
+- `docker-compose.yml` - локальный стек (сборка из исходников) и
+  основа для прод-варианта; поднимается так же, как корневой стек
+  (`docker compose up -d --build` из каталога `infra/`), значения
+  по умолчанию - для локальной демонстрации, демо-данные загружаются
+  сами при старте backend;
+- `docker-compose.production.yml` - прод-стек сервера: только образы
+  из GHCR, порты на loopback, HTTPS завершает host nginx; свой
+  обязательный `.env` живёт на сервере.
+
+Хостовые порты меняются переменными (по умолчанию 80 и 3902):
+
+```bash
+FRONTEND_PORT=8088 STORAGE_PROXY_PORT=8089 docker compose up -d --build
+```
+
+Ключи S3 в `.env` не нужны: их выписывает `garage-bootstrap` в общий
+volume `creds-share`, сервисы бэкенда читают файл при старте.
 
 ## AVIF-конвертация (celery-worker)
 
@@ -77,20 +97,22 @@ python manage.py send_digest --force` (идемпотентность перио
 
 ## Админка и статика Django
 
-В backend включена Django-админка (`/admin/`, staff-only). gunicorn статические
-файлы не раздаёт, поэтому для prod-доступа к админке нужно:
+В backend включена Django-админка (`/admin/`, staff-only). gunicorn
+статические файлы не раздаёт, поэтому:
 
-1. `docker compose exec backend python manage.py collectstatic --noinput` -
-   собирает css/js админки в `STATIC_ROOT` (`/app/staticfiles`). Каталог живёт
-   в файловой системе контейнера: после обновления образа повторить
-   (в прод-стеке это уже сделано: команда включена в `command` сервиса
-   `backend` в `docker-compose.production.yml`).
-2. Раздать `/static/` на шлюзе: в nginx-конфиг образа frontend добавить
-   `location /static/ { alias /app/staticfiles/; }` и смонтировать каталог
-   (или отдавать через отдельный сервис-раздачу).
-3. Закрыть `/admin/` внешним контуром: VPN или basic-auth на шлюзе -
-   админка staff-only, но публичная поверхность лишней быть не должно.
+1. `collectstatic --noinput` включён в `command` сервиса backend в обоих
+   compose-файлах: css/js админки собираются в volume `djstatic`
+   (`STATIC_ROOT` = `/app/staticfiles`) при каждом старте;
+2. `/static/` раздаёт шлюз из того же volume (location в nginx-конфиге
+   образа frontend и в `gateway.prod.conf`), `/admin/` проксируется на
+   backend (сервис с alias `web`);
+3. реквизиты суперпользователя задаёт `bootstrap_admin` (включён в
+   `command` backend локальных стеков): переменные
+   `DJANGO_SUPERUSER_EMAIL`/`DJANGO_SUPERUSER_PASSWORD` из `.env`
+   (плейсхолдеры - в `.env.example`, значения демо-стенда - в корневом
+   README); без переменных команда пропускается.
 
-До шагов 1-2 HTML админки отдаётся, а её css/js возвращают 404 - осознанное
-решение: API бесстатичен, `django.contrib.staticfiles` в проде инертен
-(активен только `runserver` при `DEBUG=1`).
+В прод-стеке (`docker-compose.production.yml`) та же схема; если нужно
+дополнительно закрыть `/admin/` внешним контуром - VPN или basic-auth
+на host nginx: админка staff-only, но публичной поверхности лучше не
+оставлять.

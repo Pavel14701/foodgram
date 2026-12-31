@@ -16,6 +16,8 @@ OutboxPort В ТОЙ ЖЕ транзакции (сигналов нет: сид�
 """
 
 import uuid
+from collections.abc import Mapping
+from http import HTTPStatus
 from typing import Final, cast
 
 from django.conf import settings
@@ -55,7 +57,7 @@ def _recipe_name_max_length() -> int:
     field = Recipe._meta.get_field("name")
     if isinstance(field, models.CharField):
         return cast("int", field.max_length)
-    raise TypeError("Recipe.name — не CharField")
+    raise TypeError("Recipe.name - не CharField")
 
 
 _RECIPE_NAME_MAX_LENGTH: Final[int] = _recipe_name_max_length()
@@ -173,7 +175,7 @@ def update_recipe(
     if _recipe_author_id(recipe) != user.pk:
         raise DomainError(
             "only the author can update the recipe",
-            status=403,
+            status=HTTPStatus.FORBIDDEN,
         )
 
     updates = _scalar_updates(storage, user, recipe, command)
@@ -222,7 +224,7 @@ def delete_recipe(
     if _recipe_author_id(recipe) != user.pk:
         raise DomainError(
             "only the author can delete the recipe",
-            status=403,
+            status=HTTPStatus.FORBIDDEN,
         )
     image_key = recipe.image_key
     with transaction.atomic():
@@ -253,8 +255,8 @@ def _scalar_updates(
         if not command.name or len(command.name) > _RECIPE_NAME_MAX_LENGTH:
             raise DomainError(
                 "invalid recipe name",
-                loc=["name"],
-                status=400,
+                loc=("name",),
+                status=HTTPStatus.BAD_REQUEST,
             )
         updates["name"] = command.name
 
@@ -262,8 +264,8 @@ def _scalar_updates(
         if command.cooking_time < 1:
             raise DomainError(
                 "cooking_time must be >= 1",
-                loc=["cooking_time"],
-                status=400,
+                loc=("cooking_time",),
+                status=HTTPStatus.BAD_REQUEST,
             )
         updates["cooking_time"] = command.cooking_time
 
@@ -286,8 +288,8 @@ def _optional_tags(command: UpdateRecipeCommand) -> list[Tag] | None:
     if not command.tags:
         raise DomainError(
             "tags cannot be empty",
-            loc=["tags"],
-            status=400,
+            loc=("tags",),
+            status=HTTPStatus.BAD_REQUEST,
         )
     return ingredients.resolve_tags(command.tags)
 
@@ -301,8 +303,8 @@ def _optional_ingredients(
     if not command.ingredients:
         raise DomainError(
             "ingredients cannot be empty",
-            loc=["ingredients"],
-            status=400,
+            loc=("ingredients",),
+            status=HTTPStatus.BAD_REQUEST,
         )
     return ingredients.resolve_ingredients(command.ingredients)
 
@@ -318,15 +320,15 @@ def _optional_blocks(
     if not command.blocks:
         raise DomainError(
             "blocks cannot be empty",
-            loc=["blocks"],
-            status=400,
+            loc=("blocks",),
+            status=HTTPStatus.BAD_REQUEST,
         )
     return blocks.resolve_blocks(storage, user, command.blocks)
 
 
 def _apply_updates(
     recipe: Recipe,
-    updates: dict[str, object],
+    updates: Mapping[str, object],
     resolved_tags: list[Tag] | None,
     resolved_ingredients: list[IngredientRow] | None,
     resolved_blocks: list[blocks.PreparedBlock] | None,
@@ -356,13 +358,11 @@ def _bulk_ingredients(
 ) -> None:
     """Строки состава одним bulk_create (порядок списка = порядок pk)."""
     RecipeIngredient.objects.bulk_create(
-        [
-            RecipeIngredient(
-                recipe=recipe,
-                ingredient=ingredient,
-                amount=amount,
-                group=group,
-            )
-            for ingredient, amount, group in rows
-        ]
+        RecipeIngredient(
+            recipe=recipe,
+            ingredient=ingredient,
+            amount=amount,
+            group=group,
+        )
+        for ingredient, amount, group in rows
     )

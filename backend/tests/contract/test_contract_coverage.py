@@ -138,8 +138,8 @@ def test_list_subscriptions_pagination_and_recipes_limit(
         first_name="Третий",
         last_name="Автор",
     )
-    RecipeFactory(author=another_user)
-    RecipeFactory(author=another_user)
+    for _ in range(2):
+        RecipeFactory(author=another_user)
     RecipeFactory(author=third_author)
 
     auth_client.post(f"/api/v1/users/{another_user.pk}/subscribe/")
@@ -171,16 +171,14 @@ def test_authenticated_favorited_and_cart_filters(
 
     fav_response = auth_client.get("/api/v1/recipes/?is_favorited=1")
     assert fav_response.status_code == HTTPStatus.OK
-    fav_ids = [
-        item["id"] for item in fav_response.json()["page"]["object_list"]
-    ]
+    fav_page: dict[str, Any] = fav_response.json()["page"]
+    fav_ids = [item["id"] for item in fav_page["object_list"]]
     assert fav_ids == [recipe.pk]
 
     cart_response = auth_client.get("/api/v1/recipes/?is_in_shopping_cart=1")
     assert cart_response.status_code == HTTPStatus.OK
-    cart_ids = [
-        item["id"] for item in cart_response.json()["page"]["object_list"]
-    ]
+    cart_page: dict[str, Any] = cart_response.json()["page"]
+    cart_ids = [item["id"] for item in cart_page["object_list"]]
     assert cart_ids == [other_recipe.pk]
 
 

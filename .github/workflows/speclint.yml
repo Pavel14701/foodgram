@@ -2,7 +2,7 @@ name: spec-lint
 
 on:
   push:
-    branches: [main]
+    branches: [main, praktikum-ci]
     paths:
       - "postman/specs/**"
       - ".vacuum.yaml"

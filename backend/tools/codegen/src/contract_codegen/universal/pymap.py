@@ -203,7 +203,7 @@ def _resolved_py_type(
         known = _PRIMITIVE_TYPES.get(json_type)
     if known is None:
         msg = (
-            f"{where}: неподдерживаемый JSON-тип {json_type!r} — ожидались "
+            f"{where}: неподдерживаемый JSON-тип {json_type!r} - ожидались "
             f"{sorted(_PRIMITIVE_TYPES)} или один из format-маппингов"
         )
         raise ValueError(msg)

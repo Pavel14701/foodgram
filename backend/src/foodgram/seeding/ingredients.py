@@ -52,11 +52,11 @@ def upsert_ingredients(csv_file: Path, reporter: SeedReporter) -> None:
         return
     for name, unit in iter_csv_ingredients(csv_file):
         piece_unit = PIECE_UNITS.get(name.lower(), unit)
-        ingredient, created = _get_or_create(name, piece_unit)
+        _, created = _get_or_create(name, piece_unit)
         if created:
             reporter.info(f"ингредиент: {name}")
             continue
-        _fix_piece_unit(ingredient, name, reporter)
+        _fix_piece_unit(name, reporter)
 
 
 def upsert_demo_ingredients(csv_file: Path) -> int:
@@ -79,14 +79,19 @@ def _get_or_create(name: str, unit: str) -> tuple[Ingredient, bool]:
     )
 
 
-def _fix_piece_unit(
-    ingredient: Ingredient,
-    name: str,
-    reporter: SeedReporter,
-) -> None:
-    """Штучному существующему возвращаем "шт", если юнит отличается."""
+def _fix_piece_unit(name: str, reporter: SeedReporter) -> None:
+    """Приводит юнит существующего штучного ингредиента к "шт".
+
+    Аргумент-экземпляр не мутируется: обновление делается одним
+    queryset-запросом и только когда юнит отличается от "шт".
+    """
     piece_unit = PIECE_UNITS.get(name.lower())
-    if piece_unit is not None and ingredient.measurement_unit != piece_unit:
-        ingredient.measurement_unit = piece_unit
-        ingredient.save(update_fields=["measurement_unit"])
-        reporter.info(f"ингредиент: {name} — юнит обновлён на {piece_unit}")
+    if piece_unit is None:
+        return
+    updated = (
+        Ingredient.objects.filter(name__iexact=name)
+        .exclude(measurement_unit=piece_unit)
+        .update(measurement_unit=piece_unit)
+    )
+    if updated:
+        reporter.info(f"ингредиент: {name} - юнит обновлён на {piece_unit}")

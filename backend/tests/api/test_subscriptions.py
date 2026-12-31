@@ -20,8 +20,8 @@ def test_subscribe_201(
     token_for: str,
 ) -> None:
     """Подписка -> 201, is_subscribed=true, recipes_count полное."""
-    RecipeFactory(author=another_user)
-    RecipeFactory(author=another_user)
+    for _ in range(AUTHOR_RECIPES_COUNT):
+        RecipeFactory(author=another_user)
     response = anon_client.post(
         f"/api/v1/users/{another_user.pk}/subscribe/?recipes_limit=1",
         HTTP_AUTHORIZATION=f"Token {token_for}",

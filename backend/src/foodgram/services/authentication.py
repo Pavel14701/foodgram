@@ -116,11 +116,11 @@ def change_password(*, user_id: int, command: ChangePasswordCommand) -> None:
     if not user.check_password(command.current_password):
         raise DomainError(
             ERR_WRONG_CURRENT_PASSWORD,
-            loc=["current_password"],
+            loc=("current_password",),
             status=HTTPStatus.BAD_REQUEST,
         )
     user.set_password(command.new_password)
-    user.save(update_fields=["password"])
+    user.save(update_fields=("password",))
 
 
 def reset_password(
@@ -180,10 +180,10 @@ def reset_password_confirm(
     if user is None:
         raise DomainError(
             ERR_EMAIL_TOKEN_INVALID,
-            loc=["token"],
+            loc=("token",),
             status=HTTPStatus.BAD_REQUEST,
         )
     user.set_password(command.new_password)
-    user.save(update_fields=["password"])
+    user.save(update_fields=("password",))
     revoke_user_tokens(AuthToken, user_id=user.pk)
     logger.info("password_reset_done", user_id=user.pk)

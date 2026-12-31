@@ -21,6 +21,7 @@ from foodgram.services.recipients import recipients_from_users
 from mailings.domain import schedule
 from mailings.models import DigestRun, OutboxLetter
 from mailings.services import bulk
+from recipes.models import Recipe
 
 
 def schedule_is_due(*, now: dt.datetime | None = None) -> bool:
@@ -80,19 +81,17 @@ def _collect(local: dt.datetime) -> dict[str, object]:
     Лимит письма - schedule.MAX_RECIPES пунктов; рецепты сверх лимита
     идут счётчиком extra_count со ссылкой на каталог рецептов.
     """
-    from recipes.models import Recipe
-
     start = schedule.window_start(local)
     window = Recipe.objects.filter(created_at__gte=start)
     fresh = window.order_by("-created_at", "-id")[: schedule.MAX_RECIPES]
-    items = [
+    items = tuple(
         {
             "name": recipe.name,
             "author": recipe.author.first_name or recipe.author.username,
             "url": f"{settings.BASE_URL}/recipes/{recipe.pk}/",
         }
         for recipe in fresh
-    ]
+    )
     return {
         "items": items,
         "extra_count": max(window.count() - len(items), 0),

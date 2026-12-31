@@ -1,4 +1,4 @@
-"""Голден-тесты кодогенератора: вывод foodgram-codegen байт-в-байт.
+"""Голден-тесты кодогенератора: вывод contract-codegen байт-в-байт.
 
 Полный процесс (contract_codegen.drf.engine.generate: build_artifacts +
 isort/ruff-форматирование) гоняется на боевой спеке (postman/specs/
@@ -9,7 +9,7 @@ golden_specs/, после чего каждый из 10 сгенерирован
 
 Кейсы synthetic/<name> покрывают по одной "хитрой" фиче генератора:
 nullable-union (type-список с "null" и anyOf), enum -> Literal, вложенные
-массивы с item-level Meta, DMR-конверт пагинации, raw/text-ответ,
+массивы с item-level Meta, конверт пагинации контракта, raw/text-ответ,
 binary-файл, webhooks (отсутствующая секция и заполненная).
 
 Регенерация фикстур: ``UPDATE_GOLDENS=1 uv run pytest
@@ -206,7 +206,7 @@ def _generate_to_workspace(case: str, workspace: Path) -> Path:
     }
     assert written == set(EXPECTED_FILES[case]), (
         f"Набор сгенерированных файлов изменился: {sorted(written)}"
-        f" вместо {sorted(EXPECTED_FILES[case])} — обновите EXPECTED_FILES"
+        f" вместо {sorted(EXPECTED_FILES[case])} - обновите EXPECTED_FILES"
         " и перегенерируйте фикстуры (UPDATE_GOLDENS=1)"
     )
     return out_dir
@@ -226,7 +226,7 @@ def _read_golden(golden_file: Path) -> bytes:
     """Читает фикстуру; отсутствие файла - ошибка с подсказкой."""
     if not golden_file.exists():
         pytest.fail(
-            f"{golden_file}: нет фикстуры — перегенерируйте с"
+            f"{golden_file}: нет фикстуры - перегенерируйте с"
             " UPDATE_GOLDENS=1",
         )
     return golden_file.read_bytes()
@@ -256,7 +256,7 @@ def _mismatch_details(actual: bytes, expected: bytes) -> str:
         )
     line_no, want, got = first
     return (
-        f"расходится строк: {total}; первая — строка {line_no}:"
+        f"расходится строк: {total}; первая - строка {line_no}:"
         f" ожидалось {want!r}, получено {got!r}"
     )
 

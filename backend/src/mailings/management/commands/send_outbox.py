@@ -40,8 +40,8 @@ class Command(BaseCommand):
     """Точка входа docker-compose сервиса mail-worker."""
 
     help = (  # noqa: VNE003
-        "Отправляет письма из transactional outbox: --once — один "
-        "проход, --loop — цикл с паузой --interval секунд."
+        "Отправляет письма из transactional outbox: --once - один "
+        "проход, --loop - цикл с паузой --interval секунд."
     )
 
     def add_arguments(self, parser: Any) -> None:
@@ -107,7 +107,7 @@ class Command(BaseCommand):
             )
             self.stdout.write(
                 "send_outbox: ошибка прохода "
-                f"({sanitize_error(str(exc))}) — продолжаю по расписанию.",
+                f"({sanitize_error(str(exc))}) - продолжаю по расписанию.",
             )
 
     def _report_digest(self, enqueued: int | None) -> None:

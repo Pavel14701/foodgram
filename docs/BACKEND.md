@@ -6,8 +6,10 @@
 
 ## 1. Стек и требования
 
-- Python 3.15, Django 6.1, django-modern-rest (импортируется как `dmr`),
-  msgspec, dishka, boto3, fpdf2; управление зависимостями: `uv`.
+- Python 3.15, Django 6.1, Django REST Framework 3.18 (транспортный слой
+  API генерируется из OpenAPI-контракта: ViewSet'ы и сериализаторы в
+  `src/api/generated`), msgspec (доменные Out-структуры), dishka, boto3,
+  fpdf2; управление зависимостями: `uv`.
 - Разработка на Windows возможна полностью; для тестов локально используется
   SQLite (`DJANGO_DB_ENGINE=sqlite`), для рабочего контура: PostgreSQL 16.
 
@@ -20,11 +22,26 @@
 | `cart` | `Favorite`, `ShoppingCart` (наследники базовой `UserRecipeLink`) | `CartService`: избранное, корзина, скачивание списка покупок | `admin.py` (только чтение); миграции 0001-0002 |
 | `mailings` | `OutboxLetter`, `Newsletter`, `DigestRun` | фасада нет: сценарии в `services/` (outbox, bulk, newsletter, digest, letters), домен в `domain/` (ссылки писем, отписка, расписание дайджеста, политика получателей, маскирование) | админка (`admin.py`), команды `send_outbox` и `send_digest`, шаблоны писем; миграции 0001-0003 |
 | `media` (без моделей) | - | - | AVIF-конвертация загруженных картинок: Celery-задачи (`tasks.py`, воркер `celery-worker`), процесс `services/converter.py`, реестр «метка -> модель/поле» (`services/registry.py`); поток: [ARCHITECTURE.md §14](ARCHITECTURE.md#14-обработка-медиа-avif-конвертация-приложение-media) |
-| `api` (без моделей) | - | - | транспортный слой: `generated/`, ошибки, токен-аутентификация, пагинация, рендереры, доступ к документации |
+| `api` (без моделей) | - | - | транспортный слой: сгенерированные viewsets и сериализаторы (`generated/`), глобальный обработчик ошибок (`error_handler.py`), токен-аутентификация (`token_auth.py`), пагинация (`pagination.py`), рендереры, доступ к документации |
 
 Имена таблиц соответствуют меткам аппов (`foodgram_*`, `recipes_*`,
 `cart_*`, `mailings_*`); история миграций не прерывалась ни одной
 перестройкой.
+
+Админка на русском: `LANGUAGE_CODE = "ru-RU"`, у каждой модели русские
+`verbose_name`/`verbose_name_plural` и `__str__`, у аппов - русские
+метки. Зарегистрированы все модели задания: рецепты с инлайном состава
+(`RecipeIngredientInline`), поиск и фильтр по тегам, избранное и корзина,
+подписки; у рассылок - очередь писем с действием «Повторить отправку» и
+форма админской рассылки. Удаление не блокируется связками: рецепт с
+чужим избранным/корзиной и пользователь с подписками удаляются, связки
+уходят каскадом (`CascadeReadOnlyLinksMixin` в `foodgram/admin.py`,
+используется в `RecipeAdmin` и `UserAdmin`); страницы удаления
+`Favorite`/`ShoppingCart`/`Subscription` при этом закрыты
+(`ReadOnlyAdmin`). Сообщения валидации DRF и Django в телах
+ошибок API тоже русские; сообщения проекта (константы `ERR_*` в
+`foodgram/domain/constants.py` и тексты `DomainError`) остались
+какими были.
 
 ## 3. Слой логики (`logic.py`)
 
@@ -36,15 +53,18 @@ class RecipesService:
 
     def list_recipes(
         self, *, actor: AnonActor, command: ListRecipesCommand
-    ) -> Paginated[RecipeOut]: ...
+    ) -> Paginated[RecipeListOut]: ...
 ```
 
 Правила:
 
 - Методы: kw-only; имена параметров определяют источники значений при
-  генерации контроллеров: `payload` - тело запроса, `user` - обязательная
-  аутентификация, `viewer`/`current_token` - необязательная, остальные:
-  query/path параметры. Не покрытый параметр - ошибка генерации с пояснением.
+  генерации viewsets: `command` - все поля тела, query и path операции
+  сразу; `payload` - только тело; `actor` - субъект по auth-режиму
+  операции (`AuthActor`/`AnonActor`); `user`, `viewer`,
+  `current_token` - явные варианты актора; остальные параметры -
+  одноимённые query/path. Не покрытый параметр - ошибка генерации с
+  пояснением.
 - Транзакции: мульти-табличные записи: `transaction.atomic`; удаление
   рецепта: `select_for_update`; освобождение объектов хранилища:
   `transaction.on_commit`.
@@ -95,9 +115,10 @@ class RecipesService:
   пути в спеке (`postman/specs/paths/*.yaml`), кодогенератор переносит их
   в маршруты один-к-одному.
 - Константы версии: `src/api/version.py`: `API_VERSION = "v1"` (префикс)
-  и `SPEC_VERSION = "1.0.0"` (значение `info.version` в openapi.json,
-  рендерится через `OpenAPIConfig` в `foodgram/urls.py`). Мажорная часть
-  `SPEC_VERSION` согласована с префиксом.
+  и `SPEC_VERSION = "1.0.0"` (значение `info.version` в openapi.json;
+  в спеке оно задано в `postman/specs/root.yaml`, совпадение константы
+  с отдаваемым openapi.json проверяет `tests/api/test_docs_access.py`).
+  Мажорная часть `SPEC_VERSION` согласована с префиксом.
 - Несовместимые изменения (удаление поля, смена семантики ответа, новый
   обязательный параметр) получают новый префикс `/api/v2/` со своей веткой
   путей в спеке; `/api/v1/` поддерживается до согласованного прекращения.
@@ -108,14 +129,18 @@ class RecipesService:
 
 ## 6. Обработка ошибок
 
-Централизованно в `api/errors.py` (`foodgram_error_handler`):
+Централизованно в `api/error_handler.py` (`foodgram_error_handler`,
+подключён настройкой `REST_FRAMEWORK["EXCEPTION_HANDLER"]`); типы
+`DomainError` и конструкторы тела - в `api/errors.py`:
 
 | Исключение | Ответ |
 |---|---|
-| `DomainError` и подклассы | ErrorModel с указанным статусом и `loc` |
+| `DomainError` и подклассы | ErrorModel с указанным статусом и `loc`, `type: user_msg` |
 | `OverflowError` (целое вне int64 в query/path) | 400 «integer value out of range» |
 | `django.db.utils.DataError` (недопустимые байты в тексте, NUL) | 400 «invalid text value in request» |
-| остальное | обработчик dmr (500 и его типовые ответы) |
+| `AuthenticationFailed` / `NotAuthenticated` | 401 «Not authenticated», `type: security`, заголовок `WWW-Authenticate: Token` |
+| валидация DRF (`ValidationError`) | 400: ключи и индексы тела DRF становятся `loc`, сообщения - DRF (русские) |
+| остальное | штатный обработчик DRF: тело приводится к ErrorModel, нет - 500 |
 
 Оба не-доменных случая найдены автотестами schemathesis и закрыты
 регрессионными тестами (`tests/unit/test_error_handler.py`).
@@ -125,6 +150,7 @@ class RecipesService:
 | Команда | Назначение |
 |---|---|
 | `seed_demo` | демо-данные: теги + ингредиенты из `data/ingredients.csv` |
+| `seed_recipes` | рецепты лонгридов из `data/recipes.json` с фото из `data/photos/`, демо-пользователи (и теги/ингредиенты, если их ещё нет); идемпотентно, `--data-dir` задаёт каталог данных |
 | `clear_catalog_cache` | сброс кэша тегов/ингредиентов после ручных правок справочников |
 | `purge_expired_tokens` | удаление истёкших токенов (запуск по расписанию) |
 | `bootstrap_admin` | создание/обновление суперпользователя из переменных окружения `DJANGO_SUPERUSER_EMAIL`, `DJANGO_SUPERUSER_PASSWORD` (и опционально `DJANGO_SUPERUSER_USERNAME`); без переменных: предупреждение и отсутствие действий |
@@ -213,7 +239,7 @@ deprecated). Переменные `EMAIL_*` остались прежними: �
   затем `uv run python -m scripts.codegen` (транспорт). Повторный запуск
   кодогенератора не должен создавать дифф.
 - Метод сервиса для новой операции: `snake_case(operationId)`, kw-only
-  сигнатура по конвенции из [ARCHITECTURE.md §5](ARCHITECTURE.md#5-генератор-toolscodegen-пакет-dmr-codegen).
+  сигнатура по конвенции из [ARCHITECTURE.md §5](ARCHITECTURE.md#5-генератор-toolscodegen-пакет-contract-codegen).
 - Проверка спеки линтером: `docker run --rm -v "$PWD:/work:ro"
   dshanley/vacuum:v0.44.0 lint /work/postman/specs/openapi.yaml
   -r /work/.vacuum.yaml` (в git-bash добавьте `MSYS_NO_PATHCONV=1`).
@@ -255,24 +281,29 @@ Anti-bruteforce на публичных auth-операциях без новы�
 | login/register/reset с одного IP | REMOTE_ADDR | 30 | 5 мин |
 
 Превышение: 429 Too Many Requests (ErrorModel; статус объявлен в спеке
-для трёх операций). Успешный вход сбрасывает счётчик неуспешных.
+для входа, регистрации, сброса пароля и повтора письма подтверждения). Успешный вход сбрасывает счётчик неуспешных.
 Пределы настраиваются переменными `AUTH_THROTTLE_*` (см. §8).
 
 ## 13. Документация API и доступ
 
-- Живая документация: `/api/docs/` (redoc, swagger, openapi.json).
+- Живая документация: `/api/docs/` (редирект на `/api/docs/redoc/`),
+  страницы: `/api/docs/redoc/`, `/api/docs/swagger/`,
+  `/api/docs/openapi.json/`.
 - При `DJANGO_DEBUG=1` открыта всем; в рабочем контуре: только
   пользователям со `is_staff`; вход через `/admin/login/` либо заголовок
-  `Authorization: Token` staff-пользователя; остальным: 404.
+  `Authorization: Token` staff-пользователя; остальным: 404. Редирект
+  `/api/docs/` под той же политикой: аноним в проде получает 404, не
+  страницу входа.
 
 ## 14. Ежедневный цикл
 
 ```bash
 cd backend
-uv run pytest -q              # 535 тестов (слои и маркеры: TESTING.md §3)
+uv run pytest -q              # 593 теста (слои и маркеры: TESTING.md §3)
 uv run pytest -m unit -q      # чистая логика, секунды
 uv run ruff check .           # стиль
 uv run mypy                   # строгая типизация
+uv run pyright                # второй тип-чекер (строгий)
 uv run python -m scripts.codegen   # согласованность со спекой (повторный запуск без диффа)
 python manage.py makemigrations --check --dry-run
 ```

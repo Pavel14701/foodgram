@@ -1,5 +1,6 @@
 """Тесты access-логирования: X-Request-ID, access-строка, аудит входа."""
 
+import logging
 import re
 from http import HTTPStatus
 
@@ -8,11 +9,18 @@ import structlog
 import structlog.testing
 from django.test import Client
 
+from foodgram import logic
 from foodgram.models import User
 
 pytestmark = pytest.mark.api
 
 REQUEST_ID_RE = re.compile(r"^[0-9a-f]{32}$")
+INCOMING_REQUEST_ID = "test-12345678"
+
+
+def _boom_get_current_user(*args: object, **kwargs: object) -> None:
+    """Вместо текущего пользователя всегда бросает RuntimeError."""
+    raise RuntimeError("boom for test")
 
 
 @pytest.mark.django_db
@@ -21,21 +29,26 @@ def test_request_id_generated_and_unique() -> None:
     client = Client()
     first = client.get("/api/v1/tags/")
     second = client.get("/api/v1/tags/")
-    assert REQUEST_ID_RE.fullmatch(first["X-Request-ID"])
-    assert REQUEST_ID_RE.fullmatch(second["X-Request-ID"])
-    assert first["X-Request-ID"] != second["X-Request-ID"]
+    first_request_id = first["X-Request-ID"]
+    second_request_id = second["X-Request-ID"]
+    assert REQUEST_ID_RE.fullmatch(first_request_id)
+    assert REQUEST_ID_RE.fullmatch(second_request_id)
+    assert first_request_id != second_request_id
 
 
 @pytest.mark.django_db
 def test_incoming_request_id_kept() -> None:
     """Валидный входящий X-Request-ID сохраняется (корреляция с nginx)."""
     client = Client()
-    response = client.get("/api/v1/tags/", HTTP_X_REQUEST_ID="test-12345678")
-    assert response["X-Request-ID"] == "test-12345678"
+    response = client.get(
+        "/api/v1/tags/",
+        HTTP_X_REQUEST_ID=INCOMING_REQUEST_ID,
+    )
+    assert response["X-Request-ID"] == INCOMING_REQUEST_ID
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("bad", ["short", "пробел внутри", "bad__id!"])
+@pytest.mark.parametrize("bad", ("short", "пробел внутри", "bad__id!"))
 def test_incoming_invalid_request_id_replaced(bad: str) -> None:
     """Невалидный входящий id заменяется сгенерированным."""
     client = Client()
@@ -123,14 +136,11 @@ def test_error_500_keeps_request_id_and_exc_info(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """500: X-Request-ID остаётся в ответе, django.request пишет exc_info."""
-    import logging
-
-    from foodgram import logic
-
-    def boom(*args: object, **kwargs: object) -> None:
-        raise RuntimeError("boom for test")
-
-    monkeypatch.setattr(logic.AuthUsersService, "get_current_user", boom)
+    monkeypatch.setattr(
+        logic.AuthUsersService,
+        "get_current_user",
+        _boom_get_current_user,
+    )
     client = Client(raise_request_exception=False)
     client.defaults["HTTP_AUTHORIZATION"] = auth_client.defaults[
         "HTTP_AUTHORIZATION"
@@ -140,8 +150,8 @@ def test_error_500_keeps_request_id_and_exc_info(
     assert response.status_code == HTTPStatus.INTERNAL_SERVER_ERROR
     assert REQUEST_ID_RE.fullmatch(response["X-Request-ID"])
     error_records = [
-        r
-        for r in caplog.records
-        if r.name == "django.request" and r.exc_info is not None
+        record
+        for record in caplog.records
+        if record.name == "django.request" and record.exc_info is not None
     ]
     assert error_records, "django.request не записал traceback"

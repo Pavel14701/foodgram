@@ -57,7 +57,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args: object, **options: object) -> None:
-        data_dir = Path(str(options["data_dir"]))
+        data_dir = Path(str(options.get("data_dir") or DEFAULT_DATA_DIR))
         recipes_path = data_dir / RECIPES_JSON
         if not recipes_path.exists():
             raise CommandError(f"Не найден файл {recipes_path}")

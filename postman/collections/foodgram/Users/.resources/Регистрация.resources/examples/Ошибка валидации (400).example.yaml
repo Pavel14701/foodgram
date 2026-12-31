@@ -25,10 +25,17 @@ response:
       {
         "detail": [
           {
-            "msg": "size_bytes exceeds the per-purpose limit",
+            "msg": "Обязательное поле.",
             "type": "value_error",
             "loc": [
-              "size_bytes"
+              "email"
+            ]
+          },
+          {
+            "msg": "Обязательное поле.",
+            "type": "value_error",
+            "loc": [
+              "password"
             ]
           }
         ]

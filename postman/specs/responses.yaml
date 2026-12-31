@@ -5,12 +5,40 @@ BadRequest:
       schema:
         $ref: ./schemas/common.yaml#/ErrorModel
       examples:
+        required-field-missing:
+          summary: Нет обязательного поля в теле запроса
+          value:
+            detail:
+            - msg: Обязательное поле.
+              type: value_error
+              loc:
+              - email
+            - msg: Обязательное поле.
+              type: value_error
+              loc:
+              - password
+        unknown-field:
+          summary: Лишнее поле в теле запроса
+          value:
+            detail:
+            - msg: unknown field
+              type: value_error
+              loc:
+              - extra
+        wrong-enum-value:
+          summary: Неверное значение enum (purpose у presign)
+          value:
+            detail:
+            - msg: Значения bogus-purpose нет среди допустимых вариантов.
+              type: value_error
+              loc:
+              - purpose
         size-limit-exceeded:
           summary: Лимит размера файла (presign)
           value:
             detail:
             - msg: size_bytes exceeds the per-purpose limit
-              type: value_error
+              type: user_msg
               loc:
               - size_bytes
         object-missing-in-storage:
@@ -18,7 +46,7 @@ BadRequest:
           value:
             detail:
             - msg: image not found in storage
-              type: value_error
+              type: user_msg
               loc:
               - avatar_key
         duplicate-ingredient:
@@ -26,21 +54,9 @@ BadRequest:
           value:
             detail:
             - msg: duplicate ingredient id
-              type: value_error
+              type: user_msg
               loc:
               - ingredients
-        required-field-missing:
-          summary: Нет обязательного поля в теле запроса
-          value:
-            detail:
-            - msg: Object missing required field `email` - at `$.parsed_body`
-              type: value_error
-        unknown-field:
-          summary: Лишнее поле в теле запроса
-          value:
-            detail:
-            - msg: Object contains unknown field `extra` - at `$.parsed_body`
-              type: value_error
 Unauthorized:
   description: Не авторизован (ErrorModel)
   headers:
@@ -75,10 +91,8 @@ Forbidden:
           summary: Ключ принадлежит другому пользователю
           value:
             detail:
-            - msg: image key belongs to another user
-              type: permission_denied
-              loc:
-              - avatar_key
+            - msg: ключ 'recipes/424242/12345678-1234-1234-1234-123456789abc.png' вне префикса владельца 'recipes/61'
+              type: user_msg
 NotFound:
   description: Не найдено (ErrorModel)
   content:
@@ -92,24 +106,6 @@ NotFound:
             detail:
             - msg: recipe not found
               type: user_msg
-UnprocessableEntity:
-  description: |
-    Ответ контроллера не совпал с ResponseSpec (ErrorModel). Возникает
-    только на dev/test; в проде validate_responses=False и 422 не
-    возвращается.
-  content:
-    application/json:
-      schema:
-        $ref: ./schemas/common.yaml#/ErrorModel
-      examples:
-        response-spec-mismatch:
-          summary: Ответ не совпал с ResponseSpec (dev/test)
-          value:
-            detail:
-            - msg: Ответ контроллера не совпал со схемой ResponseSpec.
-              type: response_validation_error
-              loc:
-              - is_favorited
 
 TooManyRequests:
   description: Слишком много попыток (rate limit), повторите позже
@@ -117,3 +113,10 @@ TooManyRequests:
     application/json:
       schema:
         $ref: ./schemas/common.yaml#/ErrorModel
+      examples:
+        login-throttled:
+          summary: Слишком много неуспешных попыток входа
+          value:
+            detail:
+            - msg: too many failed login attempts, try again later
+              type: user_msg

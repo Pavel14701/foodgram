@@ -12,6 +12,7 @@ Presign-загрузки (раньше жили в CatalogService, хотя к �
 """
 
 import uuid
+from http import HTTPStatus
 
 from api.errors import DomainError
 from api.generated.contracts import CreatePresignedUploadCommand
@@ -37,8 +38,8 @@ def check_image_key(user: User, key: str) -> None:
     if IMAGE_KEY_RE.fullmatch(key) is None:
         raise DomainError(
             "invalid image_key format",
-            loc=["image_key"],
-            status=400,
+            loc=("image_key",),
+            status=HTTPStatus.BAD_REQUEST,
         )
 
 
@@ -48,8 +49,8 @@ def check_block_key(user: User, key: str) -> None:
     if ATTACHMENT_KEY_RE.fullmatch(key) is None:
         raise DomainError(
             "invalid block upload_key format",
-            loc=["blocks"],
-            status=400,
+            loc=("blocks",),
+            status=HTTPStatus.BAD_REQUEST,
         )
 
 
@@ -71,8 +72,8 @@ def presign_upload(
     if command.size_bytes > limit:
         raise DomainError(
             "size_bytes exceeds the per-purpose limit",
-            loc=["size_bytes"],
-            status=400,
+            loc=("size_bytes",),
+            status=HTTPStatus.BAD_REQUEST,
         )
     object_key = _object_key(
         user_id,
@@ -103,15 +104,15 @@ def _size_limit(command: CreatePresignedUploadCommand) -> int:
         if command.content_type not in ATTACHMENT_CONTENT_TYPES:
             raise DomainError(
                 "content_type is not allowed for recipe_attachment",
-                loc=["content_type"],
-                status=400,
+                loc=("content_type",),
+                status=HTTPStatus.BAD_REQUEST,
             )
         return ATTACHMENT_CONTENT_TYPE_LIMITS[command.content_type]
     if command.content_type not in IMAGE_CONTENT_TYPES:
         raise DomainError(
             f"content_type is not allowed for {command.purpose}",
-            loc=["content_type"],
-            status=400,
+            loc=("content_type",),
+            status=HTTPStatus.BAD_REQUEST,
         )
     return PURPOSE_LIMITS[command.purpose]
 
@@ -123,7 +124,8 @@ def _object_key(user_id: int, purpose: str, content_type: str) -> str:
     {prefix}/{uid}/{uuid}.{ext}.
     """
     ext = CONTENT_TYPE_EXT[content_type]
+    suffix = f"{uuid.uuid4()}.{ext}"
     if purpose == "recipe_attachment":
-        return f"recipes/{user_id}/attachments/{uuid.uuid4()}.{ext}"
+        return f"recipes/{user_id}/attachments/{suffix}"
     prefix = PURPOSE_PREFIXES[purpose]
-    return f"{prefix}/{user_id}/{uuid.uuid4()}.{ext}"
+    return f"{prefix}/{user_id}/{suffix}"

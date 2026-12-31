@@ -15,8 +15,9 @@ def test_get_link_200(anon_client: Client, recipe: Recipe) -> None:
     response = anon_client.get(f"/api/v1/recipes/{recipe.pk}/get-link/")
     assert response.status_code == HTTPStatus.OK
     body = response.json()
-    assert body["link"].endswith(f"/recipes/{recipe.pk}/")
-    assert body["link"].startswith("http")
+    link = body["link"]
+    assert link.endswith(f"/recipes/{recipe.pk}/")
+    assert link.startswith("http")
 
 
 def test_get_link_404(anon_client: Client) -> None:

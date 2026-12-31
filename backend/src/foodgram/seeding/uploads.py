@@ -58,7 +58,7 @@ def upload_cover_photo(
     """
     photo_path = data_dir / "photos" / f"{index:03d}.jpg"
     if not photo_path.exists():
-        reporter.info(f"  нет фото {photo_path} — рецепт без изображения")
+        reporter.info(f"  нет фото {photo_path} - рецепт без изображения")
         return ""
     image_key = f"recipes/{author_id}/{index:03d}.jpg"
     storage.put_object(
@@ -85,12 +85,12 @@ def upload_seed_file(
     if not file_name:
         reporter.info(
             f"  у блока {files_context.recipe_index:03d}-{number} "
-            "не указан file — пропущен"
+            "не указан file - пропущен"
         )
         return None
     file_path = files_context.data_dir / file_name
     if not file_path.exists():
-        reporter.info(f"  нет файла вложения {file_path} — пропущен")
+        reporter.info(f"  нет файла вложения {file_path} - пропущен")
         return None
     object_key = (
         f"recipes/{author_id}/attachments/"

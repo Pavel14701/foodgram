@@ -149,9 +149,16 @@ else:
                 f" тегов {tag_deleted}."
             )
     # delete() возвращает число строк включая каскады (рецепты, теги,
-    # подписки, корзина и т.п.) — цифры с count() несопоставимы.
+    # подписки, корзина и т.п.) - цифры с count() несопоставимы.
     deleted_rows, _ = qs.delete()
     print(f"База данных очищена (удалено строк включая каскады: {deleted_rows}).")
+    # Счётчики rate-limit входа, регистрации и сброса живут в кэше, а не
+    # в базе: без их сброса повторный прогон после неудачного получает 429.
+    from django.core.cache import cache
+
+    if hasattr(cache, "delete_pattern"):
+        cache.delete_pattern("*throttle:*")
+        print("Счётчики rate-limit сброшены.")
 PY
 
 log "Готово."

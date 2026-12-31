@@ -72,7 +72,7 @@ def wire_call_args(
                 _fail(
                     op,
                     method,
-                    "command не нужен — у операции нет входных данных",
+                    "command не нужен - у операции нет входных данных",
                 )
             data_params.extend(_body_params(spec, op))
             payload_bound = bool(op["body"])
@@ -88,7 +88,7 @@ def wire_call_args(
         elif name == "payload":
             if not op["body"]:
                 _fail(
-                    op, method, "payload не нужен — тело запроса отсутствует"
+                    op, method, "payload не нужен - тело запроса отсутствует"
                 )
             payload_bound = True
             data_params.extend(_body_params(spec, op))
@@ -104,7 +104,7 @@ def wire_call_args(
             _fail(op, method, f"параметр {name!r} не связывается ни с чем")
 
     if op["body"] and not payload_bound:
-        _fail(op, method, "тело запроса не потреблено — нет параметра payload")
+        _fail(op, method, "тело запроса не потреблено - нет параметра payload")
     if unconsumed := (query_names - consumed_query) | (
         path_names - consumed_path
     ):
@@ -156,14 +156,14 @@ def _assert_no_name_clashes(
             op,
             method,
             f"query/path-параметры с зарезервированными именами:"
-            f" {sorted(clashes)} — переименуйте в спеке",
+            f" {sorted(clashes)} - переименуйте в спеке",
         )
     if both := query_names & path_names:
         _fail(
             op,
             method,
             f"одно имя у query и path параметров: {sorted(both)}"
-            " — переименуйте в спеке",
+            " - переименуйте в спеке",
         )
 
 
@@ -185,8 +185,8 @@ def _unset_query_names(
 def _fail(op: dict[str, Any], method: ServiceMethod, problem: str) -> None:
     """Ошибка автосвязки: сигнатура сервиса или спека вне конвенции."""
     msg = (
-        f"{op['op']} → {method.service}.{op['service_method']}: {problem}."
-        " Автосвязка идёт по конвенции имён (gen.wiring) — приведите"
+        f"{op['op']} -> {method.service}.{op['service_method']}: {problem}."
+        " Автосвязка идёт по конвенции имён (gen.wiring) - приведите"
         " сигнатуру сервиса или спеку к конвенции"
     )
     raise ValueError(msg)

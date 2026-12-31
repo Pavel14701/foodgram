@@ -20,6 +20,89 @@
 CI проверяет, что сгенерированные файлы не расходятся со спекой.
 Подробности: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+## Запуск одной командой
+
+Из корня репозитория (нужны Docker и Docker Compose v2):
+
+```bash
+docker compose up -d --build
+```
+
+Поднимается весь проект: nginx-шлюз с собранным SPA, backend (gunicorn),
+PostgreSQL, Redis, S3-хранилище Garage с прокси чтения медиа, воркер
+AVIF-конвертации (Celery) и воркер исходящей почты. Ручных шагов нет:
+при старте backend сам выполняет миграции, создаёт суперпользователя,
+загружает демо-данные (при первом старте это пара минут: 35 рецептов
+с фотографиями) и поднимает gunicorn. Готовность - когда
+`docker compose ps` показывает backend `healthy`.
+
+Адреса:
+
+| Что | Где |
+|---|---|
+| Фронтенд | http://localhost |
+| Админка Django | http://localhost/admin/ |
+| Документация API (Redoc) | http://localhost/api/docs/ |
+| Чтение медиа (S3) | http://localhost:3902 |
+
+Документация API открыта только администратору: сначала войдите в
+админку (учётные данные ниже), затем откройте `/api/docs/` - тот же
+браузер, страница Redoc. Без входа адрес отвечает 404.
+
+Администратор (суперпользователь):
+
+```text
+логин:  admin@pavel-foodgram.duckdns.org
+пароль: Fg-Adm1n-2026
+```
+
+Демо-пользователи (пароль у всех `Test-12345`):
+`masha@pavel-foodgram.duckdns.org`,
+`petya@pavel-foodgram.duckdns.org`,
+`olga@pavel-foodgram.duckdns.org`.
+
+Демо-данные создаются сами: обязательные теги (завтрак, обед, ужин,
+десерт, напиток), 16 пользователей, у каждого хотя бы один собственный
+рецепт, всего 35 рецептов. Страница каталога - 6 рецептов, работа
+пагинации видна сразу.
+
+Значения по умолчанию в `docker-compose.yml` (секретный ключ Django,
+пароль PostgreSQL, реквизиты администратора) - для локальной
+демонстрации, не для сервера. Свои значения передаются переменными
+окружения при запуске. Если порт 80 занят - задайте `FRONTEND_PORT`;
+если занят порт 3902 (например, поднят dev-стенд из `backend/`) -
+`STORAGE_PROXY_PORT`:
+
+```bash
+FRONTEND_PORT=8088 STORAGE_PROXY_PORT=8089 docker compose up -d --build
+# фронтенд будет на http://localhost:8088
+```
+
+Остановка: `docker compose down` (данные остаются в volume), вместе с
+данными - `docker compose down -v`. Повторный `up` досеивает только
+недостающее: сиды идемпотентны.
+
+## Продакшен
+
+- адрес: https://pavel-foodgram.duckdns.org;
+- администратор: `admin@pavel-foodgram.duckdns.org` / `Fg-Adm1n-2026`;
+- сайт отвечает, только когда включена виртуальная машина: если адрес
+  не открывается, включите ВМ и подождите одну-две минуты;
+- деплой автоматический: пуш в `main` пересобирает образы, выкладывает
+  их на сервер и перезапускает стек (workflow `docker`); при деплое
+  выполняются миграции и загрузка демо-данных;
+- прод-стек описывает `infra/docker-compose.production.yml`: образы из
+  GHCR, порты на loopback, HTTPS завершает host nginx.
+
+## Три способа запуска
+
+| | Docker из корня | Локальный runserver | Продакшен |
+|---|---|---|---|
+| Для чего | посмотреть проект целиком | разработка бэкенда | боевой сайт |
+| Как | `docker compose up -d --build` | команды в разделе "Разработка" ниже | пуш в `main` |
+| Адрес | http://localhost (или `FRONTEND_PORT`) | http://127.0.0.1:8002 | https://pavel-foodgram.duckdns.org |
+| Демо-данные | создаются сами | командами сида | загружаются при деплое |
+
 ## Возможности
 
 Рецепты и каталог:
@@ -63,7 +146,8 @@ CI проверяет, что сгенерированные файлы не р�
 
 - ограничение частоты запросов на входе, регистрации и сбросе пароля,
   в том числе по IP-адресу;
-- в dev-режиме каждый ответ сервера сверяется с OpenAPI-контрактом;
+- соответствие ответов контракту проверяет schemathesis на живом
+  сервере (локально и в CI workflow `schema`);
 - заголовки безопасности (HSTS, X-Frame-Options, X-Content-Type-Options)
   и HTTPS на проде;
 - админка, в которой оператор управляет рассылками и очередью писем;
@@ -74,10 +158,10 @@ CI проверяет, что сгенерированные файлы не р�
 
 Backend:
 
-- Django 6.1, django-modern-rest 0.17 (REST поверх Django; контракты
-  запросов и ответов описаны структурами msgspec, pydantic не используется),
-  dishka (внедрение зависимостей), structlog (структурные логи с request-id),
-  Argon2 (пароли);
+- Django 6.1, Django REST Framework 3.18 (транспорт API генерируется из
+  контракта: ViewSet'ы и сериализаторы в `src/api/generated`), msgspec
+  (доменные Out-структуры), dishka (внедрение зависимостей), structlog
+  (структурные логи с request-id), Argon2 (пароли);
 - PostgreSQL 16; Redis 7: кэш каталога (db 0) и брокер Celery (db 1);
 - Celery 5.7: фоновая конвертация картинок; исходящая почта идёт через
   transactional outbox в PostgreSQL и отдельного воркера `mail-worker`;
@@ -101,7 +185,8 @@ Frontend:
 
 Инфраструктура:
 
-- Docker Compose для dev и прода; образы публикуются в GHCR;
+- Docker Compose: локальный демонстрационный стек в корне репозитория,
+  dev-стенд в `backend/`, прод-стек в `infra/`; образы публикуются в GHCR;
 - GitHub Actions: линтеры, проверка типов, pytest, schemathesis по живому
   API, мутационное тестирование по ночам, security-сканеры (bandit,
   gitleaks, trivy, pip-audit, CodeQL);
@@ -116,9 +201,10 @@ Frontend:
   бэкенда (`api/generated`), типы фронтенда и Postman-коллекция. Вывод
   генератора зафиксирован golden-тестами байт-в-байт; CI перегенерирует
   артефакты и требует пустого `git diff`.
-- **msgspec вместо pydantic.** Контракты запросов и ответов описаны
-  структурами msgspec с ограничениями из спеки; ограничения проверяются
-  один раз на границе HTTP.
+- **Out-структуры на msgspec вместо pydantic.** Доменная логика
+  возвращает типизированные структуры msgspec; транспортный слой DRF
+  сериализует их в JSON, значения-сентинелы UNSET не попадают в ответ.
+  Ограничения из спеки проверяются один раз на границе HTTP.
 - **Медиа в S3-совместимом хранилище (Garage) по presigned-ссылкам.**
   Лимит размера зависит от назначения (картинка рецепта 10 МиБ, аватар
   2 МиБ, видео 100 МиБ); бэкенд проверяет префикс пользователя
@@ -136,14 +222,13 @@ Frontend:
 
 ## Компромиссы
 
-- Версия django-modern-rest жёстко зафиксирована
-  (`>=0.17.0,<0.18.0` в `backend/pyproject.toml`); обновление фреймворка
-  требует отдельной проверки сгенерированного транспорта.
+- Версия DRF зафиксирована точно (`djangorestframework==3.18.3` в
+  `backend/pyproject.toml`); обновление требует отдельной проверки
+  сгенерированного транспорта.
 - Кодогенератор нужно поддерживать: правки эмиттеров сопровождаются
   обновлением golden-фикстур отдельным изменением с пояснением причины.
-- Стек нишевый: django-modern-rest, dishka и msgspec используются реже
-  классических Django REST Framework и pydantic, готовых материалов
-  меньше.
+- Часть стека нишевая: dishka и msgspec используются реже классических
+  решений, готовых материалов меньше.
 - Rate limiting стоит только на публичных auth-операциях (вход,
   регистрация, сброс пароля и повтор письма подтверждения, в том числе
   по IP-адресу); 429 объявлен в спеке только для них, остальные
@@ -167,42 +252,42 @@ Frontend:
 ## Структура
 
 ```text
-postman/     контракт: модульные исходники specs/ и собранный бандл,
-             коллекция Postman в collections/foodgram/
-backend/     Django-проект: аппы foodgram (пользователи и авторизация),
-             recipes, cart, mailings (письма и рассылки), media (AVIF),
-             api (транспорт); кодогенератор в tools/codegen; тесты в tests/
-frontend/    SPA: pages, components, слой данных di, API-адаптеры
-infra/       прод-стек: nginx + SPA, gunicorn, PostgreSQL, Redis, Garage,
-             storage-proxy, celery-worker (AVIF), mail-worker (письма)
-docs/        документация проекта (архитектура, бэкенд, фронтенд, CI, тесты)
-data/        демо-данные: справочник ингредиентов для seed_demo, рецепты
-             лонгридов и их фотографии для seed_recipes (папка photos/
-             не входит в архив GitHub, см. .gitattributes)
+docker-compose.yml   локальный демонстрационный стек в корне: запуск
+                     одной командой, значения по умолчанию - для демо
+postman/             контракт: модульные исходники specs/ и собранный бандл,
+                     коллекция Postman в collections/foodgram/
+backend/             Django-проект: аппы foodgram (пользователи и авторизация),
+                     recipes, cart, mailings (письма и рассылки), media (AVIF),
+                     api (транспорт); кодогенератор в tools/codegen; тесты в
+                     tests/; здесь же dev-стенд backend/docker-compose.yml
+frontend/            SPA: pages, components, слой данных di, API-адаптеры
+infra/               второй локальный стек (сборка из исходников, поднимается
+                     так же, как корневой) и прод-стек сервера (образы из GHCR):
+                     nginx + SPA, gunicorn, PostgreSQL, Redis, Garage,
+                     storage-proxy, celery-worker, mail-worker
+docs/                документация проекта (архитектура, бэкенд, фронтенд, CI,
+                     тесты)
+data/                демо-данные: справочник ингредиентов для сидов, рецепты
+                     лонгридов и их фотографии (папка photos/ не входит в архив
+                     GitHub, см. .gitattributes)
 ```
 
-## Быстрый старт (прод-стек)
+## Второй способ: стек из infra
 
 ```bash
 cd infra
-cp .env.example .env
 docker compose up -d --build
-# ключи S3 выдаются автоматически (garage-bootstrap -> garage-credentials.env)
-# демо-данные (по желанию):
-docker compose --profile seed run --rm seed
 ```
 
-Стек поднимается вместе с воркерами `mail-worker` (отправка писем) и
-`celery-worker` (AVIF-конвертация). Чтобы включить реальную отправку,
-заполните `EMAIL_*` в `infra/.env` (таблица в
-[infra/README.md](infra/README.md)), иначе письма печатаются в лог
-контейнера (`docker logs <mail-worker>`).
-
-Фронтенд: http://localhost, документация API: http://localhost/api/docs/.
+Тот же состав сервисов, что и в корневом стеке. Поднимется и без
+`cp .env.example .env` (у compose есть значения по умолчанию для локальной
+демонстрации); копирование нужно, чтобы задать свои значения (таблица
+переменных - в [infra/README.md](infra/README.md)). Демо-данные создаются
+сами при старте backend.
 
 ## Разработка
 
-**Backend** (дев-стек и runserver, из `backend/`):
+**Backend** (dev-стенд и проверки, из `backend/`):
 
 ```bash
 cp .env.example .env
@@ -211,6 +296,24 @@ uv run pytest           # тесты
 uv run mypy             # строгая проверка типов
 uv run python -m scripts.codegen    # регенерация api/generated из openapi.yaml
 ```
+
+**Backend на хосте** (runserver против сервисов dev-стенда; порт 8002,
+потому что 8000 занят контейнером `web`):
+
+```bash
+cd backend
+cp .env.example .env    # один раз; адреса сервисов в нём - на localhost
+docker compose up -d
+uv run --locked --env-file .env --env-file garage-credentials.env python manage.py migrate
+uv run --locked --env-file .env --env-file garage-credentials.env python manage.py seed_demo
+uv run --locked --env-file .env --env-file garage-credentials.env python manage.py seed_recipes --data-dir=../data
+uv run --locked --env-file .env --env-file garage-credentials.env python manage.py bootstrap_admin
+uv run --locked --env-file .env --env-file garage-credentials.env python manage.py runserver 127.0.0.1:8002
+```
+
+API: http://127.0.0.1:8002/api/v1/, админка: http://127.0.0.1:8002/admin/
+(реквизиты администратора - в начале README; `bootstrap_admin` берёт их
+из `DJANGO_SUPERUSER_EMAIL`/`DJANGO_SUPERUSER_PASSWORD` в `.env`).
 
 **Frontend** (из `frontend/`):
 
@@ -229,19 +332,21 @@ npm run gen:scss        # типы css-модулей
 
 ## CI
 
-GitHub Actions, 9 workflow:
+GitHub Actions, 9 workflow. Ветки `main` и `praktikum-ci` получают
+одинаковые проверки (backend, codegen, schema, spec-lint, security,
+CodeQL, frontend); деплой образов - только при push в `main`.
 
 | Workflow | Файл | Что делает |
 |---|---|---|
-| `backend` | `backend.yml` | isort, ruff check, ruff format --check, flake8, flake8 на CPython 3.9 (платформенная проверка PEP8), mypy, `makemigrations --check --dry-run`, pytest на живых PostgreSQL 16 / Redis 7, проверка актуальности `src/api/generated` (`git diff --exit-code`) |
-| `frontend` | `frontend.yml` | typecheck, lint, format:check, vitest, `deps:check`, build; Node 24 |
+| `backend` | `backend.yml` | isort, ruff check, ruff format --check, flake8, flake8 на CPython 3.9 (платформенная проверка PEP8), mypy, `makemigrations --check --dry-run`, pytest (593, включая гард размера исходников) на живых PostgreSQL 16 / Redis 7, проверка актуальности `src/api/generated` (`git diff --exit-code`) |
+| `frontend` | `frontend.yml` | typecheck, lint, format:check, vitest (418), `deps:check`, build; Node 24 |
 | `spec-lint` | `speclint.yml` | vacuum по `.vacuum.yaml` + bundle-check: бандл `postman/specs/openapi.yaml` совпадает с пересборкой из модульных исходников, Postman-коллекция совпадает с бандлом (`scripts.postman_collection --check`) |
 | `schema` | `schema.yml` | schemathesis по живому серверу (`/api/docs/openapi.json/`), поднятом на PostgreSQL/Redis с `seed_demo` |
 | `security` | `security.yml` | pip-audit (с одним осознанным `--ignore-vuln`), bandit `-ll` по `src/api src/foodgram scripts`, gitleaks (вся история git), trivy fs (CRITICAL/HIGH); без path-фильтров |
-| `codegen` | `codegen.yml` | standalone-пакет `tools/codegen`: isort, ruff, mypy, pyright, pytest + `git diff --exit-code` на `src/api/generated` |
-| `mutation-nightly` | `mutation-nightly.yml` | mutmut по доменной логике и кодогенератору; cron `30 2 * * *` + `workflow_dispatch`; не блокирует сборки (`continue-on-error: true`) |
-| `docker` | `docker.yaml` | `docker compose config`, hadolint для Dockerfile бэкенда и фронтенда, сборка и пуш образов в ghcr.io (на push в main); правки только `backend/tests/**` образ не пересобирают; scp и ssh при деплое повторяются до трёх раз (ssh - только при коде 255), Telegram уведомляет о старте, повторных попытках и неудачах |
-| `CodeQL` | `codeql.yml` | Python и JavaScript/TypeScript; push/PR в main + cron `28 6 * * 2` |
+| `codegen` | `codegen.yml` | standalone-пакет `tools/codegen` (contract-codegen): isort, ruff, ruff format, mypy, pyright, pytest (41) + `git diff --exit-code` на `src/api/generated` |
+| `mutation-nightly` | `mutation-nightly.yml` | mutmut по доменной логике, слоям и связке кодогенератора (`only_mutate` в `backend/setup.cfg`); cron `30 2 * * *` + `workflow_dispatch`; не блокирует сборки (`continue-on-error: true`) |
+| `docker` | `docker.yaml` | `docker compose config` для `infra/docker-compose.yml` и корневого `docker-compose.yml`, hadolint для Dockerfile бэкенда и фронтенда, сборка и пуш образов в ghcr.io (на push в main); правки только `backend/tests/**` образ не пересобирают; scp и ssh при деплое повторяются до трёх раз (ssh - только при коде 255), Telegram уведомляет о старте, повторных попытках и неудачах |
+| `CodeQL` | `codeql.yml` | Python и JavaScript/TypeScript; push в main и praktikum-ci, PR + cron `28 6 * * 2` |
 
 Подробности: [docs/CI.md](docs/CI.md).
 

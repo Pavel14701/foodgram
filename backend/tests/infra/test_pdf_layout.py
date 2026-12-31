@@ -104,7 +104,7 @@ def _build_pages(
 ) -> RecordingShoppingListPDF:
     """Собирает PDF с реальной Regular-гарнитурой проекта."""
     regular = find_font(REGULAR_CANDIDATES)
-    assert regular is not None, "Regular-гарнитура — обязательный ресурс"
+    assert regular is not None, "Regular-гарнитура - обязательный ресурс"
     pdf = RecordingShoppingListPDF(bold=False)
     pdf.add_font(FONT_FAMILY, style="", fname=str(regular))
     pdf.add_font(FONT_FAMILY, style="I", fname=str(regular))

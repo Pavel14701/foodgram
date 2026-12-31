@@ -105,11 +105,11 @@ def register_user(
     except ValidationError as err:
         raise DomainError(
             "; ".join(err.messages),
-            loc=["email"],
+            loc=("email",),
             status=HTTPStatus.BAD_REQUEST,
         ) from err
-    try:
-        with transaction.atomic():
+    with transaction.atomic():
+        try:
             user = User.objects.create_user(
                 email=command.email,
                 password=command.password,
@@ -118,9 +118,10 @@ def register_user(
                 last_name=command.last_name,
                 is_active=not settings.AUTH_EMAIL_ACTIVATION_REQUIRED,
             )
-            enqueue_confirm_email(user, outbox=outbox)
-    except IntegrityError as err:
-        raise _integrity_domain_error(err) from err
+        except IntegrityError as err:
+            raise _integrity_domain_error(err) from err
+        # Письмо ставится в той же транзакции, что и пользователь
+        enqueue_confirm_email(user, outbox=outbox)
     return dto.user_private(user, storage=storage)
 
 
@@ -172,7 +173,7 @@ def update_me(
     user = require_active_user(user_id)
     if not isinstance(command.mailouts_enabled, MissingType):
         user.mailouts_enabled = command.mailouts_enabled
-        user.save(update_fields=["mailouts_enabled"])
+        user.save(update_fields=("mailouts_enabled",))
     return dto.user_private(user, storage=storage)
 
 
@@ -233,7 +234,7 @@ def update_avatar(
     )
     keys.require_object(storage, key=command.avatar_key, loc="avatar_key")
     user.avatar_key = command.avatar_key
-    user.save(update_fields=["avatar_key"])
+    user.save(update_fields=("avatar_key",))
     enqueue_avif(
         model="user.avatar_key",
         pk=user.pk,
@@ -251,7 +252,7 @@ def delete_avatar(
     user = require_active_user(user_id)
     old_key = user.avatar_key
     user.avatar_key = None
-    user.save(update_fields=["avatar_key"])
+    user.save(update_fields=("avatar_key",))
     if old_key:
         transaction.on_commit(lambda: keys.safe_delete(storage, old_key))
 
@@ -262,13 +263,13 @@ def _integrity_domain_error(err: IntegrityError) -> DomainError:
     if "username" in message:
         return DomainError(
             ERR_USERNAME_EXISTS,
-            loc=["username"],
+            loc=("username",),
             status=HTTPStatus.BAD_REQUEST,
         )
     if "email" in message:
         return DomainError(
             ERR_EMAIL_EXISTS,
-            loc=["email"],
+            loc=("email",),
             status=HTTPStatus.BAD_REQUEST,
         )
     return DomainError(ERR_ALREADY_EXISTS, status=HTTPStatus.BAD_REQUEST)

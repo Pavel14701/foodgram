@@ -18,6 +18,7 @@ block.text.
 """
 
 from collections.abc import Iterable
+from http import HTTPStatus
 from typing import Final, Protocol
 
 from api.errors import DomainError
@@ -152,6 +153,6 @@ def resolve_layout(value: object, kind: str) -> str:
         return layout
     raise DomainError(
         f"layout {layout!r} is not applicable to kind={kind}",
-        loc=["layout"],
-        status=400,
+        loc=("layout",),
+        status=HTTPStatus.BAD_REQUEST,
     )

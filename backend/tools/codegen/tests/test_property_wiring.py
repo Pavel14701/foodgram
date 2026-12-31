@@ -1,4 +1,4 @@
-"""Property-based тесты автосвязки параметров (dmr.wiring, hypothesis).
+"""Property-based тесты автосвязки параметров (drf.wiring, hypothesis).
 
 Стратегии собирают случайные, но валидные по конвенции комбинации
 "операция + сигнатура сервиса" и проверяют: каждый параметр получает
@@ -206,7 +206,7 @@ def _expected_params(scenario: _Scenario) -> tuple[WiredParam, ...]:
 
 
 def _expected_actor(name: str, auth: str) -> str:
-    """Режим актора по конвенции dmr.wiring для одного actor-параметра."""
+    """Режим актора по конвенции drf.wiring для одного actor-параметра."""
     if name == "user":
         return "auth"
     if name == "actor":

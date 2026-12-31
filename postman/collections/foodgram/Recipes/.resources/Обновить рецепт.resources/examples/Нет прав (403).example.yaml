@@ -25,11 +25,8 @@ response:
       {
         "detail": [
           {
-            "msg": "image key belongs to another user",
-            "type": "permission_denied",
-            "loc": [
-              "avatar_key"
-            ]
+            "msg": "ключ 'recipes/424242/12345678-1234-1234-1234-123456789abc.png' вне префикса владельца 'recipes/61'",
+            "type": "user_msg"
           }
         ]
       }

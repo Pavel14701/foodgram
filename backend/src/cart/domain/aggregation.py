@@ -16,7 +16,7 @@ RecipeIngredient нужна только в аннотациях - импорт 
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -135,7 +135,7 @@ def _ingredient_amount(row: RecipeIngredient) -> IngredientAmount:
 
 
 def _sorted_amounts(
-    bucket: dict[tuple[str, str], int],
+    bucket: Mapping[tuple[str, str], int],
 ) -> tuple[IngredientAmount, ...]:
     """Альтернативы строки: сортировка по алфавиту."""
     return tuple(

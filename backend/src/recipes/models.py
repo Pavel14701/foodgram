@@ -11,6 +11,7 @@ RecipeGalleryItem. FK на автора - по строке
 from typing import ClassVar
 
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 
 from recipes.domain import blocks as block_rules
@@ -19,8 +20,12 @@ from recipes.domain import blocks as block_rules
 class Tag(models.Model):
     """Тег рецепта (справочник)."""
 
-    name = models.CharField(max_length=64, unique=True)
-    slug = models.SlugField(max_length=64, unique=True)
+    name = models.CharField("название", max_length=64, unique=True)
+    slug = models.SlugField("слаг", max_length=64, unique=True)
+
+    class Meta:
+        verbose_name = "тег"
+        verbose_name_plural = "теги"
 
     def __str__(self) -> str:
         return self.name
@@ -35,23 +40,26 @@ class Ingredient(models.Model):
     справочник).
     """
 
-    name = models.CharField(max_length=128)
-    measurement_unit = models.CharField(max_length=64)
+    name = models.CharField("название", max_length=128)
+    measurement_unit = models.CharField("единица измерения", max_length=64)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         null=True,
         blank=True,
         on_delete=models.SET_NULL,
         related_name="ingredients",
+        verbose_name="автор добавления",
     )
 
     class Meta:
-        constraints = [
+        verbose_name = "ингредиент"
+        verbose_name_plural = "ингредиенты"
+        constraints = (
             models.UniqueConstraint(
-                fields=["name", "measurement_unit"],
+                fields=("name", "measurement_unit"),
                 name="ingredient_name_unit_uq",
             ),
-        ]
+        )
 
     def __str__(self) -> str:
         return f"{self.name} ({self.measurement_unit})"
@@ -64,19 +72,24 @@ class Recipe(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="recipes",
+        verbose_name="автор",
     )
-    name = models.CharField(max_length=100)
-    image_key = models.CharField(max_length=100)
-    text = models.TextField()
-    cooking_time = models.PositiveIntegerField()
-    tags = models.ManyToManyField(Tag, related_name="recipes")
-    created_at = models.DateTimeField(auto_now_add=True)
+    name = models.CharField("название", max_length=100)
+    image_key = models.CharField(
+        "ключ изображения в хранилище", max_length=100
+    )
+    text = models.TextField("описание")
+    cooking_time = models.PositiveIntegerField("время приготовления")
+    tags = models.ManyToManyField(
+        Tag, related_name="recipes", verbose_name="теги"
+    )
+    created_at = models.DateTimeField("дата создания", auto_now_add=True)
 
     class Meta:
+        verbose_name = "рецепт"
+        verbose_name_plural = "рецепты"
         # Index по author не нужен: FK уже индексируется Django
-        indexes = [
-            models.Index(fields=["name"]),
-        ]
+        indexes = (models.Index(fields=("name",)),)
 
     def __str__(self) -> str:
         return self.name
@@ -95,26 +108,45 @@ class RecipeIngredient(models.Model):
         Recipe,
         on_delete=models.CASCADE,
         related_name="recipe_ingredients",
+        verbose_name="рецепт",
     )
     ingredient = models.ForeignKey(
         Ingredient,
         on_delete=models.PROTECT,
         related_name="+",
+        verbose_name="ингредиент",
     )
-    amount = models.PositiveIntegerField()
-    group = models.UUIDField(null=True, blank=True, db_index=True)
+    amount = models.PositiveIntegerField(
+        "количество",
+        validators=(MinValueValidator(1),),
+    )
+    group = models.UUIDField(
+        "группа взаимозаменяемых",
+        null=True,
+        blank=True,
+        db_index=True,
+    )
 
     class Meta:
-        constraints = [
+        verbose_name = "ингредиент в рецепте"
+        verbose_name_plural = "ингредиенты в рецептах"
+        constraints = (
             models.UniqueConstraint(
-                fields=["recipe", "ingredient"],
+                fields=("recipe", "ingredient"),
                 name="recipe_ingredient_uq",
             ),
             models.CheckConstraint(
                 condition=models.Q(amount__gte=1),
                 name="recipe_ingredient_amount_gte1",
             ),
-        ]
+        )
+
+    def __str__(self) -> str:
+        ingredient = self.ingredient
+        return (
+            f"{self.recipe.name}: {ingredient.name} "
+            f"({self.amount} {ingredient.measurement_unit})"
+        )
 
 
 class RecipeBlock(models.Model):
@@ -181,10 +213,12 @@ class RecipeBlock(models.Model):
         Recipe,
         on_delete=models.CASCADE,
         related_name="blocks",
+        verbose_name="рецепт",
     )
-    order = models.PositiveSmallIntegerField(default=0)
-    kind = models.CharField(max_length=10, choices=KIND_CHOICES)
+    order = models.PositiveSmallIntegerField("порядок", default=0)
+    kind = models.CharField("тип блока", max_length=10, choices=KIND_CHOICES)
     layout = models.CharField(
+        "вариант показа",
         max_length=11,
         choices=LAYOUT_CHOICES,
         blank=True,
@@ -196,13 +230,20 @@ class RecipeBlock(models.Model):
             "collage), у остальных kind игнорируется."
         ),
     )
-    text = models.TextField(blank=True, default="")
-    object_key = models.CharField(max_length=200, null=True, blank=True)
-    url = models.URLField(null=True, blank=True)
+    text = models.TextField("текст блока", blank=True, default="")
+    object_key = models.CharField(
+        "ключ файла в хранилище",
+        max_length=200,
+        null=True,
+        blank=True,
+    )
+    url = models.URLField("внешняя ссылка", null=True, blank=True)
 
     class Meta:
+        verbose_name = "блок контента рецепта"
+        verbose_name_plural = "блоки контента рецептов"
         ordering = ("order", "id")
-        constraints = [
+        constraints = (
             models.CheckConstraint(
                 condition=(
                     models.Q(kind="text", object_key__isnull=True)
@@ -228,7 +269,7 @@ class RecipeBlock(models.Model):
                 ),
                 name="recipe_block_kind_payload",
             ),
-        ]
+        )
 
     def __str__(self) -> str:
         payload = self.text or self.object_key or self.url
@@ -247,11 +288,16 @@ class RecipeGalleryItem(models.Model):
         RecipeBlock,
         on_delete=models.CASCADE,
         related_name="items",
+        verbose_name="блок",
     )
-    object_key = models.CharField(max_length=200)
-    order = models.PositiveSmallIntegerField(default=0)
+    object_key = models.CharField(
+        "ключ изображения в хранилище", max_length=200
+    )
+    order = models.PositiveSmallIntegerField("порядок", default=0)
 
     class Meta:
+        verbose_name = "изображение галереи"
+        verbose_name_plural = "изображения галерей"
         ordering = ("order", "id")
 
     def __str__(self) -> str:
