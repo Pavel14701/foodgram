@@ -3,8 +3,10 @@ name: backend
 on:
   # praktikum-ci - ветка, которую проверяет CI Практикума: на ней тоже нужен
   # прогон flake8 на Python 3.9 (шаг в конце списка шагов)
+  # dmr - ветка версии проекта на django-modern-rest: проверки бэкенда
+  # идут, деплой на сервер в docker.yaml выключен.
   push:
-    branches: [main, praktikum-ci]
+    branches: [main, praktikum-ci, dmr]
     paths: ["backend/**", ".github/workflows/backend.yml"]
   pull_request:
     paths: ["backend/**", ".github/workflows/backend.yml"]
