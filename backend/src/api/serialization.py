@@ -52,7 +52,7 @@ class QuerySerializer(StrictSerializer):
 
     _list_fields - имена массивных полей контракта: одиночное значение
     такого параметра заворачивается в список до разбора полей (в спеке
-    style: form, explode: true; раньше то же делал __dmr_force_list__).
+    style: form, explode: true).
     """
 
     _list_fields: ClassVar[frozenset[str]] = frozenset()

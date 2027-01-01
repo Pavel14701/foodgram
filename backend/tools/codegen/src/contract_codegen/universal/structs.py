@@ -192,12 +192,3 @@ def path_struct_fields(
         )
         for parameter in path_params
     ]
-
-
-def force_list_line(force_list: frozenset[str]) -> str:
-    """__dmr_force_list__ ClassVar-строка (первое поле Query-структуры)."""
-    members = ", ".join(json_dumps(name) for name in sorted(force_list))
-    return (
-        f"__dmr_force_list__: ClassVar[frozenset[str]]"
-        f" = frozenset({{{members}}})"
-    )

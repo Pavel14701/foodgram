@@ -2,8 +2,9 @@
 
 Чистая часть (hash_token/RAW_KEY_BYTES) - foodgram.domain.tokens.
 Модель AuthToken делегирует в repositories issue/find_raw; сама модель
-остаётся тонкой (протокол dmr), поэтому проверяем операции через их
-публичные точки входа: функции repositories.tokens и модельные делегаты.
+тонкая (операции в foodgram.repositories.tokens), поэтому проверяем
+операции через их публичные точки входа: функции repositories.tokens
+и модельные делегаты.
 """
 
 import datetime as dt

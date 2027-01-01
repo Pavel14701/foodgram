@@ -1,15 +1,6 @@
 """Автогенерируется contract-codegen - не править руками."""
 
-from typing import (
-    Annotated,
-    Any,
-    ClassVar,
-    Final,
-    Literal,
-    Protocol,
-    TypeVar,
-    final,
-)
+from typing import Annotated, Any, Final, Literal, Protocol, TypeVar, final
 
 import msgspec
 
@@ -134,7 +125,6 @@ class ListRecipesQuery(
 ):
     """Query-параметры ListRecipesQuery из контракта."""
 
-    __dmr_force_list__: ClassVar[frozenset[str]] = frozenset({"tags"})
     page: Annotated[int, msgspec.Meta(ge=_LISTRECIPESQUERY_PAGE_GE_1)] = (
         _DEFAULT_LISTRECIPESQUERY_PAGE
     )

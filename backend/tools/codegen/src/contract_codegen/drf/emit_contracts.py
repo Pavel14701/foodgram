@@ -15,7 +15,6 @@ from contract_codegen.universal.render import RenderConfig
 from contract_codegen.universal.spec import resolve_ref
 from contract_codegen.universal.structs import (
     default_expr,
-    force_list_line,
     format_constants,
     gen_struct,
     query_struct_fields,
@@ -198,8 +197,6 @@ def _build_imports(
             typing_names.append(tok)
     if "TypeVar(" in body:
         typing_names.append("TypeVar")
-    if "__dmr_force_list__" in body:
-        typing_names.append("ClassVar")
     if "@final\n" in body:
         typing_names.append("final")
     if has_constants:
@@ -241,14 +238,12 @@ def _query_blocks(
         if not op["query_params"]:
             continue
         name = pascal_camel(op["op"]) + "Query"
-        fields, force_list = query_struct_fields(
+        fields, _ = query_struct_fields(
             spec,
             op["query_params"],
             owner=name,
             constants=constants,
         )
-        if force_list:
-            fields = [force_list_line(force_list), *fields]
         blocks.append(
             gen_struct(
                 name,
