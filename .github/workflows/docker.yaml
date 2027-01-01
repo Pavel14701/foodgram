@@ -109,6 +109,11 @@ jobs:
     runs-on: ubuntu-latest
     needs: [backend-image, frontend-image]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Адрес ВМ для деплоя - домен, а не IP из секрета SSH_HOST: при
+    # пересоздании окружения у ВМ меняется внешний IP, и тогда достаточно
+    # перевести запись DuckDNS, секреты репозитория трогать не нужно.
+    env:
+      VM_HOST: pavel-foodgram.duckdns.org
     steps:
       - uses: actions/checkout@v4
 
@@ -149,7 +154,7 @@ jobs:
             scp -i /tmp/deploy_key -P ${{ secrets.SSH_PORT || 22 }} \
               -o StrictHostKeyChecking=accept-new \
               -o ConnectTimeout=20 \
-              /tmp/deploy.tgz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/tmp/deploy.tgz \
+              /tmp/deploy.tgz ${{ secrets.SSH_USER }}@$VM_HOST:/tmp/deploy.tgz \
               && code=0 || code=$?
             if [ "$code" -eq 0 ]; then
               break
@@ -184,7 +189,7 @@ jobs:
               -o ConnectTimeout=20 \
               -o ServerAliveInterval=15 \
               -o ServerAliveCountMax=4 \
-              ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
+              ${{ secrets.SSH_USER }}@$VM_HOST \
               'PROJECT_DIR=${{ secrets.PROJECT_DIR }} bash -s' \
               < infra/deploy_vm.sh \
               && code=0 || code=$?
