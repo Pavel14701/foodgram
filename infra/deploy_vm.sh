@@ -10,6 +10,10 @@ tar xzf /tmp/deploy.tgz -C "$PROJECT_DIR"
 rm -f /tmp/deploy.tgz
 cd "$PROJECT_DIR/infra"
 sudo docker compose -f docker-compose.production.yml pull
+# Образ garage-bootstrap локальный (в GHCR не публикуется), на чистом
+# сервере его нет. Собираем сразу после pull и до down: если сборка
+# не удастся, работающий стек не будет остановлен.
+sudo docker compose -f docker-compose.production.yml build garage-bootstrap
 sudo docker compose -f docker-compose.production.yml down --remove-orphans
 sudo docker compose -f docker-compose.production.yml up -d --no-build
 sleep 20
