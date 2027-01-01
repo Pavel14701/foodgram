@@ -101,7 +101,8 @@ foodgram/
 |   |   |   |                   #   binary_protocol.py, webhooks.py, openapi.json
 |   |   |   |-- views.py        #   ContractViewSet: auth-набор на операцию
 |   |   |   |-- serialization.py#   StrictSerializer (строгий ввод), QuerySerializer,
-|   |   |   |                   #   OutStructSerializer (UNSET не попадает в JSON)
+|   |   |   |                   #   OutStructSerializer (UNSET не попадает в JSON),
+|   |   |   |                   #   unset_to_none
 |   |   |   |-- error_handler.py#   DRF-обработчик исключений -> ErrorModel
 |   |   |   |-- errors.py       #   типы DomainError и конструкторы тела ошибок
 |   |   |   |-- token_auth.py   #   TokenAuth (BaseAuthentication) required/optional
@@ -109,8 +110,7 @@ foodgram/
 |   |   |   |-- docs.py         #   отдача сгенерированного openapi.json
 |   |   |   |-- docs_access.py  #   staff-доступ к redoc/swagger/openapi.json в проде
 |   |   |   |-- renderers.py    #   text/plain (raw-ответы) и заголовки PDF
-|   |   |   |-- templates/api/  #   redoc.html и swagger.html (CDN)
-|   |   |   `-- request.py      #   помощники акторов (required_user и т.п.)
+|   |   |   `-- templates/api/  #   redoc.html и swagger.html (CDN)
 |   |   |-- foodgram/           # корневой апп: настройки проекта и домен пользователей
 |   |   |   |-- settings.py     #   INSTALLED_APPS, middleware, кэш, S3, БД, почта
 |   |   |   |-- urls.py         #   admin/, api.generated.urls, /api/docs/ (staff)
@@ -416,7 +416,7 @@ sequenceDiagram
     Note over MW: cors -> security -> sessions -><br/>common -> csrf -> auth -> messages -><br/>CurrentTokenMiddleware (generated)
     MW->>MW: find_user_by_token:<br/>SHA-256(raw) -> запись AuthToken,<br/>истёк или неактивен -> (None, None)
     MW->>G: request.auth_token и request.user
-    G->>G: TokenAuth (required/optional):<br/>нет токена при required -> 401,<br/>предъявлен недействительный -> 401 (даже на optional)
+    G->>G: TokenAuth (required/optional) берёт request.auth_token,<br/>без второго запроса в БД:<br/>нет токена при required -> 401,<br/>предъявлен недействительный -> 401 (даже на optional)
     G->>G: разбор query/tела сериализатором контракта<br/>(сгенерированный ListRecipesQuerySerializer,<br/>неверное значение -> 400)
     G->>G: to_struct() -> ListRecipesCommand (msgspec)
     G->>DI: RUNTIME.resolve(RecipesServicePort)

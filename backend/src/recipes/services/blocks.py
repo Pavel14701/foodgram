@@ -15,7 +15,7 @@ from http import HTTPStatus
 
 from api.errors import DomainError
 from api.generated.schemas import RecipeBlockInput
-from api.request import unset_to_none
+from api.serialization import unset_to_none
 from foodgram.infra.storage import ObjectStoragePort, keys
 from foodgram.models import User
 from media.services.enqueue import enqueue_avif

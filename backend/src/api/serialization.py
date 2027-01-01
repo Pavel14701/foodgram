@@ -7,10 +7,11 @@
 - QuerySerializer: query-параметры, force-list семантика для массивных
   полей (повтор параметра собирается в список);
 - OutStructSerializer: вывод Out-структур, значения-сентинелы
-  msgspec.UNSET не попадают в JSON (в спеке у полей нет nullable).
+  msgspec.UNSET не попадают в JSON (в спеке у полей нет nullable);
+- unset_to_none: msgspec.UNSET -> None при разборе полей структур.
 """
 
-from typing import ClassVar
+from typing import ClassVar, TypeVar
 
 import msgspec
 from django.http import QueryDict
@@ -100,3 +101,13 @@ def query_data(query: QueryDict) -> dict[str, object]:
         values = query.getlist(key)
         result[key] = values if len(values) > 1 else values[0]
     return result
+
+
+T = TypeVar("T")
+
+
+def unset_to_none(value: T | msgspec.UnsetType) -> T | None:
+    """msgspec.UNSET -> None; значение -> как есть."""
+    if isinstance(value, msgspec.UnsetType):
+        return None
+    return value

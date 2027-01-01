@@ -10,7 +10,7 @@ from http import HTTPStatus
 
 from api.errors import DomainError
 from api.generated.schemas import RecipeIngredientInput
-from api.request import unset_to_none
+from api.serialization import unset_to_none
 from recipes.domain.constants import MIN_GROUP_ROWS, UUID_RE
 from recipes.models import Ingredient, Tag
 
